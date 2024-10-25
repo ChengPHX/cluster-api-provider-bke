@@ -1,0 +1,225 @@
+package reset
+
+import (
+	"bocloud.com/bke/bkeagent/pkg/executor/exec"
+	"bocloud.com/bke/bkeagent/utils"
+	"bocloud.com/bke/bkeagent/utils/log"
+	"bocloud.com/bke/bkeagent/utils/mfutil"
+	"bocloud.com/bke/bkeagent/utils/net"
+	"bocloud.com/bke/bkeagent/utils/pkiutil"
+	"bocloud.com/bke/bkeagent/utils/resetutil"
+	bkev1beta1 "bocloud.com/bke/bkecommon/cluster/api/v1beta1"
+	bkenet "bocloud.com/bke/bkecommon/utils/net"
+	"fmt"
+)
+
+type CleanInterface interface {
+	Clean(*bkev1beta1.BKEConfig) error
+	AddDirToClean(string)
+	AddFileToClean(string)
+	AddIPToClean(string)
+}
+
+type CleanPhase struct {
+	Name      string
+	CleanFunc func(cfg *bkev1beta1.BKEConfig, extra ExtraClean) error
+	extra     ExtraClean
+}
+
+func (c *CleanPhase) Clean(cfg *bkev1beta1.BKEConfig) error {
+	c.extra.Executor = &exec.CommandExecutor{}
+	return c.CleanFunc(cfg, c.extra)
+}
+
+func (c *CleanPhase) AddDirToClean(dir string) {
+	c.extra.AddDirToClean(dir)
+}
+
+func (c *CleanPhase) AddFileToClean(file string) {
+	c.extra.AddFileToClean(file)
+}
+
+func (c *CleanPhase) AddIPToClean(ip string) {
+	c.extra.AddIPToClean(ip)
+}
+
+type ExtraInterface interface {
+	CleanAll() error
+	CleanFile() error
+	CleanDir() error
+	CleanIP() error
+	AddDirToClean(string)
+	AddFileToClean(string)
+	AddIPToClean(string)
+}
+
+type ExtraClean struct {
+	File []string
+	Dir  []string
+	Ips  []string
+	exec.Executor
+}
+
+func (e *ExtraClean) CleanAll() error {
+	if err := e.CleanFile(); err != nil {
+		return err
+	}
+
+	if err := e.CleanDir(); err != nil {
+		return err
+	}
+
+	if err := e.CleanIP(); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (e *ExtraClean) CleanFile() error {
+	for _, file := range e.File {
+		if err := resetutil.CleanFile(file); err != nil {
+			log.Warnf("clean file %s failed: %v", file, err)
+		}
+		log.Infof("clean file %s success", file)
+	}
+	return nil
+}
+
+func (e *ExtraClean) CleanDir() error {
+	for _, dir := range e.Dir {
+		if err := resetutil.CleanDir(dir); err != nil {
+			log.Warnf("clean dir %s failed: %v", dir, err)
+		}
+		log.Infof("clean dir %s success", dir)
+	}
+	return nil
+}
+
+func (e *ExtraClean) CleanIP() error {
+	if len(e.Ips) == 0 {
+		return nil
+	}
+	for _, ip := range e.Ips {
+		intfName, err := bkenet.GetInterfaceFromIp(ip)
+		if err != nil {
+			log.Warnf("get interface from ip %s failed: %v", ip, err)
+			continue
+		}
+		if addr, err := net.InterfaceIpExit(intfName, ip); err != nil {
+			log.Warnf("check ip %s exist failed: %v", ip, err)
+			return nil
+		} else if addr != "" {
+			deleteCommand := fmt.Sprintf("ip addr del %s dev %s", addr, intfName)
+			output, err := e.ExecuteCommandWithCombinedOutput("/bin/sh", "-c", deleteCommand)
+			if err != nil {
+				log.Warnf("clean ip addr %q from interface %q failed %s, err:%v", ip, intfName, output, err)
+				continue
+			}
+			log.Infof("clean ip addr %q from interface %q success", ip, intfName)
+		} else {
+			log.Infof("ip addr %q not exit in interface %q, skip clean", ip, intfName)
+		}
+	}
+	return nil
+}
+
+func (e *ExtraClean) AddDirToClean(dir string) {
+	// unique e.Dir
+	for _, d := range e.Dir {
+		if d == dir {
+			return
+		}
+	}
+	e.Dir = append(e.Dir, dir)
+}
+
+func (e *ExtraClean) AddFileToClean(file string) {
+	// unique e.File
+	for _, f := range e.File {
+		if f == file {
+			return
+		}
+	}
+	e.File = append(e.File, file)
+}
+
+func (e *ExtraClean) AddIPToClean(ip string) {
+	// unique e.Ips
+	for _, i := range e.Ips {
+		if i == ip {
+			return
+		}
+	}
+	e.Ips = append(e.Ips, ip)
+}
+
+type CleanPhases []CleanPhase
+
+func DefaultCleanPhases() CleanPhases {
+	return CleanPhases{
+		CleanKubeletPhase(),
+		CleanContainerPhase(),
+		CleanContainerRuntimePhase(),
+		CleanCertPhase(),
+		CleanManifestsPhase(),
+		CleanExtraPhase(),
+	}
+}
+
+func CleanCertPhase() CleanPhase {
+	return CleanPhase{
+		Name:      "cert",
+		CleanFunc: CertClean,
+		extra: ExtraClean{
+			Dir: []string{
+				pkiutil.GetDefaultPkiPath(),
+			},
+		},
+	}
+}
+
+func CleanManifestsPhase() CleanPhase {
+	return CleanPhase{
+		Name:      "manifests",
+		CleanFunc: ManifestsClean,
+		extra: ExtraClean{
+			Dir: []string{
+				mfutil.GetDefaultManifestsPath(),
+			},
+			File: []string{
+				mfutil.GetAuditPolicyFilePath(),
+			},
+		},
+	}
+}
+
+func CleanContainerPhase() CleanPhase {
+	return CleanPhase{
+		Name:      "container",
+		CleanFunc: ContainerClean,
+	}
+}
+
+func CleanKubeletPhase() CleanPhase {
+	return CleanPhase{
+		Name:      "kubelet",
+		CleanFunc: KubeletClean,
+		extra: ExtraClean{
+			Dir: []string{utils.KubeletConfigPath},
+		},
+	}
+}
+
+func CleanContainerRuntimePhase() CleanPhase {
+	return CleanPhase{
+		Name:      "containerRuntime",
+		CleanFunc: ContainerRuntimeClean,
+	}
+}
+
+func CleanExtraPhase() CleanPhase {
+	return CleanPhase{
+		Name:      "extra",
+		CleanFunc: ExtraToClean,
+	}
+}

@@ -1,0 +1,576 @@
+package kubeadm
+
+import (
+	backupPlugin "bocloud.com/bke/bkeagent/pkg/job/builtin/backup"
+	containerdPlugin "bocloud.com/bke/bkeagent/pkg/job/builtin/containerruntime/containerd"
+	downloadPlugin "bocloud.com/bke/bkeagent/pkg/job/builtin/downloader"
+	certPlugin "bocloud.com/bke/bkeagent/pkg/job/builtin/kubeadm/certs"
+	envPlugin "bocloud.com/bke/bkeagent/pkg/job/builtin/kubeadm/env"
+	kubeletPlugin "bocloud.com/bke/bkeagent/pkg/job/builtin/kubeadm/kubelet"
+	manifestsPlugin "bocloud.com/bke/bkeagent/pkg/job/builtin/kubeadm/manifests"
+	"bocloud.com/bke/bkeagent/utils"
+	"bocloud.com/bke/bkeagent/utils/clientutil"
+	"bocloud.com/bke/bkeagent/utils/etcd"
+	"bocloud.com/bke/bkeagent/utils/log"
+	"bocloud.com/bke/bkeagent/utils/mfutil"
+	"bocloud.com/bke/bkeagent/utils/pkiutil"
+	"bocloud.com/bke/bkecommon/cluster/imagehelper"
+	bkeinit "bocloud.com/bke/bkecommon/cluster/initialize"
+	bkenode "bocloud.com/bke/bkecommon/cluster/node"
+	bkevalidte "bocloud.com/bke/bkecommon/cluster/validation"
+	bkesource "bocloud.com/bke/bkecommon/source"
+	"fmt"
+	"net"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"time"
+
+	"github.com/pkg/errors"
+)
+
+var (
+	hostArch = runtime.GOARCH
+)
+
+// installContainerdCommand used to install and configure containerd in the target cluster node
+func (k *KubeadmPlugin) installContainerdCommand() error {
+	cfg := bkeinit.BkeConfig(*k.boot.BkeConfig)
+	if err := bkevalidte.ValidateCustomExtra(cfg.CustomExtra); err != nil {
+		return err
+	}
+	baseUrl := bkesource.GetCustomDownloadPath(cfg.YumRepo())
+	containerd := cfg.CustomExtra["containerd"]
+	containerd = strings.ReplaceAll(containerd, "{.arch}", hostArch)
+	url := fmt.Sprintf("%s/%s", baseUrl, containerd)
+	repo := cfg.ImageRepo()
+	k8sVersion := cfg.Cluster.KubernetesVersion
+	exporter := imagehelper.NewImageExporter(repo, k8sVersion)
+	imageMap, _ := exporter.ExportImageMap()
+	sandboxImage := imageMap[bkeinit.DefaultPauseImageName]
+	dataRoot := bkeinit.DefaultCRIContainerdDataRootDir
+	if cfg.Cluster.ContainerRuntime.Param != nil {
+		if v, ok := cfg.Cluster.ContainerRuntime.Param["data-root"]; ok {
+			dataRoot = v
+		}
+	}
+
+	command := []string{
+		containerdPlugin.Name,
+		fmt.Sprintf("url=%s", url),
+		fmt.Sprintf("sandbox=%s", sandboxImage),
+		fmt.Sprintf("repo=%s:%s", cfg.Cluster.ImageRepo.Domain, cfg.Cluster.ImageRepo.Port),
+		fmt.Sprintf("runtime=%s", cfg.Cluster.ContainerRuntime.Runtime),
+		fmt.Sprintf("dataRoot=%s", dataRoot),
+	}
+
+	cp := containerdPlugin.New(k.exec)
+	if _, err := cp.Execute(command); err != nil {
+		return errors.Wrap(err, "failed to run containerd plugin")
+	}
+	return nil
+}
+
+// installKubectlCommand used to install kubectl in the target cluster node
+func (k *KubeadmPlugin) installKubectlCommand() error {
+	cfg := bkeinit.BkeConfig(*k.boot.BkeConfig)
+	k8sVersion := cfg.Cluster.KubernetesVersion
+
+	kubectlUrl := bkesource.GetCustomDownloadPath(cfg.YumRepo())
+	kubectl := fmt.Sprintf("kubectl-%s-%s", k8sVersion, hostArch)
+	kubectlUrl = fmt.Sprintf("%s/%s", kubectlUrl, kubectl)
+	log.Infof("kubectl download url: %s", kubectlUrl)
+	command := []string{
+		downloadPlugin.Name,
+		fmt.Sprintf("url=%s", kubectlUrl),
+		"rename=kubectl",
+		"saveto=/usr/bin",
+		"chmod=755",
+	}
+	dp := downloadPlugin.New()
+	if _, err := dp.Execute(command); err != nil {
+		// download kubectl failed, only warning, this will not affect the k8s deployment
+		log.Warnf("failed to run download plugin, error: %v", err)
+	}
+	return nil
+}
+
+// initControlPlaneCertCommand used to download target cluster all certificates
+// and generate kubeconfig for local kubelet
+func (k *KubeadmPlugin) initControlPlaneCertCommand() error {
+	command := []string{
+		certPlugin.Name,
+		fmt.Sprintf("clusterName=%s", k.clusterName),
+		fmt.Sprintf("namespace=%s", k.GableNameSpace),
+		fmt.Sprintf("certificatesDir=%s", k.boot.BkeConfig.Cluster.CertificatesDir),
+
+		"generate=false",
+		"generateKubeConfig=true",
+		"loadCACert=false",
+		"loadTargetClusterCert=true",
+		"loadAdminKubeconfig=false",
+		"uploadCerts=false",
+	}
+
+	cp := certPlugin.New(k.k8sClient, k.exec, k.boot.BkeConfig)
+	// change loadClusterAPICert = true, uploadCerts=true
+	if _, err := cp.Execute(command); err != nil {
+		return errors.Wrap(err, "failed to run cert plugin")
+	}
+
+	return nil
+}
+
+// initControlPlaneManifestCommand used to generate k8s components static pod yaml
+func (k *KubeadmPlugin) initControlPlaneManifestCommand() error {
+	// etcd data dir
+	etcdDataDir := mfutil.EtcdDataDir
+	if k.boot.CurrentNode.Etcd != nil && k.boot.CurrentNode.Etcd.DataDir != "" {
+		etcdDataDir = k.boot.CurrentNode.Etcd.DataDir
+	} else {
+		etcdDataDir = k.boot.BkeConfig.Cluster.Etcd.DataDir
+	}
+	manifestsDir := mfutil.GetDefaultManifestsPath()
+	if k.boot.CurrentNode.Kubelet != nil && k.boot.CurrentNode.Kubelet.ManifestsDir != "" {
+		manifestsDir = k.boot.CurrentNode.Kubelet.ManifestsDir
+	} else {
+		manifestsDir = k.boot.BkeConfig.Cluster.Kubelet.ManifestsDir
+	}
+	command := []string{
+		manifestsPlugin.Name,
+		"scope=kube-apiserver,kube-controller-manager,kube-scheduler,etcd",
+		fmt.Sprintf("manifestDir=%s", manifestsDir),
+		fmt.Sprintf("etcdDataDir=%s", etcdDataDir),
+	}
+	mf := manifestsPlugin.New(k.boot, k.exec)
+	if _, err := mf.Execute(command); err != nil {
+		return errors.Wrap(err, "failed to run manifests plugin")
+	}
+	return nil
+}
+
+// initControlPlaneKubeletCommand used to run kubelet
+func (k *KubeadmPlugin) initControlPlaneKubeletCommand() error {
+	cfg := bkeinit.BkeConfig(*k.boot.BkeConfig)
+
+	_, svcSubnet, err := net.ParseCIDR(cfg.Cluster.Networking.ServiceSubnet)
+	if err != nil {
+		return err
+	}
+	clusterDNSIP, err := pkiutil.GetIndexedIP(svcSubnet, 10)
+
+	command := []string{
+		kubeletPlugin.Name,
+		fmt.Sprintf("phase=%s", utils.InitControlPlane),
+		fmt.Sprintf("certificatesDir=%s", cfg.Cluster.CertificatesDir),
+		fmt.Sprintf("clusterDNSDomain=%s", cfg.Cluster.Networking.DNSDomain),
+		fmt.Sprintf("clusterDNSIP=%s", clusterDNSIP.String()),
+		fmt.Sprintf("kubernetesVersion=%s", cfg.Cluster.KubernetesVersion),
+		fmt.Sprintf("manifestDir=%s", cfg.Cluster.Kubelet.ManifestsDir),
+		fmt.Sprintf("imageRepo=%s", cfg.ImageRepo()),
+		fmt.Sprintf("hostName=%s", k.boot.HostName),
+		fmt.Sprintf("hostIP=%s", k.boot.HostIP),
+		fmt.Sprintf("extraArgs=%s", getKubeletExtraArgs(k.boot)),
+		fmt.Sprintf("extraVolumes=%s", getKubeletExtraVolumes(k.boot)),
+		fmt.Sprintf("providerID=%s", generateProviderID(k.clusterName, k.boot.HostIP)),
+		fmt.Sprintf("dataRootDir=%s", getKubeletDataRootDir(k.boot)),
+		"generateKubeletConfig=true",
+		fmt.Sprintf("cgroupDriver=%s", getKubeletCgroupDriver(k.boot)),
+	}
+	kp := kubeletPlugin.New(k.k8sClient, k.exec)
+	if _, err := kp.Execute(command); err != nil {
+		return errors.Wrap(err, "failed to run kubelet plugin")
+	}
+
+	return nil
+}
+
+// joinWorkerCertCommand used to download ca and kubeconfig files from manager cluster
+func (k *KubeadmPlugin) joinWorkerCertCommand() error {
+	command := []string{
+		certPlugin.Name,
+		fmt.Sprintf("clusterName=%s", k.clusterName),
+		fmt.Sprintf("namespace=%s", k.GableNameSpace),
+		fmt.Sprintf("certificatesDir=%s", k.boot.BkeConfig.Cluster.CertificatesDir),
+
+		"generate=false",
+		"generateKubeConfig=false",
+		"loadCACert=true",
+		"caCertNames=ca,proxy",
+		"loadTargetClusterCert=false",
+		"loadAdminKubeconfig=true",
+		"uploadCerts=false",
+	}
+
+	cp := certPlugin.New(k.k8sClient, k.exec, k.boot.BkeConfig)
+	// loadClusterAPICert=true, uploadCerts=false, caCertSecrets="ca"
+	if _, err := cp.Execute(command); err != nil {
+		return errors.Wrap(err, "failed to run cert plugin")
+	}
+
+	return nil
+}
+
+// joinWorkerKubeletCommand used to run kubelet
+func (k *KubeadmPlugin) joinWorkerKubeletCommand() error {
+	cfg := bkeinit.BkeConfig(*k.boot.BkeConfig)
+	_, svcSubnet, err := net.ParseCIDR(cfg.Cluster.Networking.ServiceSubnet)
+	if err != nil {
+		return err
+	}
+	clusterDNSIP, err := pkiutil.GetIndexedIP(svcSubnet, 10)
+	command := []string{
+		kubeletPlugin.Name,
+		fmt.Sprintf("phase=%s", utils.JoinWorker),
+		fmt.Sprintf("certificatesDir=%s", cfg.Cluster.CertificatesDir),
+		fmt.Sprintf("clusterDNSDomain=%s", cfg.Cluster.Networking.DNSDomain),
+		fmt.Sprintf("clusterDNSIP=%s", clusterDNSIP.String()),
+		fmt.Sprintf("kubernetesVersion=%s", cfg.Cluster.KubernetesVersion),
+		fmt.Sprintf("manifestDir=%s", cfg.Cluster.Kubelet.ManifestsDir),
+		fmt.Sprintf("imageRepo=%s", cfg.ImageRepo()),
+		fmt.Sprintf("hostName=%s", k.boot.HostName),
+		fmt.Sprintf("hostIP=%s", k.boot.HostIP),
+		fmt.Sprintf("extraArgs=%s", getKubeletExtraArgs(k.boot)),
+		fmt.Sprintf("extraVolumes=%s", getKubeletExtraVolumes(k.boot)),
+		fmt.Sprintf("providerID=%s", generateProviderID(k.clusterName, k.boot.HostIP)),
+		fmt.Sprintf("dataRootDir=%s", getKubeletDataRootDir(k.boot)),
+		"generateKubeletConfig=true",
+		fmt.Sprintf("cgroupDriver=%s", getKubeletCgroupDriver(k.boot)),
+	}
+
+	kp := kubeletPlugin.New(k.k8sClient, k.exec)
+	if _, err := kp.Execute(command); err != nil {
+		return errors.Wrap(err, "failed to run kubelet plugin")
+	}
+
+	return nil
+}
+
+// joinControlPlaneCertCommand used to download target cluster all certificates
+// // and generate local kubeconfig for kubelet
+func (k *KubeadmPlugin) joinControlPlaneCertCommand() error {
+	command := []string{
+		certPlugin.Name,
+		fmt.Sprintf("clusterName=%s", k.clusterName),
+		fmt.Sprintf("namespace=%s", k.GableNameSpace),
+		fmt.Sprintf("certificatesDir=%s", k.boot.BkeConfig.Cluster.CertificatesDir),
+
+		"generate=false",
+		"generateKubeConfig=true",
+		"loadCACert=false",
+		"loadTargetClusterCert=true",
+		"loadAdminKubeconfig=false",
+		"uploadCerts=false",
+	}
+	cp := certPlugin.New(k.k8sClient, k.exec, k.boot.BkeConfig)
+	if _, err := cp.Execute(command); err != nil {
+		return errors.Wrap(err, "failed to run cert plugin")
+	}
+	return nil
+}
+
+// joinControlPlaneManifestCommand used to generate k8s components static pod yaml
+func (k *KubeadmPlugin) joinControlPlaneManifestCommand() error {
+	// etcd data dir
+	etcdDataDir := mfutil.EtcdDataDir
+	if k.boot.CurrentNode.Etcd != nil && k.boot.CurrentNode.Etcd.DataDir != "" {
+		etcdDataDir = k.boot.CurrentNode.Etcd.DataDir
+	} else {
+		etcdDataDir = k.boot.BkeConfig.Cluster.Etcd.DataDir
+	}
+	manifestsDir := mfutil.GetDefaultManifestsPath()
+	if k.boot.CurrentNode.Kubelet != nil && k.boot.CurrentNode.Kubelet.ManifestsDir != "" {
+		manifestsDir = k.boot.CurrentNode.Kubelet.ManifestsDir
+	} else {
+		manifestsDir = k.boot.BkeConfig.Cluster.Kubelet.ManifestsDir
+	}
+	command := []string{
+		manifestsPlugin.Name,
+		"scope=kube-apiserver,kube-controller-manager,kube-scheduler,etcd",
+		fmt.Sprintf("manifestDir=%s", manifestsDir),
+		fmt.Sprintf("etcdDataDir=%s", etcdDataDir),
+	}
+	mf := manifestsPlugin.New(k.boot, k.exec)
+	if _, err := mf.Execute(command); err != nil {
+		return errors.Wrap(err, "failed to run manifests plugin")
+	}
+	return nil
+}
+
+// joinControlPlaneKubeletCommand used to run kubelet join control plane
+func (k *KubeadmPlugin) joinControlPlaneKubeletCommand() error {
+	cfg := bkeinit.BkeConfig(*k.boot.BkeConfig)
+	_, svcSubnet, err := net.ParseCIDR(cfg.Cluster.Networking.ServiceSubnet)
+	if err != nil {
+		return err
+	}
+	clusterDNSIP, err := pkiutil.GetIndexedIP(svcSubnet, 10)
+	command := []string{
+		kubeletPlugin.Name,
+		fmt.Sprintf("phase=%s", utils.JoinControlPlane),
+		fmt.Sprintf("extraArgs=%s", getKubeletExtraArgs(k.boot)),
+		fmt.Sprintf("extraVolumes=%s", getKubeletExtraVolumes(k.boot)),
+		fmt.Sprintf("providerID=%s", generateProviderID(k.clusterName, k.boot.HostIP)),
+		fmt.Sprintf("certificatesDir=%s", cfg.Cluster.CertificatesDir),
+		fmt.Sprintf("clusterDNSDomain=%s", cfg.Cluster.Networking.DNSDomain),
+		fmt.Sprintf("clusterDNSIP=%s", clusterDNSIP.String()),
+		fmt.Sprintf("kubernetesVersion=%s", cfg.Cluster.KubernetesVersion),
+		fmt.Sprintf("manifestDir=%s", cfg.Cluster.Kubelet.ManifestsDir),
+		fmt.Sprintf("imageRepo=%s", cfg.ImageRepo()),
+		fmt.Sprintf("hostName=%s", k.boot.HostName),
+		fmt.Sprintf("hostIP=%s", k.boot.HostIP),
+		fmt.Sprintf("dataRootDir=%s", getKubeletDataRootDir(k.boot)),
+		"generateKubeletConfig=true",
+		fmt.Sprintf("cgroupDriver=%s", getKubeletCgroupDriver(k.boot)),
+	}
+	kp := kubeletPlugin.New(k.k8sClient, k.exec)
+	if _, err := kp.Execute(command); err != nil {
+		return errors.Wrap(err, "failed to run kubelet plugin")
+	}
+
+	return nil
+}
+
+func (k *KubeadmPlugin) upgradeControlPlaneManifestCommand(scopes ...string) error {
+	if len(scopes) == 0 {
+		return nil
+	}
+	scope := strings.Join(scopes, ",")
+	command := []string{
+		manifestsPlugin.Name,
+		fmt.Sprintf("scope=%s", scope),
+		"check=true",
+	}
+	mf := manifestsPlugin.New(k.boot, k.exec)
+	if _, err := mf.Execute(command); err != nil {
+		return errors.Wrap(err, "failed to run manifests plugin")
+	}
+	return nil
+}
+
+func (k *KubeadmPlugin) upgradeKubeletCommand(phase string) error {
+	cfg := bkeinit.BkeConfig(*k.boot.BkeConfig)
+	_, svcSubnet, err := net.ParseCIDR(cfg.Cluster.Networking.ServiceSubnet)
+	if err != nil {
+		return err
+	}
+	clusterDNSIP, err := pkiutil.GetIndexedIP(svcSubnet, 10)
+	command := []string{
+		kubeletPlugin.Name,
+		fmt.Sprintf("phase=%s", phase),
+		fmt.Sprintf("extraArgs=%s", getKubeletExtraArgs(k.boot)),
+		fmt.Sprintf("extraVolumes=%s", getKubeletExtraVolumes(k.boot)),
+		fmt.Sprintf("providerID=%s", generateProviderID(k.clusterName, k.boot.HostIP)),
+		fmt.Sprintf("certificatesDir=%s", cfg.Cluster.CertificatesDir),
+		fmt.Sprintf("clusterDNSDomain=%s", cfg.Cluster.Networking.DNSDomain),
+		fmt.Sprintf("clusterDNSIP=%s", clusterDNSIP.String()),
+		fmt.Sprintf("kubernetesVersion=%s", cfg.Cluster.KubernetesVersion),
+		fmt.Sprintf("manifestDir=%s", cfg.Cluster.Kubelet.ManifestsDir),
+		fmt.Sprintf("imageRepo=%s", cfg.ImageRepo()),
+		fmt.Sprintf("hostName=%s", k.boot.HostName),
+		fmt.Sprintf("hostIP=%s", k.boot.HostIP),
+		"generateKubeletConfig=true",
+		fmt.Sprintf("dataRootDir=%s", getKubeletDataRootDir(k.boot)),
+		fmt.Sprintf("cgroupDriver=%s", getKubeletCgroupDriver(k.boot)),
+	}
+	kp := kubeletPlugin.New(k.k8sClient, k.exec)
+	if _, err := kp.Execute(command); err != nil {
+		return errors.Wrap(err, "failed to run kubelet plugin")
+	}
+
+	return nil
+}
+
+func (k *KubeadmPlugin) upgradePrePullImageCommand() error {
+	command := []string{
+		"K8sEnvInit",
+		"init=true",
+		"check=true",
+		"scope=image",
+	}
+	ep := envPlugin.New(k.exec, k.boot.BkeConfig)
+	if _, err := ep.Execute(command); err != nil {
+		return errors.Wrap(err, "failed to run env plugin")
+	}
+	return nil
+}
+
+func (k *KubeadmPlugin) backupClusterEtc(clusterType string) error {
+	// backup /etc/kubernetes it's a must
+	dirs := []string{
+		"/etc/kubernetes",
+	}
+	command := []string{
+		backupPlugin.Name,
+		fmt.Sprintf("backupDirs=%s", strings.Join(dirs, ",")),
+	}
+	bp := backupPlugin.New(k.exec)
+	if _, err := bp.Execute(command); err != nil {
+		return errors.Wrap(err, "failed to run backup plugin")
+	}
+	return nil
+}
+
+func (k *KubeadmPlugin) backupEtcd() error {
+	client, err := clientutil.ClientSetFromFile(pkiutil.GetDefaultKubeConfigPath())
+	if err != nil {
+		return err
+	}
+	certDir := k.boot.BkeConfig.Cluster.CertificatesDir
+	if certDir == "" {
+		certDir = pkiutil.GetDefaultPkiPath()
+	}
+
+	etcdClient, err := etcd.NewFromCluster(client, certDir)
+	if err != nil {
+		return errors.Wrap(err, "failed to create etcd client")
+	}
+
+	backupName := fmt.Sprintf("backup-%s.db", time.Now().Format("0601021504"))
+
+	backupDir := filepath.Join(utils.Workspace, "etcd-backup")
+
+	if !utils.Exists(backupDir) {
+		if err := os.Mkdir(backupDir, 0644); err != nil {
+			return err
+		}
+	}
+
+	backupPath := filepath.Join(backupDir, backupName)
+
+	return etcdClient.Save(backupPath)
+}
+
+func getKubeletDataRootDir(boot *mfutil.BootScope) string {
+	if boot.CurrentNode.Kubelet != nil && boot.CurrentNode.Kubelet.ExtraVolumes != nil {
+		for _, v := range boot.CurrentNode.Kubelet.ExtraVolumes {
+			if v.Name == "kubelet-root-dir" {
+				return v.HostPath
+			}
+		}
+	} else if boot.BkeConfig.Cluster.Kubelet != nil && boot.BkeConfig.Cluster.Kubelet.ExtraVolumes != nil {
+		for _, v := range boot.BkeConfig.Cluster.Kubelet.ExtraVolumes {
+			if v.Name == "kubelet-root-dir" {
+				return v.HostPath
+			}
+		}
+	}
+	return bkeinit.DefaultKubeletRootDir
+}
+
+func getKubeletExtraArgs(boot *mfutil.BootScope) string {
+	extraArgs := make(map[string]string)
+	nodes := bkenode.Nodes(boot.BkeConfig.Nodes)
+	currentNode, err := nodes.CurrentNode()
+	if err != nil {
+		return ""
+	}
+	if currentNode.Kubelet != nil && currentNode.Kubelet.ExtraArgs != nil {
+		extraArgs = currentNode.Kubelet.ExtraArgs
+	} else {
+		extraArgs = boot.BkeConfig.Cluster.Kubelet.ExtraArgs
+	}
+
+	args := []string{}
+
+	for k, v := range extraArgs {
+		args = append(args, fmt.Sprintf("--%s=%s", k, v))
+	}
+
+	return strings.Join(args, ";")
+}
+
+func getKubeletExtraVolumes(boot *mfutil.BootScope) string {
+	extraVolumes := []string{}
+	nodes := bkenode.Nodes(boot.BkeConfig.Nodes)
+	currentNode, err := nodes.CurrentNode()
+	if err != nil {
+		return ""
+	}
+	if currentNode.Kubelet != nil && currentNode.Kubelet.ExtraVolumes != nil {
+		for _, v := range currentNode.Kubelet.ExtraVolumes {
+			if !utils.Exists(v.HostPath) {
+				if err := os.MkdirAll(v.HostPath, 0755); err != nil {
+					log.Warnf("failed to create host dir %s: %v", v.HostPath, err)
+				}
+			}
+			if v.Name == "kubelet-root-dir" {
+				continue
+			}
+			volume := fmt.Sprintf("%s:%s", v.HostPath, v.MountPath)
+			extraVolumes = append(extraVolumes, volume)
+		}
+	} else if boot.BkeConfig.Cluster.Kubelet != nil && boot.BkeConfig.Cluster.Kubelet.ExtraVolumes != nil {
+		for _, v := range boot.BkeConfig.Cluster.Kubelet.ExtraVolumes {
+			if !utils.Exists(v.HostPath) {
+				if err := os.MkdirAll(v.HostPath, 0755); err != nil {
+					log.Warnf("failed to create host dir %s: %v", v.HostPath, err)
+				}
+			}
+			if v.Name == "kubelet-root-dir" {
+				continue
+			}
+			volume := fmt.Sprintf("%s:%s", v.HostPath, v.MountPath)
+			extraVolumes = append(extraVolumes, volume)
+		}
+	}
+	// 挂载 容器运行时目录
+	if boot.BkeConfig.Cluster.ContainerRuntime.CRI == bkeinit.CRIDocker {
+		dataRoot := bkeinit.DefaultCRIDockerDataRootDir
+		if boot.BkeConfig.Cluster.ContainerRuntime.Param != nil {
+			if v, ok := boot.BkeConfig.Cluster.ContainerRuntime.Param["data-root"]; ok {
+				dataRoot = v
+			}
+		}
+		volume := fmt.Sprintf("%s:%s:rw,rslave", dataRoot, dataRoot)
+		extraVolumes = append(extraVolumes, volume)
+	}
+	if boot.BkeConfig.Cluster.ContainerRuntime.CRI == bkeinit.CRIContainerd {
+		dataRoot := bkeinit.DefaultCRIContainerdDataRootDir
+		if boot.BkeConfig.Cluster.ContainerRuntime.Param != nil {
+			if v, ok := boot.BkeConfig.Cluster.ContainerRuntime.Param["data-root"]; ok {
+				dataRoot = v
+			}
+		}
+		volume := fmt.Sprintf("%s:%s", dataRoot, dataRoot)
+		extraVolumes = append(extraVolumes, volume)
+	}
+	// 挂载etcd数据目录
+	if currentNode.IsEtcd() {
+		if currentNode.Etcd != nil && currentNode.Etcd.DataDir != "" {
+			volume := fmt.Sprintf("%s:%s", currentNode.Etcd.DataDir, currentNode.Etcd.DataDir)
+			extraVolumes = append(extraVolumes, volume)
+		} else if boot.BkeConfig.Cluster.Etcd != nil && boot.BkeConfig.Cluster.Etcd.DataDir != "" {
+			volume := fmt.Sprintf("%s:%s", boot.BkeConfig.Cluster.Etcd.DataDir, boot.BkeConfig.Cluster.Etcd.DataDir)
+			extraVolumes = append(extraVolumes, volume)
+		}
+	}
+
+	//所有节点都需要挂载证书目录 /etc/kubernetes/pki
+	volume := fmt.Sprintf("%s:%s", boot.BkeConfig.Cluster.CertificatesDir, pkiutil.GetDefaultPkiPath())
+	extraVolumes = append(extraVolumes, volume)
+
+	// 所有节点还需要挂载manifests目录
+	volume = fmt.Sprintf("%s:%s", boot.BkeConfig.Cluster.Kubelet.ManifestsDir, mfutil.GetDefaultManifestsPath())
+	extraVolumes = append(extraVolumes, volume)
+
+	//unique extraVolumes
+	extraVolumes = utils.UniqueStringSlice(extraVolumes)
+	volumes := strings.Join(extraVolumes, ";")
+
+	return volumes
+}
+
+func getKubeletCgroupDriver(boot *mfutil.BootScope) string {
+	if boot.BkeConfig.Cluster.ContainerRuntime.Param != nil {
+		if v, ok := boot.BkeConfig.Cluster.ContainerRuntime.Param["cgroupDriver"]; ok && v != "" {
+			return v
+		}
+	}
+	return bkeinit.DefaultCgroupDriver
+}
+
+func generateProviderID(clusterName, hostIP string) string {
+	return fmt.Sprintf("bke://%s/%s", clusterName, utils.B64Encode(hostIP))
+}
