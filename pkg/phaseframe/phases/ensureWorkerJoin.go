@@ -1,0 +1,264 @@
+package phases
+
+import (
+	confv1beta1 "bocloud.com/bke/bkecommon/cluster/api/v1beta1"
+	bkenode "bocloud.com/bke/bkecommon/cluster/node"
+	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
+	"bocloud.com/bke/cluster-api-provider-bke/pkg/mergecluster"
+	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe"
+	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/clusterutil"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
+	"context"
+	"github.com/pkg/errors"
+	"k8s.io/apimachinery/pkg/util/wait"
+	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
+	"sigs.k8s.io/cluster-api/util/conditions"
+	ctrl "sigs.k8s.io/controller-runtime"
+	"strings"
+	"sync"
+	"time"
+)
+
+const (
+	EnsureWorkerJoinName confv1beta1.BKEClusterPhase = "EnsureWorkerJoin"
+)
+
+type EnsureWorkerJoin struct {
+	phaseframe.BasePhase
+	nodesToJoin bkenode.Nodes
+}
+
+func NewEnsureWorkerJoin(ctx *phaseframe.PhaseContext) phaseframe.Phase {
+	base := phaseframe.NewBasePhase(ctx, EnsureWorkerJoinName)
+	return &EnsureWorkerJoin{BasePhase: base}
+}
+
+func (e *EnsureWorkerJoin) Execute() (_ ctrl.Result, err error) {
+	if err = e.reconcileWorkerJoin(); err != nil {
+		return ctrl.Result{}, err
+	}
+	return ctrl.Result{}, nil
+}
+
+func (e *EnsureWorkerJoin) NeedExecute(old *bkev1beta1.BKECluster, new *bkev1beta1.BKECluster) (needExecute bool) {
+	if !e.BasePhase.DefaultNeedExecute(old, new) {
+		return false
+	}
+
+	// cluster没有初始化的condition，不需要执行
+	if err := e.Ctx.RefreshCtxCluster(); err == nil {
+		if !conditions.IsTrue(e.Ctx.Cluster, clusterv1.ControlPlaneInitializedCondition) {
+			return false
+		}
+	}
+
+	nodes := phaseutil.GetNeedJoinWorkerNodes(new)
+	if nodes.Length() == 0 {
+		return false
+	}
+
+	e.SetStatus(bkev1beta1.PhaseWaiting)
+	return true
+}
+
+func (e *EnsureWorkerJoin) reconcileWorkerJoin() error {
+
+	ctx, c, bkeCluster, _, log := e.Ctx.Untie()
+	//if !bkeCluster.Status.AgentStatus.Ready() {
+	//	log.Error(utils.WorkerJoinFailedReason, "Agent is not ready")
+	//	return errors.New("agent is not ready")
+	//}
+
+	if conditions.IsFalse(e.Ctx.Cluster, clusterv1.ControlPlaneInitializedCondition) {
+		log.Warn(constant.MasterNotInitReason, "master is not initialized, skip join worker nodes process")
+		return nil
+	}
+
+	nodes := phaseutil.GetNeedJoinWorkerNodes(bkeCluster)
+	exceptJoinNodes := bkenode.Nodes{}
+	for _, node := range nodes {
+		if !bkeCluster.GetNodeStateFlag(node.IP, bkev1beta1.NodeEnvFlag) || !bkeCluster.GetNodeStateFlag(node.IP, bkev1beta1.NodeAgentReadyFlag) {
+			continue
+		}
+		exceptJoinNodes = append(exceptJoinNodes, node)
+	}
+	if exceptJoinNodes.Length() == 0 {
+		return nil
+	}
+
+	bkeNodes := bkenode.Nodes(bkeCluster.Spec.ClusterConfig.Nodes)
+
+	log.Info(constant.WorkerJoiningReason, "Start join worker nodes process")
+	log.Info(constant.WorkerJoiningReason, "Check whether the node has been associated with a Machine to avoid duplicate creation")
+	nodesInfos := []string{}
+	nodesCount := 0
+	// step 1 get machine ,to avoid duplicate creation
+	for _, node := range exceptJoinNodes {
+		// 正常应该是找不到关联的machine的
+		if _, err := phaseutil.NodeToMachine(ctx, c, bkeCluster, node); err == nil {
+			log.Warn(constant.WorkerJoinedReason, "Node already exists, skip join node. node: %v", node.Hostname)
+			bkeCluster.MarkNodeStateFlag(node.IP, bkev1beta1.NodeBootFlag)
+			//// 如果节点已经存在，但不存在于集群状态中，需要将节点添加到集群状态中
+			//statusNodes := bkenode.Nodes(bkeCluster.Status.ClusterConfig.Nodes)
+			//if statusNodes.Filter(bkenode.FilterOptions{"IP": node.IP}).Length() == 0 {
+			//	bkeCluster.Status.ClusterConfig.Nodes = append(bkeCluster.Status.ClusterConfig.Nodes, node)
+			//	if err = mergecluster.SyncStatusUntilComplete(c, bkeCluster); err != nil {
+			//		log.Error(utils.WorkerJoinedReason, "Sync status failed. err: %v", err)
+			//		return err
+			//	}
+			//}
+		} else {
+			nodesInfos = append(nodesInfos, phaseutil.NodeInfo(node))
+			nodesCount++
+			e.nodesToJoin = append(e.nodesToJoin, node)
+		}
+	}
+	if nodesCount == 0 {
+		log.Info(constant.WorkerJoinedReason, "All nodes have been joined, skip join node.")
+		if err := mergecluster.SyncStatusUntilComplete(c, bkeCluster); err != nil {
+			return err
+		}
+		return nil
+	}
+
+	if clusterutil.IsBocloudCluster(bkeCluster) {
+		log.Info(constant.WorkerJoiningReason, "bocloud cluster need to distribute kube-proxy kubeconfig")
+		if err := phaseutil.DistributeKubeProxyKubeConfig(ctx, c, bkeCluster, e.nodesToJoin, log); err != nil {
+			return err
+		}
+	}
+
+	log.Info(constant.WorkerJoiningReason, "%d nodes will be joined, nodes: %v", nodesCount, strings.Join(nodesInfos, ", "))
+	scope, err := phaseutil.GetClusterAPIAssociateObjs(ctx, c, e.Ctx.Cluster)
+	if err != nil || scope.MachineDeployment == nil {
+		log.Error(constant.WorkerJoinFailedReason, "Get cluster-api associate objs failed. err: %v", err)
+		// cluster api object error, no need to continue
+		return err
+	}
+
+	specCopy := scope.MachineDeployment.Spec.DeepCopy()
+	currentReplicas := specCopy.Replicas
+	// 如果节点加入过程中出现异常，需要将节点数量恢复到加入前的状态
+	defer func() {
+		if err != nil {
+			log.Info(constant.WorkerJoinFailedReason, "Scale down MachineDeployment replicas to %d.", *currentReplicas)
+			scope.MachineDeployment.Spec.Replicas = currentReplicas
+			if err = phaseutil.ResumeClusterAPIObj(ctx, c, scope.MachineDeployment); err != nil {
+				log.Error(constant.WorkerJoinFailedReason, "Rollback MachineDeployment replicas failed. err: %v", err)
+			}
+		}
+	}()
+
+	workerNodes := bkeNodes.Worker()
+
+	exceptReplicas := *currentReplicas + int32(nodesCount)
+	// 无论如何不能超过bkecluster的worker数量
+	if exceptReplicas > int32(workerNodes.Length()) {
+		exceptReplicas = int32(workerNodes.Length())
+	}
+
+	scope.MachineDeployment.Spec.Replicas = &exceptReplicas
+
+	log.Info(constant.WorkerJoiningReason, "Scale up MachineDeployment replicas %d to %d", *currentReplicas, exceptReplicas)
+
+	if err = phaseutil.ResumeClusterAPIObj(ctx, c, scope.MachineDeployment); err != nil {
+		log.Error(constant.WorkerJoinFailedReason, "Scale up MachineDeployment replicas failed. err: %v", err)
+		// cluster api object error, no need to continue
+		return err
+	}
+	// wait for machine deployment scale up
+	if err = e.waitWorkerJoin(); err != nil {
+		log.Error(constant.WorkerJoinFailedReason, "Wait for worker join failed. err: %v", err)
+		return err
+	}
+	return nil
+}
+
+func (e *EnsureWorkerJoin) waitWorkerJoin() error {
+	if len(e.nodesToJoin) == 0 || e.nodesToJoin == nil {
+		return nil
+	}
+	ctx, c, bkeCluster, _, log := e.Ctx.Untie()
+	successJoinNode := sync.Map{}
+
+	timeOut, err := phaseutil.GetBootTimeOut(e.Ctx.BKECluster)
+	if err != nil {
+		log.Warn(constant.MasterNotInitReason, "Get boot timeout failed. err: %v", err)
+	}
+
+	ctxTimeout, cancel := context.WithTimeout(ctx, timeOut)
+	defer cancel()
+	pollCount := 0
+	err = wait.PollImmediateUntil(1*time.Second, func() (done bool, err error) {
+		pollCount++
+		wg := sync.WaitGroup{}
+		for i, node := range e.nodesToJoin {
+			go func(index int, n confv1beta1.Node) {
+				wg.Add(1)
+				defer wg.Done()
+				if _, ok := successJoinNode.Load(index); ok {
+					return
+				}
+				machine, err := phaseutil.NodeToMachine(ctx, c, bkeCluster, n)
+				if err != nil {
+					return
+				}
+				if machine.Status.NodeRef != nil {
+					successJoinNode.Store(index, n)
+				}
+			}(i, node)
+		}
+		wg.Wait()
+
+		success := 0
+		successJoinNode.Range(func(key, value interface{}) bool { success++; return true })
+		if success != len(e.nodesToJoin) {
+			if pollCount%10 == 0 {
+				log.Info(constant.WorkerJoiningReason, "Wait worker join. success: %d, total: %d", success, len(e.nodesToJoin))
+			}
+			return false, nil
+		}
+		log.Info(constant.WorkerJoiningReason, "Wait worker join. success: %d, total: %d", success, len(e.nodesToJoin))
+
+		return true, nil
+	}, ctxTimeout.Done())
+
+	// get failed node
+	failedNodes := bkenode.Nodes{}
+	successNodes := bkenode.Nodes{}
+	success := []string{}
+	failed := []string{}
+	for i, node := range e.nodesToJoin {
+		if _, ok := successJoinNode.Load(i); !ok {
+			failedNodes = append(failedNodes, node)
+			failed = append(failed, phaseutil.NodeInfo(node))
+		} else {
+			successNodes = append(successNodes, node)
+			success = append(success, phaseutil.NodeInfo(node))
+		}
+	}
+
+	// 修补status的node信息
+	if successNodes.Length() > 0 {
+		if err := e.Ctx.RefreshCtxBKECluster(); err != nil {
+			return err
+		}
+		for _, node := range successNodes {
+			e.Ctx.BKECluster.SetNodeStateWithMessage(node.IP, bkev1beta1.NodeNotReady, "Join worker nodes success")
+		}
+		if err := mergecluster.SyncStatusUntilComplete(c, e.Ctx.BKECluster); err != nil {
+			return err
+		}
+	}
+
+	if errors.Is(err, wait.ErrWaitTimeout) && len(failed) > 0 {
+		return errors.Errorf("Time out wait worker join failed, failed nodes: %v", failed)
+	}
+
+	if err != nil {
+		return err
+	}
+	log.Info(constant.WorkerJoinSucceedReason, "Worker nodes join success")
+	return nil
+}

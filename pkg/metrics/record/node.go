@@ -1,0 +1,59 @@
+package record
+
+import (
+	confv1beta1 "bocloud.com/bke/bkecommon/cluster/api/v1beta1"
+	bkemetrics "bocloud.com/bke/cluster-api-provider-bke/pkg/metrics"
+	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
+	"bocloud.com/bke/cluster-api-provider-bke/utils"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/config"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/log"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	"time"
+)
+
+func NodeBootstrapFailedCountRecord(obj client.Object) {
+	if config.MetricsAddr == "0" {
+		return
+	}
+	bkemetrics.MetricRegister.RecordCounterVec(
+		bkemetrics.NodeBootstrapFailedCount,
+		utils.ClientObjNS(obj),
+	).Inc()
+
+}
+
+func NodeBootstrapSuccessCountRecord(obj client.Object) {
+	if config.MetricsAddr == "0" {
+		return
+	}
+	bkemetrics.MetricRegister.RecordCounterVec(
+		bkemetrics.NodeBootstrapSuccessCount,
+		utils.ClientObjNS(obj),
+	).Inc()
+}
+
+func NodeBootstrapDurationRecord(obj client.Object, node confv1beta1.Node, startTime time.Time, info string) {
+	if config.MetricsAddr == "0" {
+		return
+	}
+
+	key := utils.ClientObjNS(obj)
+
+	bkemetrics.MetricRegister.RecordGaugeVec(
+		bkemetrics.NodeBootstrapDurationSeconds,
+		key,
+		phaseutil.NodeInfo(node),
+		phaseutil.NodeRoleString(node),
+		info,
+		bkemetrics.FormatTime(startTime),
+		bkemetrics.TimeNow(),
+	).Set(time.Since(startTime).Seconds())
+
+	if config.E2EMode {
+		if err := bkemetrics.MetricRegister.E2EDataGather(key); err != nil {
+			log.Errorf("e2e mode enabled, but failed to save metrics data: %v", err)
+			return
+		}
+	}
+
+}

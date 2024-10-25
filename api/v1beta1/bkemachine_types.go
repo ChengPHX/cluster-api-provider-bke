@@ -1,0 +1,127 @@
+/*
+Copyright 2022.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+package v1beta1
+
+import (
+	confv1beta1 "bocloud.com/bke/bkecommon/cluster/api/v1beta1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
+)
+
+// EDIT THIS FILE!  THIS IS SCAFFOLDING FOR YOU TO OWN!
+// NOTE: json tags are required.  Any new fields you add must have json tags for the fields to be serialized.
+
+const (
+	BKEMachineFinalizer = "bkemachine.infrastructure.cluster.x-k8s.io"
+)
+
+// MachineAddressType describes a valid MachineAddress type.
+type MachineAddressType string
+
+// Define the MachineAddressType constants.
+const (
+	MachineHostName    MachineAddressType = "Hostname"
+	MachineExternalIP  MachineAddressType = "ExternalIP"
+	MachineInternalIP  MachineAddressType = "InternalIP"
+	MachineExternalDNS MachineAddressType = "ExternalDNS"
+	MachineInternalDNS MachineAddressType = "InternalDNS"
+)
+
+// BKEMachineSpec defines the desired state of BKEMachine
+type BKEMachineSpec struct {
+	// +optional
+	// 标识唯一的主机 cluster-api需要的参数，可以用hostname或者ip填充
+	ProviderID *string `json:"providerID,omitempty"`
+
+	// Pause is used to pause reconciliation of the BKEMachine.
+	// +optional
+	Pause bool `json:"pause,omitempty"`
+
+	// DryRun is used to dry run the BKEMachine.
+	// +optional
+	DryRun bool `json:"dryRun,omitempty"`
+}
+
+// BKEMachineStatus defines the observed state of BKEMachine
+type BKEMachineStatus struct {
+	// INSERT ADDITIONAL STATUS FIELD - define observed state of cluster
+	// Important: Run "make" to regenerate code after modifying this file
+	// Ready denotes that the machine is ready
+	// +optional
+	Ready bool `json:"ready"`
+
+	//Bootstrapped means that the machine already has bootstrapped
+	// +optional
+	Bootstrapped bool `json:"bootstrapped"`
+
+	// +optional
+	Addresses []MachineAddress `json:"addresses,omitempty"`
+
+	// +optional
+	Conditions clusterv1.Conditions `json:"conditions,omitempty"`
+
+	// +optional
+	Node *confv1beta1.Node `json:"node,omitempty"`
+}
+
+// MachineAddress contains information for the node's address.
+type MachineAddress struct {
+	// Machine address type, one of Hostname, ExternalIP or InternalIP.
+	Type MachineAddressType `json:"type"`
+
+	// The machine address.
+	Address string `json:"address"`
+}
+
+//+kubebuilder:object:root=true
+//+kubebuilder:subresource:status
+//+kubebuilder:printcolumn:name="HOSTNAME",type="string",JSONPath=".status.node.hostname",description="The hostname of the machine"
+//+kubebuilder:printcolumn:name="IP",type="string",JSONPath=".status.node.ip",description="The ip of the machine"
+//+kubebuilder:printcolumn:name="PROVIDER-ID",type="string",JSONPath=".spec.providerID"
+//+kubebuilder:printcolumn:name="BOOTSTRAPPED",type="boolean",JSONPath=".status.bootstrapped"
+
+// BKEMachine is the Schema for the bkemachines API
+type BKEMachine struct {
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata,omitempty"`
+
+	Spec   BKEMachineSpec   `json:"spec,omitempty"`
+	Status BKEMachineStatus `json:"status,omitempty"`
+}
+
+//+kubebuilder:object:root=true
+
+// BKEMachineList contains a list of BKEMachine
+type BKEMachineList struct {
+	metav1.TypeMeta `json:",inline"`
+	metav1.ListMeta `json:"metadata,omitempty"`
+	Items           []BKEMachine `json:"items"`
+}
+
+func init() {
+	SchemeBuilder.Register(&BKEMachine{}, &BKEMachineList{})
+}
+
+// GetConditions returns the set of conditions for this object.
+func (c *BKEMachine) GetConditions() clusterv1.Conditions {
+	return c.Status.Conditions
+}
+
+// SetConditions sets the conditions on this object.
+func (c *BKEMachine) SetConditions(conditions clusterv1.Conditions) {
+	c.Status.Conditions = conditions
+}

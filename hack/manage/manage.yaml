@@ -1,0 +1,31 @@
+apiVersion: bke.bocloud.com/v1beta1
+kind: BKECluster
+metadata:
+  name: manage
+  namespace: xxx
+  annotations:
+    bke.bocloud.com/cluster-from: "bocloud"
+    bke.bocloud.com/appointment-deleted-nodes: ""
+    bke.bocloud.com/deep-restore-node: 'false'
+    bke.bocloud.com/ignore-namespace-delete: 'false'
+    bke.bocloud.com/ignore-target-cluster-delete: 'false'
+    bke.bocloud.com/node-boot-wait-timeout: 10m
+spec:
+  controlPlaneEndpoint:
+    host: 172.28.100.206
+    port: 6443
+  clusterConfig:
+    cluster:
+      imageRepo:
+        domain: deploy.bocloud.k8s
+        ip: 172.28.8.58 # ip 更改为bke init的机器ip
+        port: "40443"
+        prefix: kubernetes
+      httpRepo:
+        domain: deploy.bocloud.k8s
+        ip: 172.28.8.58 # ip 更改为bke init的机器ip
+        port: "40080"
+        prefix: ""
+#      ntpServer: 172.28.8.58:123
+    customExtra:
+      bkeagent-launcher-image: "deploy.bocloud.k8s:40443/kubernetes/bkeagent-launcher:latest"

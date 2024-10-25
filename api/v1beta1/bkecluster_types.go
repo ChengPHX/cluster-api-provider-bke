@@ -1,0 +1,148 @@
+/*
+Copyright 2022.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+package v1beta1
+
+import (
+	confv1beta1 "bocloud.com/bke/bkecommon/cluster/api/v1beta1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+)
+
+func (bc *BKECluster) GetNodeState(nodeIP string) confv1beta1.NodeStates {
+	for _, nodeState := range bc.Status.NodesStatus {
+		if nodeState.Node.IP == nodeIP {
+			return nodeState.State
+		}
+	}
+	return ""
+}
+
+func (bc *BKECluster) SetNodeStateWithMessage(nodeIP string, state confv1beta1.NodeStates, msg string) {
+	nodesStatus := bc.Status.NodesStatus.DeepCopy()
+	for i, nodeState := range nodesStatus {
+		if nodeState.Node.IP == nodeIP {
+			nodesStatus[i].State = state
+			nodesStatus[i].Message = msg
+			// 这个code只是标记这个节点的状态需要在更新时进行记录，无其他作用，会在被记录后由statusManager移除
+			nodesStatus[i].StateCode |= NodeStateNeedRecord
+			break
+		}
+	}
+	bc.Status.NodesStatus = nodesStatus
+}
+
+func (bc *BKECluster) SetNodeState(nodeIP string, state confv1beta1.NodeStates) {
+	nodesStatus := bc.Status.NodesStatus.DeepCopy()
+	for i, nodeState := range nodesStatus {
+		if nodeState.Node.IP == nodeIP {
+			nodesStatus[i].State = state
+			// 这个code只是标记这个节点的状态需要在更新时进行记录，无其他作用，会在被记录后由statusManager移除
+			nodesStatus[i].StateCode |= NodeStateNeedRecord
+			break
+		}
+	}
+	bc.Status.NodesStatus = nodesStatus
+}
+
+func (bc *BKECluster) SetNodeStateMessage(nodeIP string, msg string) {
+	nodesStatus := bc.Status.NodesStatus.DeepCopy()
+	for i, nodeState := range nodesStatus {
+		if nodeState.Node.IP == nodeIP {
+			nodesStatus[i].Message = msg
+			break
+		}
+	}
+	bc.Status.NodesStatus = nodesStatus
+}
+
+func (bc *BKECluster) RemoveNodeState(nodeIP string) {
+	nodesStatus := bc.Status.NodesStatus.DeepCopy()
+	for i, nodeState := range nodesStatus {
+		if nodeState.Node.IP == nodeIP {
+			nodesStatus = append(nodesStatus[:i], nodesStatus[i+1:]...)
+			break
+		}
+	}
+	bc.Status.NodesStatus = nodesStatus
+}
+
+func (bc *BKECluster) MarkNodeStateFlag(nodeIP string, flag int) {
+	nodesStatus := bc.Status.NodesStatus.DeepCopy()
+	for i, nodeState := range nodesStatus {
+		if nodeState.Node.IP == nodeIP {
+			nodesStatus[i].StateCode |= flag
+			break
+		}
+	}
+	bc.Status.NodesStatus = nodesStatus
+}
+
+func (bc *BKECluster) UnmarkNodeState(nodeIP string, flag int) {
+	nodesStatus := bc.Status.NodesStatus.DeepCopy()
+	for i, nodeState := range nodesStatus {
+		if nodeState.Node.IP == nodeIP {
+			nodesStatus[i].StateCode &= ^flag
+			break
+		}
+	}
+	bc.Status.NodesStatus = nodesStatus
+}
+
+func (bc *BKECluster) GetNodeStateFlag(nodeIP string, flag int) bool {
+	nodesStatus := bc.Status.NodesStatus.DeepCopy()
+	for _, nodeState := range nodesStatus {
+		if nodeState.Node.IP == nodeIP {
+			return nodeState.StateCode&flag != 0
+		}
+	}
+	return false
+
+}
+
+//+kubebuilder:object:root=true
+//+kubebuilder:subresource:status
+//+kubebuilder:resource:shortName=bc
+//+kubebuilder:printcolumn:name="PHASE",type="string",JSONPath=".status.phase"
+//+kubebuilder:printcolumn:name="STATE",type="string",JSONPath=".status.clusterHealthState"
+//+kubebuilder:printcolumn:name="CLUSTER STATUS",type="string",JSONPath=".status.clusterStatus"
+//+kubebuilder:printcolumn:name="ENDPOINT",type="string",JSONPath=".spec.controlPlaneEndpoint.host"
+//+kubebuilder:printcolumn:name="ENDPOINT PORT",type="string",JSONPath=".spec.controlPlaneEndpoint.port"
+//+kubebuilder:printcolumn:name="VERSION",type="string",JSONPath=".status.kubernetesVersion"
+//+kubebuilder:printcolumn:name="AGENT STATUS",type="string",JSONPath=".status.agentStatus.status"
+//+kubebuilder:printcolumn:name="CONTAINER RUNTIME",type="string",JSONPath=".spec.clusterConfig.cluster.containerRuntime.cri",priority=1
+//+kubebuilder:printcolumn:name="AGE",type="date",JSONPath=".metadata.creationTimestamp"
+
+// BKECluster is the Schema for the bkeclusters API
+type BKECluster struct {
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata,omitempty"`
+
+	Spec   confv1beta1.BKEClusterSpec   `json:"spec,omitempty"`
+	Status confv1beta1.BKEClusterStatus `json:"status,omitempty"`
+}
+
+//+kubebuilder:object:root=true
+
+// BKEClusterList contains a list of BKECluster
+type BKEClusterList struct {
+	metav1.TypeMeta `json:",inline"`
+	metav1.ListMeta `json:"metadata,omitempty"`
+	Items           []BKECluster `json:"items"`
+}
+
+func init() {
+	SchemeBuilder.Register(&BKECluster{}, &BKEClusterList{})
+}

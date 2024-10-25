@@ -1,0 +1,313 @@
+package phases
+
+import (
+	confv1beta1 "bocloud.com/bke/bkecommon/cluster/api/v1beta1"
+	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
+	"bocloud.com/bke/cluster-api-provider-bke/pkg/kube"
+	"bocloud.com/bke/cluster-api-provider-bke/pkg/mergecluster"
+	metricrecord "bocloud.com/bke/cluster-api-provider-bke/pkg/metrics/record"
+	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe"
+	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
+	"bocloud.com/bke/cluster-api-provider-bke/utils"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/annotation"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/clusterutil"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/condition"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
+	labelhelper "bocloud.com/bke/cluster-api-provider-bke/utils/label"
+	"fmt"
+	"github.com/pkg/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	kerrors "k8s.io/apimachinery/pkg/util/errors"
+	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
+	"sigs.k8s.io/cluster-api/util/conditions"
+	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
+	"strings"
+	"time"
+)
+
+const (
+	EnsureClusterName confv1beta1.BKEClusterPhase = "EnsureCluster"
+)
+
+type EnsureCluster struct {
+	phaseframe.BasePhase
+	remoteClient kube.RemoteKubeClient
+}
+
+func NewEnsureCluster(ctx *phaseframe.PhaseContext) phaseframe.Phase {
+	base := phaseframe.NewBasePhase(ctx, EnsureClusterName)
+	return &EnsureCluster{BasePhase: base}
+}
+
+func (e *EnsureCluster) Execute() (_ ctrl.Result, err error) {
+	var errs []error
+
+	if e.Ctx.Cluster == nil {
+		return ctrl.Result{}, errors.Errorf("cluster is nil")
+	}
+
+	if !conditions.IsTrue(e.Ctx.Cluster, clusterv1.ControlPlaneInitializedCondition) {
+		return ctrl.Result{}, errors.Errorf("cluster is not init")
+	}
+
+	if err = e.getRemoteClient(); err != nil {
+		errs = append(errs, err)
+		return ctrl.Result{}, kerrors.NewAggregate(errs)
+	}
+
+	if clusterutil.IsBKECluster(e.Ctx.BKECluster) {
+		// ignore error
+		if err = e.setAlertLabel(); err != nil {
+			errs = append(errs, err)
+		}
+	}
+
+	if e.Ctx.BKECluster.Spec.ClusterConfig.Cluster.ContainerRuntime.Runtime == "richrunc" {
+		// ignore error
+		if err = e.setBareMetalLabel(); err != nil {
+			errs = append(errs, err)
+		}
+	}
+
+	if err = e.ensureK8sToken(); err != nil {
+		errs = append(errs, err)
+	}
+
+	if err = e.ensureClusterReady(); err != nil {
+		errs = append(errs, err)
+		return ctrl.Result{RequeueAfter: 10 * time.Second}, kerrors.NewAggregate(errs)
+	}
+
+	return ctrl.Result{}, kerrors.NewAggregate(errs)
+}
+
+func (e *EnsureCluster) NeedExecute(old *bkev1beta1.BKECluster, new *bkev1beta1.BKECluster) (needExecute bool) {
+	if !e.BasePhase.DefaultNeedExecute(old, new) {
+		return false
+	}
+	e.SetStatus(bkev1beta1.PhaseWaiting)
+	return true
+}
+
+// getRemoteClient get remote cluster client
+func (e *EnsureCluster) getRemoteClient() error {
+	ctx, c, bkeCluster, _, log := e.Ctx.Untie()
+	remoteClient, err := kube.NewRemoteClientByBKECluster(ctx, c, bkeCluster)
+	if err != nil {
+		log.Error(constant.InternalErrorReason, "failed to get BKECluster %q remote cluster client", utils.ClientObjNS(bkeCluster))
+		return err
+	}
+	e.remoteClient = remoteClient
+	e.remoteClient.SetLogger(log.NormalLogger)
+	return nil
+}
+
+// setAlertLabel set alert label
+func (e *EnsureCluster) setAlertLabel() (err error) {
+
+	alterNodeFilter := &metav1.ListOptions{
+		LabelSelector: labelhelper.AlertLabelKey,
+	}
+	alterNode, err := e.remoteClient.ListNodes(alterNodeFilter)
+	if err != nil {
+		e.Ctx.Log.Error("SetAlertLabelFailed", "failed to list nodes, err: %v", err)
+		return errors.Errorf("failed to list nodes, err: %v", err)
+	}
+	if len(alterNode.Items) > 0 {
+		return
+	}
+
+	workerNodeFilter := &metav1.ListOptions{
+		LabelSelector: labelhelper.NodeRoleNodeLabel,
+	}
+
+	nodes, err := e.remoteClient.ListNodes(workerNodeFilter)
+	if err != nil {
+		e.Ctx.Log.Error("SetAlertLabelFailed", "failed to list nodes, err: %v", err)
+		return
+	}
+	if len(nodes.Items) == 0 {
+		e.Ctx.Log.Warn("SetAlertLabelFailed", "(ignore)no worker role node found,skip set alert label")
+		return
+	}
+	availableNode := &nodes.Items[0]
+	clientSet, _ := e.remoteClient.KubeClient()
+	labelhelper.SetLabel(availableNode, labelhelper.AlertLabelKey, labelhelper.AlertLabelValue)
+	_, err = clientSet.CoreV1().Nodes().Update(e.Ctx, availableNode, metav1.UpdateOptions{})
+	if err != nil {
+		e.Ctx.Log.Warn("SetAlertLabelFailed", "(ignore)failed to set alert label to node %s, err: %v：", availableNode.Name, err)
+		return errors.Errorf("failed to set alert label to node %s, err: %v", availableNode.Name, err)
+	}
+	return
+}
+
+func (e *EnsureCluster) setBareMetalLabel() (err error) {
+	nodes, err := e.remoteClient.ListNodes(nil)
+	if err != nil {
+		return err
+	}
+	clientSet, _ := e.remoteClient.KubeClient()
+	for i := range nodes.Items {
+		node := &nodes.Items[i]
+		if !labelhelper.HasLabel(node, labelhelper.BareMetalLabelKey) {
+			labelhelper.SetLabel(node, labelhelper.BareMetalLabelKey, "true")
+			if _, err = clientSet.CoreV1().Nodes().Update(e.Ctx, node, metav1.UpdateOptions{}); err != nil {
+				e.Ctx.Log.Warn("SetBareMetalLabelFailed", "(ignore)failed to set baremetal label to node %s, err: %v：", node.Name, err)
+				continue
+			}
+		}
+	}
+	return
+}
+
+// ensureK8sToken ensure remote cluster k8s token
+func (e *EnsureCluster) ensureK8sToken() error {
+	ctx, c, bkeCluster, scheme, log := e.Ctx.Untie()
+	secret, err := phaseutil.GetK8sTokenSecret(ctx, c, bkeCluster)
+	if err != nil {
+		if strings.Contains(err.Error(), "not found") {
+			token, err := e.remoteClient.NewK8sToken()
+			if err = phaseutil.NewK8sTokenSecret(ctx, token, c, bkeCluster); err != nil {
+				log.Error(constant.InternalErrorReason, "failed to create BKECluster %q remote cluster k8sToken, err: %v", utils.ClientObjNS(bkeCluster), err)
+				return err
+			}
+			condition.ConditionMark(bkeCluster, "k8sTokenCreated", confv1beta1.ConditionTrue, "k8sTokenCreated", "")
+			return nil
+		}
+		log.Error(constant.InternalErrorReason, "failed to get BKECluster %q remote cluster k8sToken secret, err", utils.ClientObjNS(bkeCluster), err)
+		return err
+	}
+	// add owner reference
+	if secret.OwnerReferences == nil || len(secret.OwnerReferences) == 0 {
+		if err = controllerutil.SetControllerReference(bkeCluster, secret, scheme); err != nil {
+			return err
+		} else {
+			if err = c.Update(ctx, secret); err != nil {
+				return err
+			}
+		}
+	}
+
+	if v, ok := secret.Data["token"]; !ok || string(v) == "" {
+		token, err := e.remoteClient.NewK8sToken()
+		if err != nil {
+			log.Error(constant.InternalErrorReason, "failed to create BKECluster %q remote cluster k8sToken", utils.ClientObjNS(bkeCluster))
+			return err
+		}
+		if err = phaseutil.NewK8sTokenSecret(ctx, token, c, bkeCluster); err != nil {
+			log.Error(constant.InternalErrorReason, "failed to create BKECluster %q remote cluster k8sToken", utils.ClientObjNS(bkeCluster))
+			return err
+		}
+	}
+	condition.ConditionMark(bkeCluster, "k8sTokenCreated", confv1beta1.ConditionTrue, "k8sTokenCreated", "")
+	return nil
+}
+
+// ensureRemoteBKEConfigCM
+// Deprecated bkeconfig cm will be created before deploy addon cluster-api and bocoperator
+func (e *EnsureCluster) ensureRemoteBKEConfigCM() error {
+	ctx, c, bkeCluster, _, log := e.Ctx.Untie()
+
+	clientSet, _ := e.remoteClient.KubeClient()
+	config, err := phaseutil.GetRemoteBKEConfigCM(ctx, clientSet)
+	if err != nil {
+		log.Error(constant.InternalErrorReason, "failed to get BKECluster %q remote cluster bke-config cm, err: %v", utils.ClientObjNS(bkeCluster), err)
+		return err
+	}
+	if config == nil {
+		if err = phaseutil.MigrateBKEConfigCM(ctx, c, clientSet); err != nil {
+			log.Error(constant.InternalErrorReason, "failed to migrate BKECluster %q bke-config cm to remote cluster, err：%v", utils.ClientObjNS(bkeCluster), err)
+			return err
+		}
+	}
+	return nil
+}
+
+// ensureClusterReady check cluster health status
+func (e *EnsureCluster) ensureClusterReady() (err error) {
+	ctx, c, bkeCluster, _, log := e.Ctx.Untie()
+	// 在首次部署但未完成之前，不检查
+	if bkeCluster.Status.ClusterHealthState == bkev1beta1.Deploying && !phaseutil.ClusterEndDeployed(ctx, c, e.Ctx.Cluster, bkeCluster) {
+		return errors.Errorf("cluster %s is deploying, can not check health", bkeCluster.Name)
+	}
+
+	defer func() {
+		metricrecord.ClusterHealthyCountRecord(bkeCluster, bkeCluster.Status.ClusterStatus)
+
+		if phaseutil.ClusterAllowTracker(bkeCluster, e.Ctx.Cluster) {
+			condition.ConditionMark(bkeCluster, bkev1beta1.TargetClusterReadyCondition, confv1beta1.ConditionTrue, "", "")
+		} else {
+			condition.ConditionMark(bkeCluster, bkev1beta1.TargetClusterReadyCondition, confv1beta1.ConditionFalse, "", "")
+		}
+		// 移除追踪器添加的触发调谐的注解
+		_, ok := annotation.HasAnnotation(bkeCluster, annotation.ClusterTrackerHealthyCheckFailedAnnotationKey)
+		if bkeCluster.Status.ClusterStatus == bkev1beta1.ClusterReady && ok {
+			patchFunc := func(combinedBKECluster *bkev1beta1.BKECluster) {
+				annotation.RemoveAnnotation(combinedBKECluster, annotation.ClusterTrackerHealthyCheckFailedAnnotationKey)
+			}
+			err = mergecluster.SyncStatusUntilComplete(c, bkeCluster, patchFunc)
+		}
+	}()
+
+	for i := 0; i < 3; i++ {
+		// use status.ClusterConfig.Cluster.KubernetesVersion to check cluster health
+		if err := e.remoteClient.CheckClusterHealth(bkeCluster, bkeCluster.Status.KubernetesVersion); err != nil {
+			bkeCluster.Status.ClusterStatus = bkev1beta1.ClusterUnhealthy
+			bkeCluster.Status.ClusterHealthState = bkev1beta1.Unhealthy
+			log.Warn(constant.ClusterUnhealthyReason, err.Error())
+			return err
+		}
+
+		if bkeCluster.Status.KubernetesVersion == "" {
+			bkeCluster.Status.KubernetesVersion = bkeCluster.Spec.ClusterConfig.Cluster.KubernetesVersion
+		}
+		bkeCluster.Status.ClusterStatus = bkev1beta1.ClusterReady
+		bkeCluster.Status.ClusterHealthState = bkev1beta1.Healthy
+
+		if err := e.Report("", false); err != nil {
+			return err
+		}
+	}
+
+	//// use status.ClusterConfig.Cluster.KubernetesVersion to check cluster health
+	//if err := e.remoteClient.CheckClusterHealth(bkeCluster, bkeCluster.Status.KubernetesVersion); err != nil {
+	//	bkeCluster.Status.ClusterStatus = bkev1beta1.ClusterUnhealthy
+	//	bkeCluster.Status.ClusterHealthState = bkev1beta1.Unhealthy
+	//	log.Warn(constant.ClusterUnhealthyReason, err.Error())
+	//	return err
+	//}
+	//
+	//if bkeCluster.Status.KubernetesVersion == "" {
+	//	bkeCluster.Status.KubernetesVersion = bkeCluster.Spec.ClusterConfig.Cluster.KubernetesVersion
+	//}
+	//bkeCluster.Status.ClusterStatus = bkev1beta1.ClusterReady
+	//bkeCluster.Status.ClusterHealthState = bkev1beta1.Healthy
+	log.Finish(constant.ClusterReadyReason, "cluster is ready")
+	return nil
+}
+
+// ensureAgentStatus check bkeagent status
+func (e *EnsureCluster) ensureAgentStatus() error {
+	ctx, c, bkeCluster, scheme, log := e.Ctx.Untie()
+	if condition.HasConditionStatus(bkev1beta1.SwitchBKEAgentCondition, bkeCluster, confv1beta1.ConditionTrue) {
+		log.Info(constant.BKEAgentUnknownReason, "unknown bkeagent status, already switch bkeagent, skip check bkeagent status")
+		return nil
+	}
+
+	if bkeCluster.Status.AgentStatus.Replies != 0 {
+		err, _, failedNodes := phaseutil.PingBKEAgent(ctx, c, scheme, bkeCluster)
+		if err != nil {
+			log.Error(constant.BKEAgentNotReadyReason, "Failed to ping BKEAgent, err: %v", err)
+		}
+
+		if len(failedNodes) != 0 {
+			errInfo := fmt.Sprintf("Failed to ping bkeagent on flow Nodes: %v", failedNodes)
+			log.Error(constant.BKEAgentNotReadyReason, errInfo)
+			return errors.Errorf(errInfo)
+		}
+		log.Info(constant.BKEAgentReadyReason, "BKEAgent is ready")
+		return nil
+	}
+	return nil
+}

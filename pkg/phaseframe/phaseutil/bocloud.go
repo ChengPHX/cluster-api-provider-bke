@@ -1,0 +1,67 @@
+package phaseutil
+
+import (
+	agentv1beta1 "bocloud.com/bke/bkeagent/api/v1beta1"
+	bkenode "bocloud.com/bke/bkecommon/cluster/node"
+	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
+	"bocloud.com/bke/cluster-api-provider-bke/pkg/command"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
+	"context"
+	"fmt"
+	"github.com/pkg/errors"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	"time"
+)
+
+// DistributeKubeProxyKubeConfig distribute kube-proxy kubeconfig to node
+// 在对存量bocloud集群进行节点扩容时，需要将kube-proxy的kubeconfig分发到新加入的节点上
+// 注意存量集群的kube-proxy的kubeconfig是用的admin-kubeconfig，只是换了个名字，且改kubeconfig BKE不会创建了是直接使用的admin-kubeconfig
+func DistributeKubeProxyKubeConfig(ctx context.Context, c client.Client, bkeCluster *bkev1beta1.BKECluster, nodes bkenode.Nodes, log *bkev1beta1.BKELogger) error {
+	// 使用bkeagent的 command做分发
+	distributeCommandName := fmt.Sprintf("distribute-kubeproxy-kubeconfig-%d", time.Now().Unix())
+	distributeCommandSpec := command.GenerateDefaultCommandSpec()
+	distributeCommandSpec.Commands = []agentv1beta1.ExecCommand{
+		{
+			ID: "distribute kube-proxy kubeconfig",
+			Command: []string{
+				fmt.Sprintf("secret:%s/%s-kubeconfig:ro:/etc/kubernetes/kube-proxy.kubeconfig", bkeCluster.Namespace, bkeCluster.Name),
+			},
+			Type:          agentv1beta1.CommandKubernetes,
+			BackoffDelay:  3,
+			BackoffIgnore: false,
+		},
+	}
+	distributeCommand := command.Custom{
+		BaseCommand: command.BaseCommand{
+			Ctx:             ctx,
+			Client:          c,
+			Scheme:          c.Scheme(),
+			OwnerObj:        bkeCluster,
+			NameSpace:       bkeCluster.Namespace,
+			ClusterName:     bkeCluster.Name,
+			RemoveAfterWait: true,
+			Unique:          true,
+		},
+		Nodes:        nodes,
+		CommandName:  distributeCommandName,
+		CommandSpec:  distributeCommandSpec,
+		CommandLabel: command.BKEClusterLabel,
+	}
+
+	if err := distributeCommand.New(); err != nil {
+		return err
+	}
+
+	err, _, failed := distributeCommand.Wait()
+	if err != nil {
+		log.Error(constant.CommandWaitFailedReason, "failed to wait command %q, err: %v", distributeCommandName, err)
+		return err
+	}
+	if failed != nil || len(failed) > 0 {
+		commandErrs, err := LogCommandFailed(*distributeCommand.Command, failed, log, constant.BocloudClusterMasterCertDistributionFailedReason)
+		MarkNodeStatusByCommandErrs(bkeCluster, commandErrs)
+		log.Error(constant.CommandExecFailedReason, "failed to distribute kube-proxy kubeconfig on flow node %q，err: %v", failed, err)
+		return errors.Errorf("failed to distribute kube-proxy kubeconfig on flow node %q，err: %v", failed, err)
+	}
+	return nil
+}
