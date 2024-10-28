@@ -33,3 +33,5 @@ testbin/*
 /BUILD_INFO
 /hack/dev-hook-certs/*
 /.r
+.VSCodeCounter
+.vscode
