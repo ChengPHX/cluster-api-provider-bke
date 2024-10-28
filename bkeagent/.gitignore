@@ -33,3 +33,4 @@ testbin/*
 /utils/mfutil/tmp/
 /utils/mfutil/kube-apiserver.yaml
 /pkg/job/builtin/ha/tmp/
+.VSCodeCounter
