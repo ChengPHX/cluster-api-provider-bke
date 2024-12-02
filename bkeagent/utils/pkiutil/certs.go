@@ -15,8 +15,8 @@ import (
 
 	"github.com/pkg/errors"
 
-	"bocloud.com/bke/bkeagent/utils"
-	"bocloud.com/bke/bkeagent/utils/log"
+	"gitee.com/openfuyao/bkeagent/utils"
+	"gitee.com/openfuyao/bkeagent/utils/log"
 )
 
 // GenerateCACert  generate CA certificates and save to file

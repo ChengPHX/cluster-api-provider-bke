@@ -1,12 +1,12 @@
 package selfupdate
 
 import (
-	"bocloud.com/bke/bkeagent/pkg/executor/exec"
-	downloadplugin "bocloud.com/bke/bkeagent/pkg/job/builtin/downloader"
-	"bocloud.com/bke/bkeagent/pkg/job/builtin/plugin"
-	"bocloud.com/bke/bkeagent/utils"
-	"bocloud.com/bke/bkeagent/utils/log"
-	"bocloud.com/bke/bkeagent/version"
+	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
+	downloadplugin "gitee.com/openfuyao/bkeagent/pkg/job/builtin/downloader"
+	"gitee.com/openfuyao/bkeagent/pkg/job/builtin/plugin"
+	"gitee.com/openfuyao/bkeagent/utils"
+	"gitee.com/openfuyao/bkeagent/utils/log"
+	"gitee.com/openfuyao/bkeagent/version"
 	_ "embed"
 	"fmt"
 	"os"

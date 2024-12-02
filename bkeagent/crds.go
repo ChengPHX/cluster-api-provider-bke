@@ -1,7 +1,7 @@
 package main
 
 import (
-	"bocloud.com/bke/bkeagent/api/v1beta1"
+	"gitee.com/openfuyao/bkeagent/api/v1beta1"
 	"context"
 	"embed"
 	_ "embed"

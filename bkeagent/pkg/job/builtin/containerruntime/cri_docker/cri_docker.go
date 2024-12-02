@@ -1,12 +1,12 @@
 package cri_docker
 
 import (
-	"bocloud.com/bke/bkeagent/pkg/executor/exec"
-	"bocloud.com/bke/bkeagent/pkg/job/builtin/downloader"
-	"bocloud.com/bke/bkeagent/pkg/job/builtin/plugin"
-	"bocloud.com/bke/bkeagent/utils"
-	"bocloud.com/bke/bkeagent/utils/httprepo"
-	"bocloud.com/bke/bkeagent/utils/log"
+	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
+	"gitee.com/openfuyao/bkeagent/pkg/job/builtin/downloader"
+	"gitee.com/openfuyao/bkeagent/pkg/job/builtin/plugin"
+	"gitee.com/openfuyao/bkeagent/utils"
+	"gitee.com/openfuyao/bkeagent/utils/httprepo"
+	"gitee.com/openfuyao/bkeagent/utils/log"
 	_ "embed"
 	"fmt"
 	"github.com/pkg/errors"

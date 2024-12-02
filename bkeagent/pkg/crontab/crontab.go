@@ -1,8 +1,8 @@
 package crontab
 
 import (
-	"bocloud.com/bke/bkeagent/utils/log"
-	bkentp "bocloud.com/bke/bkecommon/ntp"
+	"gitee.com/openfuyao/bkeagent/utils/log"
+	bkentp "gitee.com/openfuyao/bkecommon/ntp"
 	"github.com/robfig/cron/v3"
 	"time"
 )

@@ -1,10 +1,10 @@
 package kubeadm
 
 import (
-	"bocloud.com/bke/bkeagent/utils/clientutil"
-	"bocloud.com/bke/bkeagent/utils/log"
-	"bocloud.com/bke/bkeagent/utils/mfutil"
-	"bocloud.com/bke/bkeagent/utils/pkiutil"
+	"gitee.com/openfuyao/bkeagent/utils/clientutil"
+	"gitee.com/openfuyao/bkeagent/utils/log"
+	"gitee.com/openfuyao/bkeagent/utils/mfutil"
+	"gitee.com/openfuyao/bkeagent/utils/pkiutil"
 	"context"
 	"fmt"
 	"github.com/pkg/errors"
@@ -18,11 +18,11 @@ import (
 	"strings"
 	"time"
 
-	"bocloud.com/bke/bkeagent/pkg/executor/exec"
-	"bocloud.com/bke/bkeagent/pkg/job/builtin/plugin"
-	"bocloud.com/bke/bkeagent/utils"
+	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
+	"gitee.com/openfuyao/bkeagent/pkg/job/builtin/plugin"
+	"gitee.com/openfuyao/bkeagent/utils"
 
-	bkenode "bocloud.com/bke/bkecommon/cluster/node"
+	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
 )
 
 const (

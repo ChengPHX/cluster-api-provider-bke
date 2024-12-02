@@ -1,8 +1,8 @@
 package runtime
 
 import (
-	econd "bocloud.com/bke/bkeagent/pkg/executor/containerd"
-	"bocloud.com/bke/bkeagent/pkg/executor/docker"
+	econd "gitee.com/openfuyao/bkeagent/pkg/executor/containerd"
+	"gitee.com/openfuyao/bkeagent/pkg/executor/docker"
 	"os"
 )
 

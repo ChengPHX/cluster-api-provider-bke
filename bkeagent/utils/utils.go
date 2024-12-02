@@ -1,7 +1,7 @@
 package utils
 
 import (
-	"bocloud.com/bke/bkeagent/utils/log"
+	"gitee.com/openfuyao/bkeagent/utils/log"
 	"encoding/base64"
 	"io/ioutil"
 	"net"

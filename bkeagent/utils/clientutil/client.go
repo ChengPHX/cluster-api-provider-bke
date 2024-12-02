@@ -1,9 +1,9 @@
 package clientutil
 
 import (
-	"bocloud.com/bke/bkeagent/utils"
-	"bocloud.com/bke/bkeagent/utils/log"
-	"bocloud.com/bke/bkeagent/utils/pkiutil"
+	"gitee.com/openfuyao/bkeagent/utils"
+	"gitee.com/openfuyao/bkeagent/utils/log"
+	"gitee.com/openfuyao/bkeagent/utils/pkiutil"
 	"context"
 	"fmt"
 	"github.com/pkg/errors"

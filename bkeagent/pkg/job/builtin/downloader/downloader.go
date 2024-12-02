@@ -1,9 +1,9 @@
 package downloader
 
 import (
-	"bocloud.com/bke/bkeagent/pkg/job/builtin/plugin"
-	"bocloud.com/bke/bkeagent/utils"
-	"bocloud.com/bke/bkeagent/utils/log"
+	"gitee.com/openfuyao/bkeagent/pkg/job/builtin/plugin"
+	"gitee.com/openfuyao/bkeagent/utils"
+	"gitee.com/openfuyao/bkeagent/utils/log"
 	"github.com/pkg/errors"
 	"io"
 	"net/http"

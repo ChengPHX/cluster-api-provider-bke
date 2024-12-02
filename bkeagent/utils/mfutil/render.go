@@ -1,14 +1,14 @@
 package mfutil
 
 import (
-	"bocloud.com/bke/bkeagent/utils"
-	"bocloud.com/bke/bkeagent/utils/clientutil"
-	"bocloud.com/bke/bkeagent/utils/etcd"
-	"bocloud.com/bke/bkeagent/utils/log"
-	"bocloud.com/bke/bkecommon/cluster/imagehelper"
-	bkeinit "bocloud.com/bke/bkecommon/cluster/initialize"
-	bkenode "bocloud.com/bke/bkecommon/cluster/node"
-	bkenet "bocloud.com/bke/bkecommon/utils/net"
+	"gitee.com/openfuyao/bkeagent/utils"
+	"gitee.com/openfuyao/bkeagent/utils/clientutil"
+	"gitee.com/openfuyao/bkeagent/utils/etcd"
+	"gitee.com/openfuyao/bkeagent/utils/log"
+	"gitee.com/openfuyao/bkecommon/cluster/imagehelper"
+	bkeinit "gitee.com/openfuyao/bkecommon/cluster/initialize"
+	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
+	bkenet "gitee.com/openfuyao/bkecommon/utils/net"
 	"bytes"
 	"embed"
 	_ "embed"

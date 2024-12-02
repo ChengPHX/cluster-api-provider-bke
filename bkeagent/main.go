@@ -17,11 +17,11 @@ limitations under the License.
 package main
 
 import (
-	"bocloud.com/bke/bkeagent/pkg/job"
-	"bocloud.com/bke/bkeagent/utils"
-	"bocloud.com/bke/bkeagent/utils/log"
-	"bocloud.com/bke/bkeagent/utils/option"
-	v "bocloud.com/bke/bkeagent/version"
+	"gitee.com/openfuyao/bkeagent/pkg/job"
+	"gitee.com/openfuyao/bkeagent/utils"
+	"gitee.com/openfuyao/bkeagent/utils/log"
+	"gitee.com/openfuyao/bkeagent/utils/option"
+	v "gitee.com/openfuyao/bkeagent/version"
 	"flag"
 	"os"
 	_ "time/tzdata"
@@ -35,8 +35,8 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 
-	agentv1beta1 "bocloud.com/bke/bkeagent/api/v1beta1"
-	"bocloud.com/bke/bkeagent/controllers"
+	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
+	"gitee.com/openfuyao/bkeagent/controllers"
 	//+kubebuilder:scaffold:imports
 )
 

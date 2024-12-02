@@ -1,10 +1,10 @@
 package main
 
 import (
-	"bocloud.com/bke/bkeagent/pkg/crontab"
-	"bocloud.com/bke/bkeagent/utils"
-	"bocloud.com/bke/bkeagent/utils/log"
-	bkentp "bocloud.com/bke/bkecommon/ntp"
+	"gitee.com/openfuyao/bkeagent/pkg/crontab"
+	"gitee.com/openfuyao/bkeagent/utils"
+	"gitee.com/openfuyao/bkeagent/utils/log"
+	bkentp "gitee.com/openfuyao/bkecommon/ntp"
 	"flag"
 	"time"
 )

@@ -1,8 +1,8 @@
 package etcd
 
 import (
-	"bocloud.com/bke/bkeagent/utils/clientutil"
-	"bocloud.com/bke/bkeagent/utils/pkiutil"
+	"gitee.com/openfuyao/bkeagent/utils/clientutil"
+	"gitee.com/openfuyao/bkeagent/utils/pkiutil"
 	"path/filepath"
 	"testing"
 )

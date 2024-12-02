@@ -1,11 +1,11 @@
 package mfutil
 
 import (
-	"bocloud.com/bke/bkeagent/utils"
-	bkev1beta1 "bocloud.com/bke/bkecommon/cluster/api/v1beta1"
-	bkeinit "bocloud.com/bke/bkecommon/cluster/initialize"
-	bkenode "bocloud.com/bke/bkecommon/cluster/node"
-	bkenet "bocloud.com/bke/bkecommon/utils/net"
+	"gitee.com/openfuyao/bkeagent/utils"
+	bkev1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
+	bkeinit "gitee.com/openfuyao/bkecommon/cluster/initialize"
+	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
+	bkenet "gitee.com/openfuyao/bkecommon/utils/net"
 	"testing"
 )
 

@@ -1,7 +1,7 @@
 package version
 
 import (
-	"bocloud.com/bke/bkeagent/utils/log"
+	"gitee.com/openfuyao/bkeagent/utils/log"
 	"fmt"
 )
 

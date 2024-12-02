@@ -1,13 +1,13 @@
 package plugin
 
 import (
-	"bocloud.com/bke/bkeagent/utils"
-	"bocloud.com/bke/bkeagent/utils/clientutil"
-	"bocloud.com/bke/bkeagent/utils/log"
-	"bocloud.com/bke/bkecommon"
-	bkev1beta1 "bocloud.com/bke/bkecommon/cluster/api/v1beta1"
-	bkenode "bocloud.com/bke/bkecommon/cluster/node"
-	bkevalidte "bocloud.com/bke/bkecommon/cluster/validation"
+	"gitee.com/openfuyao/bkeagent/utils"
+	"gitee.com/openfuyao/bkeagent/utils/clientutil"
+	"gitee.com/openfuyao/bkeagent/utils/log"
+	"gitee.com/openfuyao/bkecommon"
+	bkev1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
+	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
+	bkevalidte "gitee.com/openfuyao/bkecommon/cluster/validation"
 	"context"
 	"fmt"
 	"github.com/pkg/errors"

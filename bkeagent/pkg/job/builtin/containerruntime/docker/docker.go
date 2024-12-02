@@ -1,12 +1,12 @@
 package docker
 
 import (
-	edocker "bocloud.com/bke/bkeagent/pkg/executor/docker"
-	"bocloud.com/bke/bkeagent/pkg/executor/exec"
-	"bocloud.com/bke/bkeagent/pkg/job/builtin/downloader"
-	"bocloud.com/bke/bkeagent/pkg/job/builtin/plugin"
-	"bocloud.com/bke/bkeagent/utils/httprepo"
-	"bocloud.com/bke/bkeagent/utils/log"
+	edocker "gitee.com/openfuyao/bkeagent/pkg/executor/docker"
+	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
+	"gitee.com/openfuyao/bkeagent/pkg/job/builtin/downloader"
+	"gitee.com/openfuyao/bkeagent/pkg/job/builtin/plugin"
+	"gitee.com/openfuyao/bkeagent/utils/httprepo"
+	"gitee.com/openfuyao/bkeagent/utils/log"
 	_ "embed"
 	"fmt"
 	"github.com/pkg/errors"

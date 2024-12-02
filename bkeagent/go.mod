@@ -1,9 +1,9 @@
-module bocloud.com/bke/bkeagent
+module gitee.com/openfuyao/bkeagent
 
 go 1.19
 
 require (
-	bocloud.com/bke/bkecommon v0.8.4
+	gitee.com/openfuyao/bkecommon v0.0.1
 	github.com/blang/semver/v4 v4.0.0
 	github.com/containerd/console v1.0.3
 	github.com/containerd/containerd v1.7.0
@@ -33,7 +33,6 @@ require (
 
 )
 
-replace bocloud.com/bke/bkecommon v0.8.4 => gitea.com/bke/bkecommon v0.8.4
 
 replace github.com/docker/docker => github.com/docker/docker v23.0.3+incompatible
 

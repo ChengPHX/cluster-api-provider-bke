@@ -1,8 +1,8 @@
 package kubelet
 
 import (
-	"bocloud.com/bke/bkeagent/utils"
-	bkeinit "bocloud.com/bke/bkecommon/cluster/initialize"
+	"gitee.com/openfuyao/bkeagent/utils"
+	bkeinit "gitee.com/openfuyao/bkecommon/cluster/initialize"
 	_ "embed"
 	"fmt"
 	"github.com/blang/semver/v4"

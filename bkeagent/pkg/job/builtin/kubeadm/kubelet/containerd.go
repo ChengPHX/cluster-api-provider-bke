@@ -1,10 +1,10 @@
 package kubelet
 
 import (
-	"bocloud.com/bke/bkeagent/utils"
-	"bocloud.com/bke/bkeagent/utils/log"
-	"bocloud.com/bke/bkecommon/cluster/imagehelper"
-	bkenet "bocloud.com/bke/bkecommon/utils/net"
+	"gitee.com/openfuyao/bkeagent/utils"
+	"gitee.com/openfuyao/bkeagent/utils/log"
+	"gitee.com/openfuyao/bkecommon/cluster/imagehelper"
+	bkenet "gitee.com/openfuyao/bkecommon/utils/net"
 	"bytes"
 	"context"
 	_ "embed"
