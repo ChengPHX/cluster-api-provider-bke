@@ -17,9 +17,9 @@ limitations under the License.
 package controllers
 
 import (
-	"bocloud.com/bke/bkeagent/pkg/job"
-	"bocloud.com/bke/bkeagent/utils/log"
-	bkenet "bocloud.com/bke/bkecommon/utils/net"
+	"gitee.com/openfuyao/bkeagent/pkg/job"
+	"gitee.com/openfuyao/bkeagent/utils/log"
+	bkenet "gitee.com/openfuyao/bkecommon/utils/net"
 	"context"
 	"errors"
 	"fmt"
@@ -40,7 +40,7 @@ import (
 	"sync"
 	"time"
 
-	agentv1beta1 "bocloud.com/bke/bkeagent/api/v1beta1"
+	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
 )
 
 // CommandReconciler reconciles a Command object

@@ -1,9 +1,9 @@
 package kubelet
 
 import (
-	"bocloud.com/bke/bkeagent/pkg/executor/exec"
-	"bocloud.com/bke/bkeagent/pkg/job/builtin/plugin"
-	bkeinit "bocloud.com/bke/bkecommon/cluster/initialize"
+	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
+	"gitee.com/openfuyao/bkeagent/pkg/job/builtin/plugin"
+	bkeinit "gitee.com/openfuyao/bkecommon/cluster/initialize"
 	"fmt"
 	"strings"
 	"testing"

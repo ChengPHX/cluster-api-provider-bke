@@ -1,8 +1,8 @@
 package k8s
 
 import (
-	"bocloud.com/bke/bkeagent/pkg/executor/exec"
-	"bocloud.com/bke/bkeagent/utils"
+	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
+	"gitee.com/openfuyao/bkeagent/utils"
 	"context"
 	"github.com/pkg/errors"
 	"io/ioutil"

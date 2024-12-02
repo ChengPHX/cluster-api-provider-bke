@@ -1,7 +1,7 @@
 package controllers
 
 import (
-	agentv1beta1 "bocloud.com/bke/bkeagent/api/v1beta1"
+	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
 	"fmt"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"

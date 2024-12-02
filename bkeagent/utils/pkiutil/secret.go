@@ -14,8 +14,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"bocloud.com/bke/bkeagent/utils"
-	"bocloud.com/bke/bkeagent/utils/log"
+	"gitee.com/openfuyao/bkeagent/utils"
+	"gitee.com/openfuyao/bkeagent/utils/log"
 )
 
 func StoreClusterAPICert(secret *corev1.Secret, pkiPath string) error {

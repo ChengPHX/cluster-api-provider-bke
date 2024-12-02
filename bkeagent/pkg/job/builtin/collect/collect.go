@@ -1,14 +1,14 @@
 package collect
 
 import (
-	econd "bocloud.com/bke/bkeagent/pkg/executor/containerd"
-	edocker "bocloud.com/bke/bkeagent/pkg/executor/docker"
-	"bocloud.com/bke/bkeagent/pkg/executor/exec"
-	"bocloud.com/bke/bkeagent/pkg/job/builtin/plugin"
-	"bocloud.com/bke/bkeagent/utils/log"
-	"bocloud.com/bke/bkeagent/utils/pkiutil"
-	"bocloud.com/bke/bkeagent/utils/runtime"
-	bkeinit "bocloud.com/bke/bkecommon/cluster/initialize"
+	econd "gitee.com/openfuyao/bkeagent/pkg/executor/containerd"
+	edocker "gitee.com/openfuyao/bkeagent/pkg/executor/docker"
+	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
+	"gitee.com/openfuyao/bkeagent/pkg/job/builtin/plugin"
+	"gitee.com/openfuyao/bkeagent/utils/log"
+	"gitee.com/openfuyao/bkeagent/utils/pkiutil"
+	"gitee.com/openfuyao/bkeagent/utils/runtime"
+	bkeinit "gitee.com/openfuyao/bkecommon/cluster/initialize"
 	"fmt"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"strings"

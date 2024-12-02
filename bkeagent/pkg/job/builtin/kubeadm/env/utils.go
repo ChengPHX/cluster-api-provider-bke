@@ -1,7 +1,7 @@
 package env
 
 import (
-	"bocloud.com/bke/bkeagent/utils"
+	"gitee.com/openfuyao/bkeagent/utils"
 	"bufio"
 	"crypto/md5"
 	"encoding/hex"

@@ -1,15 +1,15 @@
 package reset
 
 import (
-	"bocloud.com/bke/bkeagent/pkg/executor/exec"
-	"bocloud.com/bke/bkeagent/utils"
-	"bocloud.com/bke/bkeagent/utils/log"
-	"bocloud.com/bke/bkeagent/utils/mfutil"
-	"bocloud.com/bke/bkeagent/utils/net"
-	"bocloud.com/bke/bkeagent/utils/pkiutil"
-	"bocloud.com/bke/bkeagent/utils/resetutil"
-	bkev1beta1 "bocloud.com/bke/bkecommon/cluster/api/v1beta1"
-	bkenet "bocloud.com/bke/bkecommon/utils/net"
+	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
+	"gitee.com/openfuyao/bkeagent/utils"
+	"gitee.com/openfuyao/bkeagent/utils/log"
+	"gitee.com/openfuyao/bkeagent/utils/mfutil"
+	"gitee.com/openfuyao/bkeagent/utils/net"
+	"gitee.com/openfuyao/bkeagent/utils/pkiutil"
+	"gitee.com/openfuyao/bkeagent/utils/resetutil"
+	bkev1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
+	bkenet "gitee.com/openfuyao/bkecommon/utils/net"
 	"fmt"
 )
 

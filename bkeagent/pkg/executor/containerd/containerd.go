@@ -1,8 +1,8 @@
 package containerd
 
 import (
-	"bocloud.com/bke/bkeagent/utils"
-	"bocloud.com/bke/bkeagent/utils/log"
+	"gitee.com/openfuyao/bkeagent/utils"
+	"gitee.com/openfuyao/bkeagent/utils/log"
 	"context"
 	"encoding/json"
 	"fmt"

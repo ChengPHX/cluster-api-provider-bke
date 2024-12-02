@@ -1,7 +1,7 @@
 package containerd
 
 import (
-	"bocloud.com/bke/bkeagent/utils/log"
+	"gitee.com/openfuyao/bkeagent/utils/log"
 	"context"
 	"fmt"
 	"github.com/pkg/errors"

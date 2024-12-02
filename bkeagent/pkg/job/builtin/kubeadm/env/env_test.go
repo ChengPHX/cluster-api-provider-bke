@@ -1,10 +1,10 @@
 package env
 
 import (
-	"bocloud.com/bke/bkeagent/pkg/crontab"
-	"bocloud.com/bke/bkeagent/pkg/executor/exec"
-	"bocloud.com/bke/bkeagent/utils/log"
-	bkev1beta1 "bocloud.com/bke/bkecommon/cluster/api/v1beta1"
+	"gitee.com/openfuyao/bkeagent/pkg/crontab"
+	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
+	"gitee.com/openfuyao/bkeagent/utils/log"
+	bkev1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
 	"fmt"
 	"github.com/shirou/gopsutil/v3/host"
 	"testing"

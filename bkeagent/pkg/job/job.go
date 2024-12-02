@@ -1,11 +1,11 @@
 package job
 
 import (
-	"bocloud.com/bke/bkeagent/api/v1beta1"
-	"bocloud.com/bke/bkeagent/pkg/executor/exec"
-	"bocloud.com/bke/bkeagent/pkg/job/builtin"
-	"bocloud.com/bke/bkeagent/pkg/job/k8s"
-	"bocloud.com/bke/bkeagent/pkg/job/shell"
+	"gitee.com/openfuyao/bkeagent/api/v1beta1"
+	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
+	"gitee.com/openfuyao/bkeagent/pkg/job/builtin"
+	"gitee.com/openfuyao/bkeagent/pkg/job/k8s"
+	"gitee.com/openfuyao/bkeagent/pkg/job/shell"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sync"
 )

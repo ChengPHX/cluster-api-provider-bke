@@ -1,8 +1,8 @@
 package httprepo
 
 import (
-	"bocloud.com/bke/bkeagent/pkg/executor/exec"
-	"bocloud.com/bke/bkeagent/utils/log"
+	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
+	"gitee.com/openfuyao/bkeagent/utils/log"
 	"fmt"
 	"github.com/pkg/errors"
 	"github.com/shirou/gopsutil/v3/host"

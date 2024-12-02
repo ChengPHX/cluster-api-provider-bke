@@ -1,11 +1,11 @@
 package kubelet
 
 import (
-	"bocloud.com/bke/bkeagent/pkg/executor/docker"
-	"bocloud.com/bke/bkeagent/utils"
-	"bocloud.com/bke/bkeagent/utils/httprepo"
-	"bocloud.com/bke/bkeagent/utils/log"
-	bkenet "bocloud.com/bke/bkecommon/utils/net"
+	"gitee.com/openfuyao/bkeagent/pkg/executor/docker"
+	"gitee.com/openfuyao/bkeagent/utils"
+	"gitee.com/openfuyao/bkeagent/utils/httprepo"
+	"gitee.com/openfuyao/bkeagent/utils/log"
+	bkenet "gitee.com/openfuyao/bkecommon/utils/net"
 	"bytes"
 	_ "embed"
 	"fmt"

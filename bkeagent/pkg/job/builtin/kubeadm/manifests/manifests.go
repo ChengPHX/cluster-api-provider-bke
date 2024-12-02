@@ -1,13 +1,13 @@
 package manifests
 
 import (
-	"bocloud.com/bke/bkeagent/pkg/executor/exec"
-	"bocloud.com/bke/bkeagent/pkg/job/builtin/plugin"
-	"bocloud.com/bke/bkeagent/utils"
-	"bocloud.com/bke/bkeagent/utils/log"
-	"bocloud.com/bke/bkeagent/utils/mfutil"
-	"bocloud.com/bke/bkeagent/utils/pkiutil"
-	bkenode "bocloud.com/bke/bkecommon/cluster/node"
+	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
+	"gitee.com/openfuyao/bkeagent/pkg/job/builtin/plugin"
+	"gitee.com/openfuyao/bkeagent/utils"
+	"gitee.com/openfuyao/bkeagent/utils/log"
+	"gitee.com/openfuyao/bkeagent/utils/mfutil"
+	"gitee.com/openfuyao/bkeagent/utils/pkiutil"
+	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
 	"fmt"
 	"github.com/pkg/errors"
 	"strings"

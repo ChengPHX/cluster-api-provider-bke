@@ -19,7 +19,7 @@ BUILD_TIME=$(shell date +'%Y-%m-%dT%H:%M')
 HOST_ARCH=$(shell go env GOHOSTARCH)
 HOST_OS=$(shell go env GOHOSTOS)
 
-PKG = bocloud.com/bke/bkeagent
+PKG = gitee.com/openfuyao/bkeagent
 
 PLATFORMS ?= amd64 arm64
 

@@ -1,7 +1,7 @@
 package containerd
 
 import (
-	"bocloud.com/bke/bkeagent/pkg/executor/exec"
+	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
 	"fmt"
 	"testing"
 )

@@ -1,7 +1,7 @@
 package pkiutil
 
 import (
-	"bocloud.com/bke/bkeagent/utils"
+	"gitee.com/openfuyao/bkeagent/utils"
 	"github.com/pkg/errors"
 	"path/filepath"
 )

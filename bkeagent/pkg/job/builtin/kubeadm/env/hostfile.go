@@ -1,7 +1,7 @@
 package env
 
 import (
-	"bocloud.com/bke/bkeagent/utils/log"
+	"gitee.com/openfuyao/bkeagent/utils/log"
 	"bufio"
 	"io"
 	"net"

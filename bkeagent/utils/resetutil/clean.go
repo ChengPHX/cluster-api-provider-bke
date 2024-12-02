@@ -1,7 +1,7 @@
 package resetutil
 
 import (
-	"bocloud.com/bke/bkeagent/utils/log"
+	"gitee.com/openfuyao/bkeagent/utils/log"
 	"github.com/pkg/errors"
 	"os"
 	"path/filepath"
