@@ -1,7 +1,7 @@
 package certs
 
 import (
-	"bocloud.com/bke/bkeagent/utils/pkiutil"
+	"gitee.com/openfuyao/bkeagent/utils/pkiutil"
 	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
 	"bocloud.com/bke/cluster-api-provider-bke/utils"
 	"bocloud.com/bke/cluster-api-provider-bke/utils/log"

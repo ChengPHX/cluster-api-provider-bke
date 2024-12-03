@@ -1,7 +1,7 @@
 package kube
 
 import (
-	bkeaddon "bocloud.com/bke/bkecommon/cluster/addon"
+	bkeaddon "gitee.com/openfuyao/bkecommon/cluster/addon"
 	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
 	"bocloud.com/bke/cluster-api-provider-bke/utils"

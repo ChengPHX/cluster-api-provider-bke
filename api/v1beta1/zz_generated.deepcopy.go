@@ -22,7 +22,7 @@ limitations under the License.
 package v1beta1
 
 import (
-	clusterapiv1beta1 "bocloud.com/bke/bkecommon/cluster/api/v1beta1"
+	clusterapiv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
 	"k8s.io/apimachinery/pkg/runtime"
 	apiv1beta1 "sigs.k8s.io/cluster-api/api/v1beta1"
 )

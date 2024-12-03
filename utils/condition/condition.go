@@ -1,7 +1,7 @@
 package condition
 
 import (
-	confv1beta1 "bocloud.com/bke/bkecommon/cluster/api/v1beta1"
+	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
 	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )

@@ -1,9 +1,9 @@
 package command
 
 import (
-	agentutils "bocloud.com/bke/bkeagent/utils"
-	"bocloud.com/bke/bkeagent/utils/log"
-	bkenode "bocloud.com/bke/bkecommon/cluster/node"
+	agentutils "gitee.com/openfuyao/bkeagent/utils"
+	"gitee.com/openfuyao/bkeagent/utils/log"
+	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
 	"bocloud.com/bke/cluster-api-provider-bke/utils"
 	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
 	l "bocloud.com/bke/cluster-api-provider-bke/utils/log"
@@ -21,7 +21,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	agentv1beta1 "bocloud.com/bke/bkeagent/api/v1beta1"
+	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
 )
 
 type BaseCommand struct {

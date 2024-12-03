@@ -1,7 +1,7 @@
 package kube
 
 import (
-	"bocloud.com/bke/bkeagent/utils/mfutil"
+	"gitee.com/openfuyao/bkeagent/utils/mfutil"
 	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
 	labelhelper "bocloud.com/bke/cluster-api-provider-bke/utils/label"
 	"fmt"

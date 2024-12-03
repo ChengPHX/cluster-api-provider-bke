@@ -1,7 +1,7 @@
 package phaseutil
 
 import (
-	agentutils "bocloud.com/bke/bkeagent/utils"
+	agentutils "gitee.com/openfuyao/bkeagent/utils"
 	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
 	"bocloud.com/bke/cluster-api-provider-bke/utils"
 	"context"

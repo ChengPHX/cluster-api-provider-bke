@@ -25,8 +25,8 @@ import (
 	"strings"
 	"time"
 
-	agentv1beta1 "bocloud.com/bke/bkeagent/api/v1beta1"
-	commonutils "bocloud.com/bke/bkecommon/utils"
+	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
+	commonutils "gitee.com/openfuyao/bkecommon/utils"
 	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
 	"bocloud.com/bke/cluster-api-provider-bke/controllers"
 	bkemetrics "bocloud.com/bke/cluster-api-provider-bke/pkg/metrics"

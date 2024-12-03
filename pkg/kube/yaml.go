@@ -1,8 +1,8 @@
 package kube
 
 import (
-	bkeaddon "bocloud.com/bke/bkecommon/cluster/addon"
-	templateutil "bocloud.com/bke/bkecommon/template"
+	bkeaddon "gitee.com/openfuyao/bkecommon/cluster/addon"
+	templateutil "gitee.com/openfuyao/bkecommon/template"
 	"bocloud.com/bke/cluster-api-provider-bke/utils/addonutil"
 	"bytes"
 	"fmt"

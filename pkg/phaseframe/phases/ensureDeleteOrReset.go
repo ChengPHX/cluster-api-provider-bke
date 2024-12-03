@@ -1,10 +1,10 @@
 package phases
 
 import (
-	agentv1beta1 "bocloud.com/bke/bkeagent/api/v1beta1"
-	agentutils "bocloud.com/bke/bkeagent/utils"
-	confv1beta1 "bocloud.com/bke/bkecommon/cluster/api/v1beta1"
-	bkenode "bocloud.com/bke/bkecommon/cluster/node"
+	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
+	agentutils "gitee.com/openfuyao/bkeagent/utils"
+	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
+	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
 	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/command"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/mergecluster"

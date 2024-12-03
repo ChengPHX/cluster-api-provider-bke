@@ -17,9 +17,9 @@ limitations under the License.
 package controllers
 
 import (
-	agentv1beta1 "bocloud.com/bke/bkeagent/api/v1beta1"
-	confv1beta1 "bocloud.com/bke/bkecommon/cluster/api/v1beta1"
-	bkenode "bocloud.com/bke/bkecommon/cluster/node"
+	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
+	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
+	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
 	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/command"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/mergecluster"

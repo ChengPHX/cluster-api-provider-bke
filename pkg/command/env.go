@@ -9,8 +9,8 @@ import (
 
 	"github.com/pkg/errors"
 
-	agentv1beta1 "bocloud.com/bke/bkeagent/api/v1beta1"
-	bkenode "bocloud.com/bke/bkecommon/cluster/node"
+	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
+	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
 )
 
 type ENV struct {

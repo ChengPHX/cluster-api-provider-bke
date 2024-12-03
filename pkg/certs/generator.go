@@ -1,9 +1,9 @@
 package certs
 
 import (
-	agentutils "bocloud.com/bke/bkeagent/utils"
-	"bocloud.com/bke/bkeagent/utils/pkiutil"
-	bkenode "bocloud.com/bke/bkecommon/cluster/node"
+	agentutils "gitee.com/openfuyao/bkeagent/utils"
+	"gitee.com/openfuyao/bkeagent/utils/pkiutil"
+	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
 	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
 	"bocloud.com/bke/cluster-api-provider-bke/utils"
 	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"

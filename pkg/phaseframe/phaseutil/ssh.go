@@ -1,7 +1,7 @@
 package phaseutil
 
 import (
-	bkenode "bocloud.com/bke/bkecommon/cluster/node"
+	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
 	bkessh "bocloud.com/bke/cluster-api-provider-bke/pkg/remote"
 	"fmt"
 )

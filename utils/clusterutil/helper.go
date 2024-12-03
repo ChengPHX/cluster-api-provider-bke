@@ -1,8 +1,8 @@
 package clusterutil
 
 import (
-	"bocloud.com/bke/bkeagent/utils"
-	"bocloud.com/bke/bkecommon"
+	"gitee.com/openfuyao/bkeagent/utils"
+	"gitee.com/openfuyao/bkecommon"
 	"bocloud.com/bke/cluster-api-provider-bke/utils/annotation"
 	"fmt"
 	"sigs.k8s.io/controller-runtime/pkg/client"

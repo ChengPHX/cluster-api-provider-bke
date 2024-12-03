@@ -1,9 +1,9 @@
 package mergecluster
 
 import (
-	confv1beta1 "bocloud.com/bke/bkecommon/cluster/api/v1beta1"
-	bkenode "bocloud.com/bke/bkecommon/cluster/node"
-	bkevalidate "bocloud.com/bke/bkecommon/cluster/validation"
+	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
+	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
+	bkevalidate "gitee.com/openfuyao/bkecommon/cluster/validation"
 	"bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/statusmanage"
 	"bocloud.com/bke/cluster-api-provider-bke/utils"

@@ -1,7 +1,7 @@
 package label
 
 import (
-	bkenode "bocloud.com/bke/bkecommon/cluster/node"
+	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
 	corev1 "k8s.io/api/core/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )

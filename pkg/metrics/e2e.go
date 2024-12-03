@@ -1,7 +1,7 @@
 package metrics
 
 import (
-	"bocloud.com/bke/bkecommon/utils"
+	"gitee.com/openfuyao/bkecommon/utils"
 	"encoding/json"
 	"fmt"
 	"os"
