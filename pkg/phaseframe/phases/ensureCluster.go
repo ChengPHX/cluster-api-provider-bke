@@ -1,7 +1,6 @@
 package phases
 
 import (
-	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
 	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/kube"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/mergecluster"
@@ -15,6 +14,7 @@ import (
 	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
 	labelhelper "bocloud.com/bke/cluster-api-provider-bke/utils/label"
 	"fmt"
+	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
 	"github.com/pkg/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	kerrors "k8s.io/apimachinery/pkg/util/errors"
@@ -68,6 +68,11 @@ func (e *EnsureCluster) Execute() (_ ctrl.Result, err error) {
 		if err = e.setBareMetalLabel(); err != nil {
 			errs = append(errs, err)
 		}
+	}
+
+	// set node label
+	if err = e.setNodeLabel(); err != nil {
+		errs = append(errs, err)
 	}
 
 	if err = e.ensureK8sToken(); err != nil {
@@ -310,4 +315,54 @@ func (e *EnsureCluster) ensureAgentStatus() error {
 		return nil
 	}
 	return nil
+}
+
+func (e *EnsureCluster) setNodeLabel() (err error) {
+	globalLabels := e.Ctx.BKECluster.Spec.ClusterConfig.Cluster.Labels
+	setNodeLabels := e.Ctx.BKECluster.Spec.ClusterConfig.Nodes
+	nodes, err := e.remoteClient.ListNodes(nil)
+	if err != nil {
+		e.Ctx.Log.Error("GetNodeLabelFailed", "failed to list nodes, err: %v", err)
+		return fmt.Errorf("failed to list nodes: %v", err)
+	}
+
+	var setNodeLablesMap = make(map[string] map[string]string)
+
+
+	for _, node := range setNodeLabels {
+		labelMap := make(map[string] string)
+		for _, label := range node.Labels {
+			labelMap[label.Key] = label.Value
+		}
+		// Add global tags
+		for _, label := range globalLabels{
+			if _, ok := labelMap[label.Key]; !ok {
+				labelMap[label.Key] = label.Value
+			}
+		}
+
+		if _, ok := setNodeLablesMap[node.Hostname]; !ok && len(labelMap) > 0{
+			setNodeLablesMap[node.Hostname] = labelMap
+		}
+	}
+
+
+	clientSet, _ := e.remoteClient.KubeClient()
+	for i := range nodes.Items {
+		node := &nodes.Items[i]
+
+		if labels, ok := setNodeLablesMap[node.Name]; ok {
+			for k, v := range labels{
+				if !labelhelper.IsLabelEqual(node, k, v) {
+					labelhelper.SetLabel(node, k, v)
+					if _, err = clientSet.CoreV1().Nodes().Update(e.Ctx, node, metav1.UpdateOptions{}); err != nil {
+						e.Ctx.Log.Warn("SetNodelLabelFailed", "(ignore)failed to set %s=%s label to node %s, err: %v：", k, v, node.Name, err)
+						continue
+					}
+				}
+			}
+		}
+
+	}
+	return
 }

@@ -3,8 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    controller-gen.kubebuilder.io/version: v0.10.0
-  creationTimestamp: null
+    controller-gen.kubebuilder.io/version: (devel)
   name: bkeclustertemplates.bke.bocloud.com
 spec:
   group: bke.bocloud.com
@@ -361,6 +360,16 @@ spec:
                                   version of the target cluster support up to v1.25.6
                                   in bke
                                 type: string
+                              labels:
+                                description: Global node labels
+                                items:
+                                  properties:
+                                    key:
+                                      type: string
+                                    value:
+                                      type: string
+                                  type: object
+                                type: array
                               networking:
                                 description: Networking defines the configuration
                                   of target cluster network
@@ -648,6 +657,16 @@ spec:
                                         kubelet will store manifests
                                       type: string
                                   type: object
+                                labels:
+                                  description: Node Labels
+                                  items:
+                                    properties:
+                                      key:
+                                        type: string
+                                      value:
+                                        type: string
+                                    type: object
+                                  type: array
                                 password:
                                   description: Password node Password used for SSH
                                   type: string

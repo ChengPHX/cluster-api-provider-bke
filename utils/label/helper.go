@@ -117,3 +117,15 @@ func HasLabel(obj client.Object, key string) bool {
 	_, ok := labels[key]
 	return ok
 }
+
+func IsLabelEqual(obj client.Object, key, value string) bool {
+	labels := obj.GetLabels()
+	if labels == nil {
+		return false
+	}
+
+	if v, ok := labels[key]; ok && v == value {
+		return true
+	}
+	return false
+}
