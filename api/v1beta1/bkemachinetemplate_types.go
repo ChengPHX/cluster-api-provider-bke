@@ -33,6 +33,7 @@ type BKEMachineTemplateSpec struct {
 }
 
 //+kubebuilder:object:root=true
+//+kubebuilder:metadata:labels={"cluster.x-k8s.io/provider=infrastructure-bke", "cluster.x-k8s.io/v1beta1=v1beta1"}
 
 // BKEMachineTemplate is the Schema for the bkemachinetemplates API
 type BKEMachineTemplate struct {

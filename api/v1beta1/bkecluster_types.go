@@ -124,6 +124,7 @@ func (bc *BKECluster) GetNodeStateFlag(nodeIP string, flag int) bool {
 //+kubebuilder:printcolumn:name="AGENT STATUS",type="string",JSONPath=".status.agentStatus.status"
 //+kubebuilder:printcolumn:name="CONTAINER RUNTIME",type="string",JSONPath=".spec.clusterConfig.cluster.containerRuntime.cri",priority=1
 //+kubebuilder:printcolumn:name="AGE",type="date",JSONPath=".metadata.creationTimestamp"
+//+kubebuilder:metadata:labels={"cluster.x-k8s.io/provider=infrastructure-bke", "cluster.x-k8s.io/v1beta1=v1beta1"}
 
 // BKECluster is the Schema for the bkeclusters API
 type BKECluster struct {

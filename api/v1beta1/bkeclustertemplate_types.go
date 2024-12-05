@@ -34,6 +34,7 @@ type BKEClusterTemplateSpec struct {
 }
 
 //+kubebuilder:object:root=true
+//+kubebuilder:metadata:labels={"cluster.x-k8s.io/provider=infrastructure-bke", "cluster.x-k8s.io/v1beta1=v1beta1"}
 
 // BKEClusterTemplate is the Schema for the bkeclustertemplates API
 type BKEClusterTemplate struct {

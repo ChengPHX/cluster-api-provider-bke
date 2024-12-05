@@ -93,6 +93,7 @@ type MachineAddress struct {
 //+kubebuilder:printcolumn:name="IP",type="string",JSONPath=".status.node.ip",description="The ip of the machine"
 //+kubebuilder:printcolumn:name="PROVIDER-ID",type="string",JSONPath=".spec.providerID"
 //+kubebuilder:printcolumn:name="BOOTSTRAPPED",type="boolean",JSONPath=".status.bootstrapped"
+//+kubebuilder:metadata:labels={"cluster.x-k8s.io/provider=infrastructure-bke", "cluster.x-k8s.io/v1beta1=v1beta1"}
 
 // BKEMachine is the Schema for the bkemachines API
 type BKEMachine struct {

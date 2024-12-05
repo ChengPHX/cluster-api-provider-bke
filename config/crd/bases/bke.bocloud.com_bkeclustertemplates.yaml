@@ -3,7 +3,10 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    controller-gen.kubebuilder.io/version: (devel)
+    controller-gen.kubebuilder.io/version: v0.16.5
+  labels:
+    cluster.x-k8s.io/provider: infrastructure-bke
+    cluster.x-k8s.io/v1beta1: v1beta1
   name: bkeclustertemplates.bke.bocloud.com
 spec:
   group: bke.bocloud.com
@@ -21,14 +24,19 @@ spec:
           API
         properties:
           apiVersion:
-            description: 'APIVersion defines the versioned schema of this representation
-              of an object. Servers should convert recognized schemas to the latest
-              internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources'
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
             type: string
           kind:
-            description: 'Kind is a string value representing the REST resource this
-              object represents. Servers may infer this from the endpoint the client
-              submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds'
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
             type: string
           metadata:
             type: object
@@ -38,24 +46,27 @@ spec:
               template:
                 properties:
                   metadata:
-                    description: 'Standard object''s metadata. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#metadata'
+                    description: |-
+                      Standard object's metadata.
+                      More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#metadata
                     properties:
                       annotations:
                         additionalProperties:
                           type: string
-                        description: 'Annotations is an unstructured key value map
-                          stored with a resource that may be set by external tools
-                          to store and retrieve arbitrary metadata. They are not queryable
-                          and should be preserved when modifying objects. More info:
-                          http://kubernetes.io/docs/user-guide/annotations'
+                        description: |-
+                          Annotations is an unstructured key value map stored with a resource that may be
+                          set by external tools to store and retrieve arbitrary metadata. They are not
+                          queryable and should be preserved when modifying objects.
+                          More info: http://kubernetes.io/docs/user-guide/annotations
                         type: object
                       labels:
                         additionalProperties:
                           type: string
-                        description: 'Map of string keys and values that can be used
-                          to organize and categorize (scope and select) objects. May
-                          match selectors of replication controllers and services.
-                          More info: http://kubernetes.io/docs/user-guide/labels'
+                        description: |-
+                          Map of string keys and values that can be used to organize and categorize
+                          (scope and select) objects. May match selectors of replication controllers
+                          and services.
+                          More info: http://kubernetes.io/docs/user-guide/labels
                         type: object
                     type: object
                   spec:
@@ -110,13 +121,14 @@ spec:
                                     description: ExtraVolumes is an extra set of host
                                       volumes, mounted to the control plane component.
                                     items:
-                                      description: HostPathMount contains elements
-                                        describing volumes that are mounted from the
+                                      description: |-
+                                        HostPathMount contains elements describing volumes that are mounted from the
                                         host.
                                       properties:
                                         hostPath:
-                                          description: HostPath is the path in the
-                                            host that will be mounted inside the pod.
+                                          description: |-
+                                            HostPath is the path in the host that will be mounted inside
+                                            the pod.
                                           type: string
                                         mountPath:
                                           description: MountPath is the path inside
@@ -141,8 +153,9 @@ spec:
                                       for the API server to advertise.
                                     type: string
                                   port:
-                                    description: BindPort sets the secure port for
-                                      the API Server to bind to. Defaults to 6443.
+                                    description: |-
+                                      BindPort sets the secure port for the API Server to bind to.
+                                      Defaults to 6443.
                                     format: int32
                                     type: integer
                                 type: object
@@ -188,13 +201,14 @@ spec:
                                     description: ExtraVolumes is an extra set of host
                                       volumes, mounted to the control plane component.
                                     items:
-                                      description: HostPathMount contains elements
-                                        describing volumes that are mounted from the
+                                      description: |-
+                                        HostPathMount contains elements describing volumes that are mounted from the
                                         host.
                                       properties:
                                         hostPath:
-                                          description: HostPath is the path in the
-                                            host that will be mounted inside the pod.
+                                          description: |-
+                                            HostPath is the path in the host that will be mounted inside
+                                            the pod.
                                           type: string
                                         mountPath:
                                           description: MountPath is the path inside
@@ -219,8 +233,9 @@ spec:
                                 description: Etcd holds configuration for etcd
                                 properties:
                                   dataDir:
-                                    description: DataDir is the directory etcd will
-                                      place its data. Defaults to "/var/lib/etcd".
+                                    description: |-
+                                      DataDir is the directory etcd will place its data.
+                                      Defaults to "/var/lib/etcd".
                                     type: string
                                   extraArgs:
                                     additionalProperties:
@@ -232,13 +247,14 @@ spec:
                                     description: ExtraVolumes is an extra set of host
                                       volumes, mounted to the control plane component.
                                     items:
-                                      description: HostPathMount contains elements
-                                        describing volumes that are mounted from the
+                                      description: |-
+                                        HostPathMount contains elements describing volumes that are mounted from the
                                         host.
                                       properties:
                                         hostPath:
-                                          description: HostPath is the path in the
-                                            host that will be mounted inside the pod.
+                                          description: |-
+                                            HostPath is the path in the host that will be mounted inside
+                                            the pod.
                                           type: string
                                         mountPath:
                                           description: MountPath is the path inside
@@ -273,8 +289,9 @@ spec:
                                     type: array
                                 type: object
                               httpRepo:
-                                description: HTTPRepo defines the HTTP repository
-                                  to use when deploying rpm / deb / http server
+                                description: |-
+                                  HTTPRepo defines the HTTP repository to use when deploying
+                                  rpm / deb / http server
                                 properties:
                                   domain:
                                     description: Domain defines the Repo domain name
@@ -324,13 +341,14 @@ spec:
                                     description: ExtraVolumes is an extra set of host
                                       volumes, mounted to the control plane component.
                                     items:
-                                      description: HostPathMount contains elements
-                                        describing volumes that are mounted from the
+                                      description: |-
+                                        HostPathMount contains elements describing volumes that are mounted from the
                                         host.
                                       properties:
                                         hostPath:
-                                          description: HostPath is the path in the
-                                            host that will be mounted inside the pod.
+                                          description: |-
+                                            HostPath is the path in the host that will be mounted inside
+                                            the pod.
                                           type: string
                                         mountPath:
                                           description: MountPath is the path inside
@@ -356,9 +374,9 @@ spec:
                                     type: string
                                 type: object
                               kubernetesVersion:
-                                description: KubernetesVersion defines the Kubernetes
-                                  version of the target cluster support up to v1.25.6
-                                  in bke
+                                description: |-
+                                  KubernetesVersion defines the Kubernetes version of the target cluster
+                                  support up to v1.25.6 in bke
                                 type: string
                               labels:
                                 description: Global node labels
@@ -404,13 +422,14 @@ spec:
                                     description: ExtraVolumes is an extra set of host
                                       volumes, mounted to the control plane component.
                                     items:
-                                      description: HostPathMount contains elements
-                                        describing volumes that are mounted from the
+                                      description: |-
+                                        HostPathMount contains elements describing volumes that are mounted from the
                                         host.
                                       properties:
                                         hostPath:
-                                          description: HostPath is the path in the
-                                            host that will be mounted inside the pod.
+                                          description: |-
+                                            HostPath is the path in the host that will be mounted inside
+                                            the pod.
                                           type: string
                                         mountPath:
                                           description: MountPath is the path inside
@@ -431,6 +450,9 @@ spec:
                                       type: object
                                     type: array
                                 type: object
+                            required:
+                            - kubernetesVersion
+                            - ntpServer
                             type: object
                           customExtra:
                             additionalProperties:
@@ -463,14 +485,14 @@ spec:
                                         host volumes, mounted to the control plane
                                         component.
                                       items:
-                                        description: HostPathMount contains elements
-                                          describing volumes that are mounted from
-                                          the host.
+                                        description: |-
+                                          HostPathMount contains elements describing volumes that are mounted from the
+                                          host.
                                         properties:
                                           hostPath:
-                                            description: HostPath is the path in the
-                                              host that will be mounted inside the
-                                              pod.
+                                            description: |-
+                                              HostPath is the path in the host that will be mounted inside
+                                              the pod.
                                             type: string
                                           mountPath:
                                             description: MountPath is the path inside
@@ -495,8 +517,9 @@ spec:
                                         for the API server to advertise.
                                       type: string
                                     port:
-                                      description: BindPort sets the secure port for
-                                        the API Server to bind to. Defaults to 6443.
+                                      description: |-
+                                        BindPort sets the secure port for the API Server to bind to.
+                                        Defaults to 6443.
                                       format: int32
                                       type: integer
                                   type: object
@@ -515,14 +538,14 @@ spec:
                                         host volumes, mounted to the control plane
                                         component.
                                       items:
-                                        description: HostPathMount contains elements
-                                          describing volumes that are mounted from
-                                          the host.
+                                        description: |-
+                                          HostPathMount contains elements describing volumes that are mounted from the
+                                          host.
                                         properties:
                                           hostPath:
-                                            description: HostPath is the path in the
-                                              host that will be mounted inside the
-                                              pod.
+                                            description: |-
+                                              HostPath is the path in the host that will be mounted inside
+                                              the pod.
                                             type: string
                                           mountPath:
                                             description: MountPath is the path inside
@@ -547,8 +570,9 @@ spec:
                                   description: Etcd holds configuration for etcd
                                   properties:
                                     dataDir:
-                                      description: DataDir is the directory etcd will
-                                        place its data. Defaults to "/var/lib/etcd".
+                                      description: |-
+                                        DataDir is the directory etcd will place its data.
+                                        Defaults to "/var/lib/etcd".
                                       type: string
                                     extraArgs:
                                       additionalProperties:
@@ -561,14 +585,14 @@ spec:
                                         host volumes, mounted to the control plane
                                         component.
                                       items:
-                                        description: HostPathMount contains elements
-                                          describing volumes that are mounted from
-                                          the host.
+                                        description: |-
+                                          HostPathMount contains elements describing volumes that are mounted from the
+                                          host.
                                         properties:
                                           hostPath:
-                                            description: HostPath is the path in the
-                                              host that will be mounted inside the
-                                              pod.
+                                            description: |-
+                                              HostPath is the path in the host that will be mounted inside
+                                              the pod.
                                             type: string
                                           mountPath:
                                             description: MountPath is the path inside
@@ -625,14 +649,14 @@ spec:
                                         host volumes, mounted to the control plane
                                         component.
                                       items:
-                                        description: HostPathMount contains elements
-                                          describing volumes that are mounted from
-                                          the host.
+                                        description: |-
+                                          HostPathMount contains elements describing volumes that are mounted from the
+                                          host.
                                         properties:
                                           hostPath:
-                                            description: HostPath is the path in the
-                                              host that will be mounted inside the
-                                              pod.
+                                            description: |-
+                                              HostPath is the path in the host that will be mounted inside
+                                              the pod.
                                             type: string
                                           mountPath:
                                             description: MountPath is the path inside
@@ -694,14 +718,14 @@ spec:
                                         host volumes, mounted to the control plane
                                         component.
                                       items:
-                                        description: HostPathMount contains elements
-                                          describing volumes that are mounted from
-                                          the host.
+                                        description: |-
+                                          HostPathMount contains elements describing volumes that are mounted from the
+                                          host.
                                         properties:
                                           hostPath:
-                                            description: HostPath is the path in the
-                                              host that will be mounted inside the
-                                              pod.
+                                            description: |-
+                                              HostPath is the path in the host that will be mounted inside
+                                              the pod.
                                             type: string
                                           mountPath:
                                             description: MountPath is the path inside
@@ -738,8 +762,9 @@ spec:
                               the API server to advertise.
                             type: string
                           port:
-                            description: BindPort sets the secure port for the API
-                              Server to bind to. Defaults to 6443.
+                            description: |-
+                              BindPort sets the secure port for the API Server to bind to.
+                              Defaults to 6443.
                             format: int32
                             type: integer
                         type: object
