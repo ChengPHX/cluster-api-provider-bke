@@ -13,11 +13,15 @@ import (
 	"bocloud.com/bke/cluster-api-provider-bke/utils/condition"
 	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
 	labelhelper "bocloud.com/bke/cluster-api-provider-bke/utils/label"
+	"context"
 	"fmt"
 	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
 	"github.com/pkg/errors"
+	v1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	kerrors "k8s.io/apimachinery/pkg/util/errors"
+	"k8s.io/apimachinery/pkg/util/wait"
+	"k8s.io/client-go/kubernetes"
 	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
 	"sigs.k8s.io/cluster-api/util/conditions"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -354,10 +358,8 @@ func (e *EnsureCluster) setNodeLabel() (err error) {
 		if labels, ok := setNodeLablesMap[node.Name]; ok {
 			for k, v := range labels{
 				if !labelhelper.IsLabelEqual(node, k, v) {
-					labelhelper.SetLabel(node, k, v)
-					if _, err = clientSet.CoreV1().Nodes().Update(e.Ctx, node, metav1.UpdateOptions{}); err != nil {
-						e.Ctx.Log.Warn("SetNodelLabelFailed", "(ignore)failed to set %s=%s label to node %s, err: %v：", k, v, node.Name, err)
-						continue
+					if err = e.waitLabelReady(clientSet, node, k, v); err != nil {
+						return err
 					}
 				}
 			}
@@ -365,4 +367,45 @@ func (e *EnsureCluster) setNodeLabel() (err error) {
 
 	}
 	return
+}
+
+func (e *EnsureCluster) waitLabelReady(clientSet *kubernetes.Clientset, node *v1.Node, k, v string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+
+	err := wait.PollImmediateUntil(time.Second*10, func() (bool, error) {
+		// Get the latest version of the node
+		latestNode, err := clientSet.CoreV1().Nodes().Get(e.Ctx, node.Name, metav1.GetOptions{})
+		if err != nil {
+			// Log the error and retry
+			e.Ctx.Log.Error("GetNodeError", "failed to get node %s: %v", node.Name, err)
+			return false, errors.Errorf("failed to get node %s: %v", node.Name, err)
+		}
+
+		// Create a deep copy of the node to avoid modifying the original object
+		nodeCopy := latestNode.DeepCopy()
+
+		// Set the label on the latest node copy
+		labelhelper.SetLabel(nodeCopy, k, v)
+
+		// Try to update the node with the latest version
+		_, err = clientSet.CoreV1().Nodes().Update(e.Ctx, nodeCopy, metav1.UpdateOptions{
+			FieldManager: "node-label-updater",
+		})
+
+		if err != nil {
+			e.Ctx.Log.Error("SetNodeLabelConFailed", "failed to set label %s=%s on node %s, error: %v", k, v, node.Name, err)
+			return false, nil
+		}
+
+		e.Ctx.Log.Info("SetNodeLabelSuccess", "Successfully set label %s=%s on node %s", k, v, node.Name)
+		return true, nil // Success
+
+	}, ctx.Done())
+
+	if err != nil {
+		return errors.Errorf("failed to set label %s=%s on node %s after retries: %v", k, v, node.Name, err)
+	}
+
+	return nil
 }
