@@ -34,7 +34,7 @@ require (
 	sigs.k8s.io/controller-runtime v0.14.6
 )
 
-replace gitee.com/openfuyao/bkecommon v0.0.1 => gitee.com/youou/bkecommon v0.0.0-20241203065215-f0aab178d3db
+replace gitee.com/openfuyao/bkecommon v0.0.1 => gitee.com/youou/bkecommon v0.0.0-20241206035421-86f095039651
 
 require (
 	github.com/Azure/go-ansiterm v0.0.0-20210617225240-d185dfc1b5a1 // indirect
