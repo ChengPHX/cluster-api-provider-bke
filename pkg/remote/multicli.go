@@ -1,13 +1,15 @@
 package remote
 
 import (
-	"bocloud.com/bke/cluster-api-provider-bke/utils/config"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/log"
 	"context"
+	"sync"
+
 	"github.com/pkg/errors"
 	"go.uber.org/zap"
 	"golang.org/x/sync/semaphore"
-	"sync"
+
+	"bocloud.com/bke/cluster-api-provider-bke/utils/config"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/log"
 )
 
 const (

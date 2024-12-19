@@ -1,6 +1,11 @@
 package phases
 
 import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
 	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
 	backupPlugin "gitee.com/openfuyao/bkeagent/pkg/job/builtin/backup"
 	certPlugin "gitee.com/openfuyao/bkeagent/pkg/job/builtin/kubeadm/certs"
@@ -13,6 +18,16 @@ import (
 	bkeinit "gitee.com/openfuyao/bkecommon/cluster/initialize"
 	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
 	bkevalidate "gitee.com/openfuyao/bkecommon/cluster/validation"
+	"github.com/pkg/errors"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	kerrors "k8s.io/apimachinery/pkg/util/errors"
+	"k8s.io/apimachinery/pkg/util/wait"
+	"net"
+	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
+	"sigs.k8s.io/cluster-api/util/conditions"
+	ctrl "sigs.k8s.io/controller-runtime"
+
 	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/certs"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/command"
@@ -25,19 +40,6 @@ import (
 	"bocloud.com/bke/cluster-api-provider-bke/utils/clusterutil"
 	"bocloud.com/bke/cluster-api-provider-bke/utils/condition"
 	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
-	"context"
-	"fmt"
-	"github.com/pkg/errors"
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	kerrors "k8s.io/apimachinery/pkg/util/errors"
-	"k8s.io/apimachinery/pkg/util/wait"
-	"net"
-	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
-	"sigs.k8s.io/cluster-api/util/conditions"
-	ctrl "sigs.k8s.io/controller-runtime"
-	"strings"
-	"time"
 )
 
 const (

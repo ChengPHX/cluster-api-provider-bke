@@ -1,16 +1,18 @@
 package phaseutil
 
 import (
-	agentutils "gitee.com/openfuyao/bkeagent/utils"
-	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
-	"bocloud.com/bke/cluster-api-provider-bke/utils"
 	"context"
 	"fmt"
+
+	agentutils "gitee.com/openfuyao/bkeagent/utils"
 	"github.com/pkg/errors"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+
+	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
+	"bocloud.com/bke/cluster-api-provider-bke/utils"
 )
 
 func NewK8sTokenSecret(ctx context.Context, token string, c client.Client, bkeCluster *bkev1beta1.BKECluster) error {

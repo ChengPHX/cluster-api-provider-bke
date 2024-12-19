@@ -1,6 +1,9 @@
 package phases
 
 import (
+	"fmt"
+	"strings"
+
 	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
 	downloadplugin "gitee.com/openfuyao/bkeagent/pkg/job/builtin/downloader"
 	mfplugin "gitee.com/openfuyao/bkeagent/pkg/job/builtin/kubeadm/manifests"
@@ -11,6 +14,15 @@ import (
 	bkeinit "gitee.com/openfuyao/bkecommon/cluster/initialize"
 	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
 	bkesource "gitee.com/openfuyao/bkecommon/source"
+	"github.com/pkg/errors"
+	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	kerrors "k8s.io/apimachinery/pkg/util/errors"
+	"k8s.io/client-go/kubernetes"
+	"sigs.k8s.io/cluster-api/util/annotations"
+	ctrl "sigs.k8s.io/controller-runtime"
+
 	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/certs"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/command"
@@ -24,16 +36,6 @@ import (
 	"bocloud.com/bke/cluster-api-provider-bke/utils/condition"
 	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
 	labelhelper "bocloud.com/bke/cluster-api-provider-bke/utils/label"
-	"fmt"
-	"github.com/pkg/errors"
-	corev1 "k8s.io/api/core/v1"
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	kerrors "k8s.io/apimachinery/pkg/util/errors"
-	"k8s.io/client-go/kubernetes"
-	"sigs.k8s.io/cluster-api/util/annotations"
-	ctrl "sigs.k8s.io/controller-runtime"
-	"strings"
 )
 
 const (

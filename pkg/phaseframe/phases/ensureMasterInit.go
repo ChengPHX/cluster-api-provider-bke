@@ -1,8 +1,19 @@
 package phases
 
 import (
+	"context"
+	"strings"
+	"time"
+
 	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
 	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
+	"github.com/pkg/errors"
+	"k8s.io/apimachinery/pkg/util/wait"
+	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
+	"sigs.k8s.io/cluster-api/util/conditions"
+	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+
 	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/command"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/mergecluster"
@@ -13,15 +24,6 @@ import (
 	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
 	labelhelper "bocloud.com/bke/cluster-api-provider-bke/utils/label"
 	"bocloud.com/bke/cluster-api-provider-bke/utils/log"
-	"context"
-	"github.com/pkg/errors"
-	"k8s.io/apimachinery/pkg/util/wait"
-	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
-	"sigs.k8s.io/cluster-api/util/conditions"
-	ctrl "sigs.k8s.io/controller-runtime"
-	"sigs.k8s.io/controller-runtime/pkg/client"
-	"strings"
-	"time"
 )
 
 const (

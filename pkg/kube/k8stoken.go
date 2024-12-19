@@ -1,16 +1,18 @@
 package kube
 
 import (
-	"bocloud.com/bke/cluster-api-provider-bke/utils"
 	"context"
+	"time"
+	"unsafe"
+
 	"github.com/pkg/errors"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-	"time"
-	"unsafe"
+
+	"bocloud.com/bke/cluster-api-provider-bke/utils"
 )
 
 type Token struct {

@@ -2,18 +2,19 @@ package predicates
 
 import (
 	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
-	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
-	"bocloud.com/bke/cluster-api-provider-bke/utils"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/annotation"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/condition"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/config"
-	l "bocloud.com/bke/cluster-api-provider-bke/utils/log"
 	"github.com/evanphx/json-patch"
 	jsonpatchv2 "gomodules.xyz/jsonpatch/v2"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/json"
 	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
+
+	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
+	"bocloud.com/bke/cluster-api-provider-bke/utils"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/annotation"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/condition"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/config"
+	l "bocloud.com/bke/cluster-api-provider-bke/utils/log"
 )
 
 func BKEAgentReady() predicate.Funcs {

@@ -1,11 +1,17 @@
 package phases
 
 import (
+	"fmt"
+	"strings"
+
 	bkeaddon "gitee.com/openfuyao/bkecommon/cluster/addon"
 	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
 	bkeinit "gitee.com/openfuyao/bkecommon/cluster/initialize"
 	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
 	bkesource "gitee.com/openfuyao/bkecommon/source"
+	"github.com/pkg/errors"
+	ctrl "sigs.k8s.io/controller-runtime"
+
 	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/command"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/kube"
@@ -18,10 +24,6 @@ import (
 	"bocloud.com/bke/cluster-api-provider-bke/utils/condition"
 	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
 	"bocloud.com/bke/cluster-api-provider-bke/utils/scriptshelper"
-	"fmt"
-	"github.com/pkg/errors"
-	ctrl "sigs.k8s.io/controller-runtime"
-	"strings"
 )
 
 const (

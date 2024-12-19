@@ -1,13 +1,15 @@
 package record
 
 import (
+	"time"
+
 	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+
 	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
 	bkemetrics "bocloud.com/bke/cluster-api-provider-bke/pkg/metrics"
 	"bocloud.com/bke/cluster-api-provider-bke/utils"
 	"bocloud.com/bke/cluster-api-provider-bke/utils/config"
-	"sigs.k8s.io/controller-runtime/pkg/client"
-	"time"
 )
 
 func ClusterHealthyCountRecord(obj client.Object, status confv1beta1.ClusterStatus) {

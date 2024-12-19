@@ -1,16 +1,18 @@
 package v1beta1
 
 import (
-	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/annotation"
-	l "bocloud.com/bke/cluster-api-provider-bke/utils/log"
 	"fmt"
+	"time"
+
+	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
 	"go.uber.org/zap"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/tools/record"
 	"sigs.k8s.io/cluster-api/util/version"
-	"time"
+
+	"bocloud.com/bke/cluster-api-provider-bke/utils/annotation"
+	l "bocloud.com/bke/cluster-api-provider-bke/utils/log"
 )
 
 const (

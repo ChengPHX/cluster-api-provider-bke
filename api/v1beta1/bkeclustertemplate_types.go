@@ -24,7 +24,6 @@ import (
 
 // EDIT THIS FILE!  THIS IS SCAFFOLDING FOR YOU TO OWN!
 // NOTE: json tags are required.  Any new fields you add must have json tags for the fields to be serialized.
-
 // BKEClusterTemplateSpec defines the desired state of BKEClusterTemplate
 type BKEClusterTemplateSpec struct {
 	// INSERT ADDITIONAL SPEC FIELDS - desired state of cluster
@@ -33,9 +32,8 @@ type BKEClusterTemplateSpec struct {
 	Template BKEClusterTemplateResource `json:"template"`
 }
 
-//+kubebuilder:object:root=true
-//+kubebuilder:metadata:labels={"cluster.x-k8s.io/provider=infrastructure-bke", "cluster.x-k8s.io/v1beta1=v1beta1"}
-
+// +kubebuilder:object:root=true
+// +kubebuilder:metadata:labels={"cluster.x-k8s.io/provider=infrastructure-bke", "cluster.x-k8s.io/v1beta1=v1beta1"}
 // BKEClusterTemplate is the Schema for the bkeclustertemplates API
 type BKEClusterTemplate struct {
 	metav1.TypeMeta   `json:",inline"`
@@ -44,8 +42,7 @@ type BKEClusterTemplate struct {
 	Spec BKEClusterTemplateSpec `json:"spec,omitempty"`
 }
 
-//+kubebuilder:object:root=true
-
+// +kubebuilder:object:root=true
 // BKEClusterTemplateList contains a list of BKEClusterTemplate
 type BKEClusterTemplateList struct {
 	metav1.TypeMeta `json:",inline"`

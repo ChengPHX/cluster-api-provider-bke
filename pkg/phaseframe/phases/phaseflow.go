@@ -1,18 +1,20 @@
 package phases
 
 import (
+	"runtime/debug"
+
 	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
+	"github.com/pkg/errors"
+	kerrors "k8s.io/apimachinery/pkg/util/errors"
+	"sigs.k8s.io/cluster-api/util"
+	ctrl "sigs.k8s.io/controller-runtime"
+
 	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/mergecluster"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
 	"bocloud.com/bke/cluster-api-provider-bke/utils/annotation"
 	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
-	"github.com/pkg/errors"
-	kerrors "k8s.io/apimachinery/pkg/util/errors"
-	"runtime/debug"
-	"sigs.k8s.io/cluster-api/util"
-	ctrl "sigs.k8s.io/controller-runtime"
 )
 
 type PhaseFlow struct {

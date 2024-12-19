@@ -1,14 +1,16 @@
 package clusterutil
 
 import (
+	"context"
+	"strings"
+
 	"gitee.com/openfuyao/bkecommon"
 	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
 	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
-	"bocloud.com/bke/cluster-api-provider-bke/utils"
-	"context"
 	corev1 "k8s.io/api/core/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-	"strings"
+
+	"bocloud.com/bke/cluster-api-provider-bke/utils"
 )
 
 func AvailableLoadBalancerEndPoint(endPoint confv1beta1.APIEndpoint, nodes bkenode.Nodes) bool {

@@ -1,27 +1,27 @@
 package command
 
 import (
-	agentutils "gitee.com/openfuyao/bkeagent/utils"
-	"gitee.com/openfuyao/bkeagent/utils/log"
-	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
-	"bocloud.com/bke/cluster-api-provider-bke/utils"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
-	l "bocloud.com/bke/cluster-api-provider-bke/utils/log"
 	"context"
-	"k8s.io/apimachinery/pkg/util/wait"
-	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
-	"sigs.k8s.io/cluster-api/util/patch"
 	"strings"
 	"time"
 
+	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
+	agentutils "gitee.com/openfuyao/bkeagent/utils"
+	"gitee.com/openfuyao/bkeagent/utils/log"
+	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
 	"github.com/pkg/errors"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/util/wait"
+	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
+	"sigs.k8s.io/cluster-api/util/patch"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
+	"bocloud.com/bke/cluster-api-provider-bke/utils"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
+	l "bocloud.com/bke/cluster-api-provider-bke/utils/log"
 )
 
 type BaseCommand struct {

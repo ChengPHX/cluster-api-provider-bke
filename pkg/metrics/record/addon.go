@@ -1,12 +1,14 @@
 package record
 
 import (
+	"fmt"
+	"time"
+
+	"sigs.k8s.io/controller-runtime/pkg/client"
+
 	bkemetrics "bocloud.com/bke/cluster-api-provider-bke/pkg/metrics"
 	"bocloud.com/bke/cluster-api-provider-bke/utils"
 	"bocloud.com/bke/cluster-api-provider-bke/utils/config"
-	"fmt"
-	"sigs.k8s.io/controller-runtime/pkg/client"
-	"time"
 )
 
 func AddonInstallRecord(obj client.Object, addonName, addonVersion string, err error) func() {

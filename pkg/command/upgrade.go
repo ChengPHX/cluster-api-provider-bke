@@ -1,13 +1,14 @@
 package command
 
 import (
+	"fmt"
+	"time"
+
 	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
 	"gitee.com/openfuyao/bkecommon"
 	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
 	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
-	"fmt"
 	"github.com/pkg/errors"
-	"time"
 )
 
 type Upgrade struct {

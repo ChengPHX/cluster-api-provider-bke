@@ -17,27 +17,14 @@ limitations under the License.
 package controllers
 
 import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
 	"gitee.com/openfuyao/bkeagent/utils/log"
 	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
 	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
-	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
-	"bocloud.com/bke/cluster-api-provider-bke/pkg/mergecluster"
-	bkemetrics "bocloud.com/bke/cluster-api-provider-bke/pkg/metrics"
-	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe"
-	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe/phases"
-	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
-	"bocloud.com/bke/cluster-api-provider-bke/pkg/statusmanage"
-	"bocloud.com/bke/cluster-api-provider-bke/utils"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/annotation"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/clustertracker"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/clusterutil"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/condition"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/config"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
-	l "bocloud.com/bke/cluster-api-provider-bke/utils/log"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/predicates"
-	"context"
-	"fmt"
 	"github.com/pkg/errors"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -57,8 +44,23 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 	"sigs.k8s.io/controller-runtime/pkg/source"
-	"strings"
-	"time"
+
+	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
+	"bocloud.com/bke/cluster-api-provider-bke/pkg/mergecluster"
+	bkemetrics "bocloud.com/bke/cluster-api-provider-bke/pkg/metrics"
+	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe"
+	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe/phases"
+	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
+	"bocloud.com/bke/cluster-api-provider-bke/pkg/statusmanage"
+	"bocloud.com/bke/cluster-api-provider-bke/utils"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/annotation"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/clustertracker"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/clusterutil"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/condition"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/config"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
+	l "bocloud.com/bke/cluster-api-provider-bke/utils/log"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/predicates"
 )
 
 // BKEClusterReconciler reconciles a BKECluster object
@@ -71,11 +73,10 @@ type BKEClusterReconciler struct {
 	controller controller.Controller
 }
 
-//+kubebuilder:rbac:groups=bke.bocloud.com,resources=*,verbs=get;list;watch;create;update;patch;delete
-//+kubebuilder:rbac:groups=cluster.x-k8s.io;controlplane.cluster.x-k8s.io;bootstrap.cluster.x-k8s.io,resources=*,verbs=get;list;watch;create;update;patch;delete
-//+kubebuilder:rbac:groups="",resources=events;secrets;configmaps;namespaces,verbs=get;list;watch;create;update;patch;delete
-//+kubebuilder:rbac:groups=bkeagent.bocloud.com,resources=commands,verbs=get;list;watch;create;update;patch;delete
-
+// +kubebuilder:rbac:groups=bke.bocloud.com,resources=*,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=cluster.x-k8s.io;controlplane.cluster.x-k8s.io;bootstrap.cluster.x-k8s.io,resources=*,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups="",resources=events;secrets;configmaps;namespaces,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=bkeagent.bocloud.com,resources=commands,verbs=get;list;watch;create;update;patch;delete
 // Reconcile is the main logic of bke cluster controller.
 func (r *BKEClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request) (_ ctrl.Result, err error) {
 	bkeCluster, err := mergecluster.GetCombinedBKECluster(ctx, r.Client, req.Namespace, req.Name)

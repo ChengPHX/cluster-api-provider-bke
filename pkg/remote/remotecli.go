@@ -1,13 +1,15 @@
 package remote
 
 import (
-	"bocloud.com/bke/cluster-api-provider-bke/utils/log"
 	"context"
 	"fmt"
-	"github.com/pkg/errors"
-	"go.uber.org/zap"
 	"io"
 	"strings"
+
+	"github.com/pkg/errors"
+	"go.uber.org/zap"
+
+	"bocloud.com/bke/cluster-api-provider-bke/utils/log"
 )
 
 type HostRemoteClient struct {

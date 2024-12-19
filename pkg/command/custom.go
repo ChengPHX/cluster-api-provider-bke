@@ -3,8 +3,9 @@ package command
 import (
 	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
 	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
-	"bocloud.com/bke/cluster-api-provider-bke/utils"
 	"github.com/pkg/errors"
+
+	"bocloud.com/bke/cluster-api-provider-bke/utils"
 )
 
 type Custom struct {

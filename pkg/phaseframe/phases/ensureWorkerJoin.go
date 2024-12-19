@@ -1,23 +1,25 @@
 package phases
 
 import (
+	"context"
+	"strings"
+	"sync"
+	"time"
+
 	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
 	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
+	"github.com/pkg/errors"
+	"k8s.io/apimachinery/pkg/util/wait"
+	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
+	"sigs.k8s.io/cluster-api/util/conditions"
+	ctrl "sigs.k8s.io/controller-runtime"
+
 	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/mergecluster"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
 	"bocloud.com/bke/cluster-api-provider-bke/utils/clusterutil"
 	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
-	"context"
-	"github.com/pkg/errors"
-	"k8s.io/apimachinery/pkg/util/wait"
-	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
-	"sigs.k8s.io/cluster-api/util/conditions"
-	ctrl "sigs.k8s.io/controller-runtime"
-	"strings"
-	"sync"
-	"time"
 )
 
 const (

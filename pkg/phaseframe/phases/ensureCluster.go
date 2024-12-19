@@ -1,6 +1,23 @@
 package phases
 
 import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
+	"github.com/pkg/errors"
+	v1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	kerrors "k8s.io/apimachinery/pkg/util/errors"
+	"k8s.io/apimachinery/pkg/util/wait"
+	"k8s.io/client-go/kubernetes"
+	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
+	"sigs.k8s.io/cluster-api/util/conditions"
+	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
+
 	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/kube"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/mergecluster"
@@ -13,21 +30,6 @@ import (
 	"bocloud.com/bke/cluster-api-provider-bke/utils/condition"
 	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
 	labelhelper "bocloud.com/bke/cluster-api-provider-bke/utils/label"
-	"context"
-	"fmt"
-	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
-	"github.com/pkg/errors"
-	v1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	kerrors "k8s.io/apimachinery/pkg/util/errors"
-	"k8s.io/apimachinery/pkg/util/wait"
-	"k8s.io/client-go/kubernetes"
-	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
-	"sigs.k8s.io/cluster-api/util/conditions"
-	ctrl "sigs.k8s.io/controller-runtime"
-	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
-	"strings"
-	"time"
 )
 
 const (
@@ -320,7 +322,7 @@ func (e *EnsureCluster) ensureAgentStatus() error {
 	}
 	return nil
 }
-
+// setNodeLabel is the main function that coordinates the process of setting node labels.
 func (e *EnsureCluster) setNodeLabel() (err error) {
 	globalLabels := e.Ctx.BKECluster.Spec.ClusterConfig.Cluster.Labels
 	setNodeLabels := e.Ctx.BKECluster.Spec.ClusterConfig.Nodes
@@ -330,43 +332,57 @@ func (e *EnsureCluster) setNodeLabel() (err error) {
 		return fmt.Errorf("failed to list nodes: %v", err)
 	}
 
-	var setNodeLablesMap = make(map[string] map[string]string)
-
-
-	for _, node := range setNodeLabels {
-		labelMap := make(map[string] string)
-		for _, label := range node.Labels {
-			labelMap[label.Key] = label.Value
-		}
-		// Add global tags
-		for _, label := range globalLabels{
-			if _, ok := labelMap[label.Key]; !ok {
-				labelMap[label.Key] = label.Value
-			}
-		}
-
-		if _, ok := setNodeLablesMap[node.Hostname]; !ok && len(labelMap) > 0{
-			setNodeLablesMap[node.Hostname] = labelMap
-		}
-	}
-
+	setNodeLablesMap := e.buildNodeLabelsMap(globalLabels, setNodeLabels)
 
 	clientSet, _ := e.remoteClient.KubeClient()
 	for i := range nodes.Items {
 		node := &nodes.Items[i]
+		if err = e.applyLabelsToNode(clientSet, node, setNodeLablesMap); err != nil {
+			return err
+		}
+	}
 
-		if labels, ok := setNodeLablesMap[node.Name]; ok {
-			for k, v := range labels{
-				if !labelhelper.IsLabelEqual(node, k, v) {
-					if err = e.waitLabelReady(clientSet, node, k, v); err != nil {
-						return err
-					}
+	return nil
+}
+
+// buildNodeLabelsMap builds a map of node labels to apply, merging global labels.
+func (e *EnsureCluster) buildNodeLabelsMap(globalLabels []confv1beta1.Label, setNodeLabels []confv1beta1.Node) map[string]map[string]string {
+	setNodeLablesMap := make(map[string]map[string]string)
+	for _, node := range setNodeLabels {
+		labelMap := mergeLabels(node.Labels, globalLabels)
+		if len(labelMap) > 0 {
+			setNodeLablesMap[node.Hostname] = labelMap
+		}
+	}
+	return setNodeLablesMap
+}
+
+// mergeLabels merges the node-specific labels with the global labels.
+func mergeLabels(nodeLabels []confv1beta1.Label, globalLabels []confv1beta1.Label) map[string]string {
+	labelMap := make(map[string]string)
+	for _, label := range nodeLabels {
+		labelMap[label.Key] = label.Value
+	}
+	for _, label := range globalLabels {
+		if _, ok := labelMap[label.Key]; !ok {
+			labelMap[label.Key] = label.Value
+		}
+	}
+	return labelMap
+}
+
+// applyLabelsToNode applies the labels to a given node if necessary.
+func (e *EnsureCluster) applyLabelsToNode(clientSet *kubernetes.Clientset, node *v1.Node, setNodeLablesMap map[string]map[string]string) error {
+	if labels, ok := setNodeLablesMap[node.Name]; ok {
+		for k, v := range labels {
+			if !labelhelper.IsLabelEqual(node, k, v) {
+				if err := e.waitLabelReady(clientSet, node, k, v); err != nil {
+					return err
 				}
 			}
 		}
-
 	}
-	return
+	return nil
 }
 
 func (e *EnsureCluster) waitLabelReady(clientSet *kubernetes.Clientset, node *v1.Node, k, v string) error {

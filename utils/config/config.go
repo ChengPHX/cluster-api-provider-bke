@@ -1,8 +1,9 @@
 package config
 
 import (
-	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
 	"flag"
+
+	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
 )
 
 var (

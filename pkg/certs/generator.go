@@ -1,16 +1,16 @@
 package certs
 
 import (
-	agentutils "gitee.com/openfuyao/bkeagent/utils"
-	"gitee.com/openfuyao/bkeagent/utils/pkiutil"
-	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
-	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
-	"bocloud.com/bke/cluster-api-provider-bke/utils"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/log"
 	"context"
 	"crypto/x509"
 	"fmt"
+	"reflect"
+	"strings"
+	"time"
+
+	agentutils "gitee.com/openfuyao/bkeagent/utils"
+	"gitee.com/openfuyao/bkeagent/utils/pkiutil"
+	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
 	"github.com/pkg/errors"
 	"go.uber.org/zap"
 	corev1 "k8s.io/api/core/v1"
@@ -18,12 +18,14 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/tools/clientcmd"
-	"reflect"
 	"sigs.k8s.io/cluster-api/util"
 	"sigs.k8s.io/cluster-api/util/kubeconfig"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-	"strings"
-	"time"
+
+	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
+	"bocloud.com/bke/cluster-api-provider-bke/utils"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/log"
 )
 
 const (

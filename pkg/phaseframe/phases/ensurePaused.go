@@ -1,17 +1,19 @@
 package phases
 
 import (
+	"context"
+
 	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
 	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
+	"github.com/pkg/errors"
+	ctrl "sigs.k8s.io/controller-runtime"
+
 	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/mergecluster"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
 	"bocloud.com/bke/cluster-api-provider-bke/utils/annotation"
 	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
-	"context"
-	"github.com/pkg/errors"
-	ctrl "sigs.k8s.io/controller-runtime"
 )
 
 const (

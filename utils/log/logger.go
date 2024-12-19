@@ -1,11 +1,12 @@
 package log
 
 import (
+	"os"
+
 	"github.com/natefinch/lumberjack"
 	"github.com/onsi/ginkgo/v2"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
-	"os"
 )
 
 const logPath = "/var/log/bke.log"

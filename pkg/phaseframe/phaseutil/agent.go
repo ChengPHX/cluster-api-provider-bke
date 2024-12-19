@@ -1,21 +1,23 @@
 package phaseutil
 
 import (
+	"context"
+	"fmt"
+	"os"
+	"strings"
+	"time"
+
 	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
 	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
+	"github.com/pkg/errors"
+	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/util/wait"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+
 	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/command"
 	bkessh "bocloud.com/bke/cluster-api-provider-bke/pkg/remote"
 	"bocloud.com/bke/cluster-api-provider-bke/utils"
-	"context"
-	"fmt"
-	"github.com/pkg/errors"
-	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/apimachinery/pkg/util/wait"
-	"os"
-	"sigs.k8s.io/controller-runtime/pkg/client"
-	"strings"
-	"time"
 )
 
 // PingBKEAgent ping bkeagent(send ping command) to check if it's ready

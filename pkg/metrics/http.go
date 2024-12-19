@@ -1,11 +1,13 @@
 package metrics
 
 import (
-	"bocloud.com/bke/cluster-api-provider-bke/utils/log"
 	"fmt"
-	"k8s.io/apimachinery/pkg/util/json"
 	"net/http"
 	"time"
+
+	"k8s.io/apimachinery/pkg/util/json"
+
+	"bocloud.com/bke/cluster-api-provider-bke/utils/log"
 )
 
 type HttpResponse struct {

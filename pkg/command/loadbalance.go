@@ -1,13 +1,15 @@
 package command
 
 import (
-	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
-	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
-	"bocloud.com/bke/cluster-api-provider-bke/utils"
 	"fmt"
-	"github.com/pkg/errors"
 	"strings"
 	"time"
+
+	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
+	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
+	"github.com/pkg/errors"
+
+	"bocloud.com/bke/cluster-api-provider-bke/utils"
 )
 
 type HA struct {

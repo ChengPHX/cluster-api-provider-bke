@@ -1,12 +1,13 @@
 package command
 
 import (
-	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
-	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
 	"fmt"
-	"github.com/pkg/errors"
 	"strconv"
 	"time"
+
+	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
+	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
+	"github.com/pkg/errors"
 )
 
 type Hosts struct {

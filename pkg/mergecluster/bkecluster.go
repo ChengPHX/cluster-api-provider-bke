@@ -1,17 +1,12 @@
 package mergecluster
 
 import (
+	"context"
+	"time"
+
 	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
 	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
 	bkevalidate "gitee.com/openfuyao/bkecommon/cluster/validation"
-	"bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
-	"bocloud.com/bke/cluster-api-provider-bke/pkg/statusmanage"
-	"bocloud.com/bke/cluster-api-provider-bke/utils"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/annotation"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/condition"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/config"
-	l "bocloud.com/bke/cluster-api-provider-bke/utils/log"
-	"context"
 	"github.com/evanphx/json-patch"
 	"github.com/pkg/errors"
 	jsonpatchv2 "gomodules.xyz/jsonpatch/v2"
@@ -24,7 +19,14 @@ import (
 	"sigs.k8s.io/cluster-api/util/patch"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
-	"time"
+
+	"bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
+	"bocloud.com/bke/cluster-api-provider-bke/pkg/statusmanage"
+	"bocloud.com/bke/cluster-api-provider-bke/utils"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/annotation"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/condition"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/config"
+	l "bocloud.com/bke/cluster-api-provider-bke/utils/log"
 )
 
 type bkeNodes struct {

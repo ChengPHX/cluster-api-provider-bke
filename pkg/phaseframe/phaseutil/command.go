@@ -1,18 +1,20 @@
 package phaseutil
 
 import (
-	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
-	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
-	"bocloud.com/bke/cluster-api-provider-bke/pkg/command"
-	"bocloud.com/bke/cluster-api-provider-bke/utils"
-	labelhelper "bocloud.com/bke/cluster-api-provider-bke/utils/label"
 	"context"
 	"fmt"
+	"strings"
+
+	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
 	"github.com/pkg/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	kerrors "k8s.io/apimachinery/pkg/util/errors"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-	"strings"
+
+	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
+	"bocloud.com/bke/cluster-api-provider-bke/pkg/command"
+	"bocloud.com/bke/cluster-api-provider-bke/utils"
+	labelhelper "bocloud.com/bke/cluster-api-provider-bke/utils/label"
 )
 
 func LogCommandFailed(cmd agentv1beta1.Command, failedNods []string, log *bkev1beta1.BKELogger, reason string) (commandErrs map[string][]string, err error) {

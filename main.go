@@ -27,22 +27,11 @@ import (
 
 	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
 	commonutils "gitee.com/openfuyao/bkecommon/utils"
-	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
-	"bocloud.com/bke/cluster-api-provider-bke/controllers"
-	bkemetrics "bocloud.com/bke/cluster-api-provider-bke/pkg/metrics"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/clustertracker"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/config"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/log"
-	scriptshelper "bocloud.com/bke/cluster-api-provider-bke/utils/scriptshelper"
-	v "bocloud.com/bke/cluster-api-provider-bke/version"
-	"bocloud.com/bke/cluster-api-provider-bke/webhooks"
-
 	// cluster-api
 	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
 	bootstrapv1 "sigs.k8s.io/cluster-api/bootstrap/kubeadm/api/v1beta1"
 	controlv1beta1 "sigs.k8s.io/cluster-api/controlplane/kubeadm/api/v1beta1"
 	clusterexpv1 "sigs.k8s.io/cluster-api/exp/api/v1beta1"
-
 	// k8s
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -58,6 +47,16 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/healthz"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 	//+kubebuilder:scaffold:imports
+
+	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
+	"bocloud.com/bke/cluster-api-provider-bke/controllers"
+	bkemetrics "bocloud.com/bke/cluster-api-provider-bke/pkg/metrics"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/clustertracker"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/config"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/log"
+	scriptshelper "bocloud.com/bke/cluster-api-provider-bke/utils/scriptshelper"
+	v "bocloud.com/bke/cluster-api-provider-bke/version"
+	"bocloud.com/bke/cluster-api-provider-bke/webhooks"
 )
 
 var (

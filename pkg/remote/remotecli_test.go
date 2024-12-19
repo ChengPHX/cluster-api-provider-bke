@@ -1,10 +1,11 @@
 package remote
 
 import (
-	"bocloud.com/bke/cluster-api-provider-bke/utils/log"
 	"context"
 	"testing"
 	"time"
+
+	"bocloud.com/bke/cluster-api-provider-bke/utils/log"
 )
 
 func TestRemoteSSHExec(t *testing.T) {

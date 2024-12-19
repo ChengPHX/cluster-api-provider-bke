@@ -1,12 +1,14 @@
 package record
 
 import (
+	"time"
+
 	bkemetrics "bocloud.com/bke/cluster-api-provider-bke/pkg/metrics"
 	"bocloud.com/bke/cluster-api-provider-bke/utils"
 	"bocloud.com/bke/cluster-api-provider-bke/utils/config"
 	"bocloud.com/bke/cluster-api-provider-bke/utils/log"
+
 	"sigs.k8s.io/controller-runtime/pkg/client"
-	"time"
 )
 
 // PhaseDurationRecord record the phase run duration
