@@ -34,6 +34,7 @@ import (
 
 const (
 	EnsureClusterName confv1beta1.BKEClusterPhase = "EnsureCluster"
+	LabelReadyTimeout = 10 * time.Second
 )
 
 type EnsureCluster struct {
@@ -376,7 +377,11 @@ func mergeLabels(nodeLabels []confv1beta1.Label, globalLabels []confv1beta1.Labe
 }
 
 // applyLabelsToNode applies the labels to a given node if necessary.
-func (e *EnsureCluster) applyLabelsToNode(clientSet *kubernetes.Clientset, node *v1.Node, setNodeLabelsMap map[string]map[string]string) error {
+func (e *EnsureCluster) applyLabelsToNode(
+	clientSet *kubernetes.Clientset,
+	node *v1.Node,
+	setNodeLabelsMap map[string]map[string]string,
+	) error {
 	labels, found := getNodeLabels(node.Name, setNodeLabelsMap)
 	if !found {
 		return nil
@@ -391,7 +396,11 @@ func getNodeLabels(nodeName string, setNodeLabelsMap map[string]map[string]strin
 }
 
 // applyNecessaryLabels checks and applies labels to the node if necessary.
-func (e *EnsureCluster) applyNecessaryLabels(clientSet *kubernetes.Clientset, node *v1.Node, labels map[string]string) error {
+func (e *EnsureCluster) applyNecessaryLabels(
+	clientSet *kubernetes.Clientset,
+	node *v1.Node,
+	labels map[string]string,
+	) error {
 	for key, value := range labels {
 		if !labelhelper.IsLabelEqual(node, key, value) {
 			if err := e.waitLabelReady(clientSet, node, key, value); err != nil {
@@ -406,8 +415,7 @@ func (e *EnsureCluster) waitLabelReady(clientSet *kubernetes.Clientset, node *v1
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 
-	timeOut := 10 * time.Second
-	err := wait.PollImmediateUntil(timeOut, func() (bool, error) {
+	err := wait.PollImmediateUntil(LabelReadyTimeout, func() (bool, error) {
 		// Get the latest version of the node
 		latestNode, err := clientSet.CoreV1().Nodes().Get(e.Ctx, node.Name, metav1.GetOptions{})
 		if err != nil {
