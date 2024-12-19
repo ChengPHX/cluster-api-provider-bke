@@ -1,12 +1,14 @@
 package controllers
 
 import (
-	"os"
 	"context"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
+	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
+	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
 	"github.com/blang/semver"
 	"github.com/pkg/errors"
 	"go.uber.org/zap"
@@ -26,21 +28,19 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
-	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
-	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
 
 	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/command"
-	"bocloud.com/bke/cluster-api-provider-bke/pkg/mergecluster"
-	"bocloud.com/bke/cluster-api-provider-bke/utils"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/annotation"
-	labelhelper "bocloud.com/bke/cluster-api-provider-bke/utils/label"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/kube"
+	"bocloud.com/bke/cluster-api-provider-bke/pkg/mergecluster"
 	metricrecord "bocloud.com/bke/cluster-api-provider-bke/pkg/metrics/record"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
+	"bocloud.com/bke/cluster-api-provider-bke/utils"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/annotation"
 	"bocloud.com/bke/cluster-api-provider-bke/utils/clusterutil"
 	"bocloud.com/bke/cluster-api-provider-bke/utils/condition"
 	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
+	labelhelper "bocloud.com/bke/cluster-api-provider-bke/utils/label"
 )
 
 // reconcileNormal is the normal reconcile flow for a BKEMachine.

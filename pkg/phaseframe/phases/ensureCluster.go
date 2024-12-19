@@ -322,8 +322,9 @@ func (e *EnsureCluster) ensureAgentStatus() error {
 	}
 	return nil
 }
+
 // setNodeLabel is the main function that coordinates the process of setting node labels.
-func (e *EnsureCluster) setNodeLabel() (err error) {
+func (e *EnsureCluster) setNodeLabel() error {
 	globalLabels := e.Ctx.BKECluster.Spec.ClusterConfig.Cluster.Labels
 	setNodeLabels := e.Ctx.BKECluster.Spec.ClusterConfig.Nodes
 	nodes, err := e.remoteClient.ListNodes(nil)
@@ -346,7 +347,10 @@ func (e *EnsureCluster) setNodeLabel() (err error) {
 }
 
 // buildNodeLabelsMap builds a map of node labels to apply, merging global labels.
-func (e *EnsureCluster) buildNodeLabelsMap(globalLabels []confv1beta1.Label, setNodeLabels []confv1beta1.Node) map[string]map[string]string {
+func (e *EnsureCluster) buildNodeLabelsMap(
+	globalLabels []confv1beta1.Label,
+	setNodeLabels []confv1beta1.Node,
+	) map[string]map[string]string {
 	setNodeLablesMap := make(map[string]map[string]string)
 	for _, node := range setNodeLabels {
 		labelMap := mergeLabels(node.Labels, globalLabels)
@@ -372,13 +376,26 @@ func mergeLabels(nodeLabels []confv1beta1.Label, globalLabels []confv1beta1.Labe
 }
 
 // applyLabelsToNode applies the labels to a given node if necessary.
-func (e *EnsureCluster) applyLabelsToNode(clientSet *kubernetes.Clientset, node *v1.Node, setNodeLablesMap map[string]map[string]string) error {
-	if labels, ok := setNodeLablesMap[node.Name]; ok {
-		for k, v := range labels {
-			if !labelhelper.IsLabelEqual(node, k, v) {
-				if err := e.waitLabelReady(clientSet, node, k, v); err != nil {
-					return err
-				}
+func (e *EnsureCluster) applyLabelsToNode(clientSet *kubernetes.Clientset, node *v1.Node, setNodeLabelsMap map[string]map[string]string) error {
+	labels, found := getNodeLabels(node.Name, setNodeLabelsMap)
+	if !found {
+		return nil
+	}
+	return e.applyNecessaryLabels(clientSet, node, labels)
+}
+
+// getNodeLabels retrieves the labels for a given node from the label map.
+func getNodeLabels(nodeName string, setNodeLabelsMap map[string]map[string]string) (map[string]string, bool) {
+	labels, ok := setNodeLabelsMap[nodeName]
+	return labels, ok
+}
+
+// applyNecessaryLabels checks and applies labels to the node if necessary.
+func (e *EnsureCluster) applyNecessaryLabels(clientSet *kubernetes.Clientset, node *v1.Node, labels map[string]string) error {
+	for key, value := range labels {
+		if !labelhelper.IsLabelEqual(node, key, value) {
+			if err := e.waitLabelReady(clientSet, node, key, value); err != nil {
+				return err
 			}
 		}
 	}
@@ -389,7 +406,8 @@ func (e *EnsureCluster) waitLabelReady(clientSet *kubernetes.Clientset, node *v1
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 
-	err := wait.PollImmediateUntil(time.Second*10, func() (bool, error) {
+	timeOut := 10 * time.Second
+	err := wait.PollImmediateUntil(timeOut, func() (bool, error) {
 		// Get the latest version of the node
 		latestNode, err := clientSet.CoreV1().Nodes().Get(e.Ctx, node.Name, metav1.GetOptions{})
 		if err != nil {

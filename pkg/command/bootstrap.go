@@ -2,9 +2,9 @@ package command
 
 import (
 	"fmt"
-	"github.com/pkg/errors"
 	"time"
 
+	"github.com/pkg/errors"
 	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
 	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
 	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"

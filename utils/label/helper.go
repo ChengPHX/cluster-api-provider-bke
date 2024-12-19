@@ -117,6 +117,7 @@ func HasLabel(obj client.Object, key string) bool {
 	_, ok := labels[key]
 	return ok
 }
+
 // Determine whether the tag is included
 func IsLabelEqual(obj client.Object, key, value string) bool {
 	labels := obj.GetLabels()

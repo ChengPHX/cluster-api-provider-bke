@@ -1,12 +1,12 @@
 package statusmanage
 
 import (
-	"go.uber.org/zap"
 	"os"
 	"strconv"
 	"strings"
 	"sync"
 
+	"go.uber.org/zap"
 	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
 	ctrl "sigs.k8s.io/controller-runtime"
 
