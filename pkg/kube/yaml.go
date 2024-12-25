@@ -1,18 +1,20 @@
 package kube
 
 import (
-	bkeaddon "bocloud.com/bke/bkecommon/cluster/addon"
-	templateutil "bocloud.com/bke/bkecommon/template"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/addonutil"
 	"bytes"
 	"fmt"
-	"github.com/pkg/errors"
 	"io"
+	"os"
+	"strings"
+	"text/template"
+
+	bkeaddon "gitee.com/openfuyao/bkecommon/cluster/addon"
+	templateutil "gitee.com/openfuyao/bkecommon/template"
+	"github.com/pkg/errors"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	apierrors2 "k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
@@ -21,9 +23,8 @@ import (
 	yamlutil "k8s.io/apimachinery/pkg/util/yaml"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/restmapper"
-	"os"
-	"strings"
-	"text/template"
+
+	"bocloud.com/bke/cluster-api-provider-bke/utils/addonutil"
 )
 
 var trueVar = true

@@ -1,22 +1,22 @@
 package phaseutil
 
 import (
-	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
 	"context"
 	"fmt"
-	"k8s.io/cli-runtime/pkg/resource"
-	"k8s.io/client-go/dynamic"
-	"k8s.io/kubectl/pkg/util/openapi"
 	"strings"
 	"time"
 
-	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
-	"bocloud.com/bke/cluster-api-provider-bke/utils"
-
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/cli-runtime/pkg/resource"
+	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
 	cmdutil "k8s.io/kubectl/pkg/cmd/util"
 	kubedrain "k8s.io/kubectl/pkg/drain"
+	"k8s.io/kubectl/pkg/util/openapi"
+
+	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
+	"bocloud.com/bke/cluster-api-provider-bke/utils"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
 )
 
 type UpgradeStrategy string

@@ -1,22 +1,7 @@
 package kube
 
 import (
-	bkeaddon "bocloud.com/bke/bkecommon/cluster/addon"
-	confv1beta1 "bocloud.com/bke/bkecommon/cluster/api/v1beta1"
-	bkeinit "bocloud.com/bke/bkecommon/cluster/initialize"
-	bkenode "bocloud.com/bke/bkecommon/cluster/node"
-	bkenet "bocloud.com/bke/bkecommon/utils/net"
-	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
-	metricrecord "bocloud.com/bke/cluster-api-provider-bke/pkg/metrics/record"
-	"bocloud.com/bke/cluster-api-provider-bke/utils"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/log"
-	v "bocloud.com/bke/cluster-api-provider-bke/version"
 	"fmt"
-	"github.com/pkg/errors"
-	apierrors2 "k8s.io/apimachinery/pkg/api/meta"
-	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/apimachinery/pkg/util/json"
 	"net"
 	"os"
 	"path/filepath"
@@ -24,6 +9,23 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	bkeaddon "gitee.com/openfuyao/bkecommon/cluster/addon"
+	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
+	bkeinit "gitee.com/openfuyao/bkecommon/cluster/initialize"
+	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
+	bkenet "gitee.com/openfuyao/bkecommon/utils/net"
+	"github.com/pkg/errors"
+	apierrors2 "k8s.io/apimachinery/pkg/api/meta"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/util/json"
+
+	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
+	metricrecord "bocloud.com/bke/cluster-api-provider-bke/pkg/metrics/record"
+	"bocloud.com/bke/cluster-api-provider-bke/utils"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/log"
+	v "bocloud.com/bke/cluster-api-provider-bke/version"
 )
 
 type Task struct {

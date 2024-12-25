@@ -1,11 +1,13 @@
 package command
 
 import (
-	agentv1beta1 "bocloud.com/bke/bkeagent/api/v1beta1"
-	bkenode "bocloud.com/bke/bkecommon/cluster/node"
-	"bocloud.com/bke/cluster-api-provider-bke/utils"
 	"fmt"
 	"time"
+
+	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
+	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
+
+	"bocloud.com/bke/cluster-api-provider-bke/utils"
 )
 
 type Ping struct {

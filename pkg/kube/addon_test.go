@@ -1,15 +1,17 @@
 package kube
 
 import (
-	bkeaddon "bocloud.com/bke/bkecommon/cluster/addon"
-	"bocloud.com/bke/bkecommon/cluster/api/v1beta1"
-	confv1beta1 "bocloud.com/bke/bkecommon/cluster/api/v1beta1"
-	bkenode "bocloud.com/bke/bkecommon/cluster/node"
+	"context"
+	"testing"
+
+	bkeaddon "gitee.com/openfuyao/bkecommon/cluster/addon"
+	"gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
+	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
+	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
+	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
 	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
 	"bocloud.com/bke/cluster-api-provider-bke/utils/config"
-	"context"
-	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"testing"
 )
 
 const (

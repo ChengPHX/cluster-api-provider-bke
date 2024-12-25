@@ -1,13 +1,12 @@
 package mergecluster
 
 import (
-	confv1beta1 "bocloud.com/bke/bkecommon/cluster/api/v1beta1"
-	bkeinit "bocloud.com/bke/bkecommon/cluster/initialize"
-	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
-	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/annotation"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/condition"
 	"context"
+	"testing"
+	"time"
+
+	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
+	bkeinit "gitee.com/openfuyao/bkecommon/cluster/initialize"
 	"gotest.tools/v3/assert"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -18,8 +17,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	"testing"
-	"time"
+	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
+	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/annotation"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/condition"
 )
 
 // todo 修复测试

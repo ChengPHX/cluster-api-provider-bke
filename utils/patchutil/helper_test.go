@@ -1,11 +1,13 @@
 package patchutil
 
 import (
-	"bocloud.com/bke/cluster-api-provider-bke/pkg/kube"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/util/json"
 	"testing"
 	"time"
+
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/util/json"
+
+	"bocloud.com/bke/cluster-api-provider-bke/pkg/kube"
 )
 
 func TestDiff(t *testing.T) {

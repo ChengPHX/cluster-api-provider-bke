@@ -1,13 +1,15 @@
 package phases
 
 import (
-	confv1beta1 "bocloud.com/bke/bkecommon/cluster/api/v1beta1"
+	"fmt"
+
+	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
+	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
+
 	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe"
 	v "bocloud.com/bke/cluster-api-provider-bke/version"
-	"fmt"
-	ctrl "sigs.k8s.io/controller-runtime"
-	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 )
 
 const (

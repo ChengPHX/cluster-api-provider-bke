@@ -1,7 +1,7 @@
 package annotation
 
 import (
-	"bocloud.com/bke/bkecommon"
+	"gitee.com/openfuyao/bkecommon"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 

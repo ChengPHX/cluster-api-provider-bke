@@ -1,10 +1,21 @@
 package phases
 
 import (
-	bkeaddon "bocloud.com/bke/bkecommon/cluster/addon"
-	confv1beta1 "bocloud.com/bke/bkecommon/cluster/api/v1beta1"
-	bkeinit "bocloud.com/bke/bkecommon/cluster/initialize"
-	bkenode "bocloud.com/bke/bkecommon/cluster/node"
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	bkeaddon "gitee.com/openfuyao/bkecommon/cluster/addon"
+	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
+	bkeinit "gitee.com/openfuyao/bkecommon/cluster/initialize"
+	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
+	"github.com/pkg/errors"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/util/wait"
+	"sigs.k8s.io/cluster-api/util"
+	ctrl "sigs.k8s.io/controller-runtime"
+
 	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/kube"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/mergecluster"
@@ -12,15 +23,6 @@ import (
 	"bocloud.com/bke/cluster-api-provider-bke/utils/clusterutil"
 	"bocloud.com/bke/cluster-api-provider-bke/utils/condition"
 	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
-	"context"
-	"fmt"
-	"github.com/pkg/errors"
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	"k8s.io/apimachinery/pkg/util/wait"
-	"sigs.k8s.io/cluster-api/util"
-	ctrl "sigs.k8s.io/controller-runtime"
-	"strings"
-	"time"
 )
 
 const (

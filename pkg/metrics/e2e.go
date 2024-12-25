@@ -1,12 +1,13 @@
 package metrics
 
 import (
-	"bocloud.com/bke/bkecommon/utils"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path"
 	"strings"
+
+	"gitee.com/openfuyao/bkecommon/utils"
 )
 
 const (

@@ -1,9 +1,10 @@
 package metrics
 
 import (
-	"github.com/pkg/errors"
 	"strconv"
 	"time"
+
+	"github.com/pkg/errors"
 )
 
 // TimeFormat +8

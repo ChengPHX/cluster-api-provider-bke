@@ -1,12 +1,14 @@
 package clusterutil
 
 import (
-	"bocloud.com/bke/bkeagent/utils"
-	"bocloud.com/bke/bkecommon"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/annotation"
 	"fmt"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 	"strings"
+
+	"gitee.com/openfuyao/bkeagent/utils"
+	"gitee.com/openfuyao/bkecommon"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+
+	"bocloud.com/bke/cluster-api-provider-bke/utils/annotation"
 )
 
 // FullyControlled returns true if the cluster is a full control by BKE, only for cluster from "Bocloud"

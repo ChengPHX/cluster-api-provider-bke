@@ -1,21 +1,23 @@
 package scriptshelper
 
 import (
-	"bocloud.com/bke/cluster-api-provider-bke/utils"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
-	labelhelper "bocloud.com/bke/cluster-api-provider-bke/utils/label"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/log"
 	"context"
+	"os"
+	"path/filepath"
+	"strings"
+
 	"github.com/pkg/errors"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
 	kerrors "k8s.io/apimachinery/pkg/util/errors"
-	"os"
-	"path/filepath"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-	"strings"
+
+	"bocloud.com/bke/cluster-api-provider-bke/utils"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
+	labelhelper "bocloud.com/bke/cluster-api-provider-bke/utils/label"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/log"
 )
 
 func CreateScriptsConfigMaps(c client.Client) error {

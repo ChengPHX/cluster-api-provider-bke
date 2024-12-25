@@ -1,7 +1,8 @@
 package phases
 
 import (
-	confv1beta1 "bocloud.com/bke/bkecommon/cluster/api/v1beta1"
+	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
+
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe"
 )
 

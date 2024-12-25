@@ -1,13 +1,14 @@
 package command
 
 import (
-	agentv1beta1 "bocloud.com/bke/bkeagent/api/v1beta1"
-	confv1beta1 "bocloud.com/bke/bkecommon/cluster/api/v1beta1"
-	bkenode "bocloud.com/bke/bkecommon/cluster/node"
 	"fmt"
-	"github.com/pkg/errors"
 	"strings"
 	"time"
+
+	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
+	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
+	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
+	"github.com/pkg/errors"
 )
 
 type Reset struct {
