@@ -1,12 +1,11 @@
 package kube
 
 import (
-	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
-	"bocloud.com/bke/cluster-api-provider-bke/utils"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/deploymentutil"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/log"
 	"context"
 	"fmt"
+	"strings"
+	"time"
+
 	"github.com/pkg/errors"
 	"go.etcd.io/etcd/api/v3/v3rpc/rpctypes"
 	"go.uber.org/zap"
@@ -28,8 +27,11 @@ import (
 	"k8s.io/apimachinery/pkg/util/wait"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
-	"strings"
-	"time"
+
+	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
+	"bocloud.com/bke/cluster-api-provider-bke/utils"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/deploymentutil"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/log"
 )
 
 const (

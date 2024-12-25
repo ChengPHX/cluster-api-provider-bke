@@ -1,35 +1,29 @@
-/*
-Copyright 2022.
-
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
-
-    http://www.apache.org/licenses/LICENSE-2.0
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
-*/
+/******************************************************************
+ * Copyright (c) 2024 Bocloud Technologies Co., Ltd.
+ * installer is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain n copy of Mulan PSL v2 at:
+ *          http://license.coscl.org.cn/MulanPSL2
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
+ ******************************************************************/
 
 package webhooks
 
 import (
-	confv1beta1 "bocloud.com/bke/bkecommon/cluster/api/v1beta1"
-	bkeinit "bocloud.com/bke/bkecommon/cluster/initialize"
-	bkenode "bocloud.com/bke/bkecommon/cluster/node"
-	bkevalidate "bocloud.com/bke/bkecommon/cluster/validation"
-	"bocloud.com/bke/bkecommon/security"
-	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
-	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
-	"bocloud.com/bke/cluster-api-provider-bke/utils"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/annotation"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/clusterutil"
-	l "bocloud.com/bke/cluster-api-provider-bke/utils/log"
 	"context"
 	"fmt"
+	"net"
+	"strconv"
+	"strings"
+
+	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
+	bkeinit "gitee.com/openfuyao/bkecommon/cluster/initialize"
+	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
+	bkevalidate "gitee.com/openfuyao/bkecommon/cluster/validation"
+	"gitee.com/openfuyao/bkecommon/security"
 	jsonpatch "github.com/evanphx/json-patch"
 	"github.com/pkg/errors"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -38,13 +32,17 @@ import (
 	kerrors "k8s.io/apimachinery/pkg/util/errors"
 	"k8s.io/apimachinery/pkg/util/json"
 	"k8s.io/apimachinery/pkg/util/validation/field"
-	"net"
 	"sigs.k8s.io/cluster-api/util/version"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
-	"strconv"
-	"strings"
+
+	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
+	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
+	"bocloud.com/bke/cluster-api-provider-bke/utils"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/annotation"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/clusterutil"
+	l "bocloud.com/bke/cluster-api-provider-bke/utils/log"
 )
 
 var (

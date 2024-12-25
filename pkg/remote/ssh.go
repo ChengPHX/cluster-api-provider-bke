@@ -1,7 +1,6 @@
 package remote
 
 import (
-	"bocloud.com/bke/cluster-api-provider-bke/utils/log"
 	"bufio"
 	"fmt"
 	"io"
@@ -11,6 +10,8 @@ import (
 
 	"github.com/pkg/errors"
 	gossh "golang.org/x/crypto/ssh"
+
+	"bocloud.com/bke/cluster-api-provider-bke/utils/log"
 )
 
 type Ssh struct {

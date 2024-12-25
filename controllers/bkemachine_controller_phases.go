@@ -1,12 +1,14 @@
 package controllers
 
 import (
-	"bocloud.com/bke/cluster-api-provider-bke/pkg/kube"
-	metricrecord "bocloud.com/bke/cluster-api-provider-bke/pkg/metrics/record"
-	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/clusterutil"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/condition"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
+	"context"
+	"fmt"
+	"os"
+	"strings"
+	"time"
+
+	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
+	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
 	"github.com/blang/semver"
 	"github.com/pkg/errors"
 	"go.uber.org/zap"
@@ -17,7 +19,6 @@ import (
 	"k8s.io/apimachinery/pkg/util/json"
 	"k8s.io/apimachinery/pkg/util/wait"
 	kubedrain "k8s.io/kubectl/pkg/drain"
-	"os"
 	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
 	bootstrapv1 "sigs.k8s.io/cluster-api/bootstrap/kubeadm/api/v1beta1"
 	"sigs.k8s.io/cluster-api/util"
@@ -28,18 +29,17 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	"context"
-	"fmt"
-	"strings"
-	"time"
-
-	confv1beta1 "bocloud.com/bke/bkecommon/cluster/api/v1beta1"
-	bkenode "bocloud.com/bke/bkecommon/cluster/node"
 	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/command"
+	"bocloud.com/bke/cluster-api-provider-bke/pkg/kube"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/mergecluster"
+	metricrecord "bocloud.com/bke/cluster-api-provider-bke/pkg/metrics/record"
+	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
 	"bocloud.com/bke/cluster-api-provider-bke/utils"
 	"bocloud.com/bke/cluster-api-provider-bke/utils/annotation"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/clusterutil"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/condition"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
 	labelhelper "bocloud.com/bke/cluster-api-provider-bke/utils/label"
 )
 

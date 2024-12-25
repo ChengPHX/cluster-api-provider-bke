@@ -1,15 +1,17 @@
 package certs
 
 import (
-	confv1beta1 "bocloud.com/bke/bkecommon/cluster/api/v1beta1"
-	bkeinit "bocloud.com/bke/bkecommon/cluster/initialize"
-	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
 	"context"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"net"
+	"testing"
+
+	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
+	bkeinit "gitee.com/openfuyao/bkecommon/cluster/initialize"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-	"testing"
+
+	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
 )
 
 var bkeCluster = &bkev1beta1.BKECluster{

@@ -1,16 +1,16 @@
 package command
 
 import (
-	"bocloud.com/bke/cluster-api-provider-bke/utils"
 	"fmt"
 	"strconv"
 	"strings"
 	"time"
 
+	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
+	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
 	"github.com/pkg/errors"
 
-	agentv1beta1 "bocloud.com/bke/bkeagent/api/v1beta1"
-	bkenode "bocloud.com/bke/bkecommon/cluster/node"
+	"bocloud.com/bke/cluster-api-provider-bke/utils"
 )
 
 type ENV struct {

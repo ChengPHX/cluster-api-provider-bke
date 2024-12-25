@@ -1,7 +1,7 @@
 package label
 
 import (
-	bkenode "bocloud.com/bke/bkecommon/cluster/node"
+	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
 	corev1 "k8s.io/api/core/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -116,4 +116,17 @@ func HasLabel(obj client.Object, key string) bool {
 
 	_, ok := labels[key]
 	return ok
+}
+
+// Determine whether the tag is included
+func IsLabelEqual(obj client.Object, key, value string) bool {
+	labels := obj.GetLabels()
+	if labels == nil {
+		return false
+	}
+
+	if v, ok := labels[key]; ok && v == value {
+		return true
+	}
+	return false
 }

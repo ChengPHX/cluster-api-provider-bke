@@ -1,7 +1,23 @@
 package phases
 
 import (
-	confv1beta1 "bocloud.com/bke/bkecommon/cluster/api/v1beta1"
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
+	"github.com/pkg/errors"
+	v1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	kerrors "k8s.io/apimachinery/pkg/util/errors"
+	"k8s.io/apimachinery/pkg/util/wait"
+	"k8s.io/client-go/kubernetes"
+	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
+	"sigs.k8s.io/cluster-api/util/conditions"
+	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
+
 	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/kube"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/mergecluster"
@@ -14,20 +30,11 @@ import (
 	"bocloud.com/bke/cluster-api-provider-bke/utils/condition"
 	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
 	labelhelper "bocloud.com/bke/cluster-api-provider-bke/utils/label"
-	"fmt"
-	"github.com/pkg/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	kerrors "k8s.io/apimachinery/pkg/util/errors"
-	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
-	"sigs.k8s.io/cluster-api/util/conditions"
-	ctrl "sigs.k8s.io/controller-runtime"
-	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
-	"strings"
-	"time"
 )
 
 const (
 	EnsureClusterName confv1beta1.BKEClusterPhase = "EnsureCluster"
+	LabelReadyTimeout = 10 * time.Second
 )
 
 type EnsureCluster struct {
@@ -68,6 +75,11 @@ func (e *EnsureCluster) Execute() (_ ctrl.Result, err error) {
 		if err = e.setBareMetalLabel(); err != nil {
 			errs = append(errs, err)
 		}
+	}
+
+	// set node label
+	if err = e.setNodeLabel(); err != nil {
+		errs = append(errs, err)
 	}
 
 	if err = e.ensureK8sToken(); err != nil {
@@ -309,5 +321,133 @@ func (e *EnsureCluster) ensureAgentStatus() error {
 		log.Info(constant.BKEAgentReadyReason, "BKEAgent is ready")
 		return nil
 	}
+	return nil
+}
+
+// setNodeLabel is the main function that coordinates the process of setting node labels.
+func (e *EnsureCluster) setNodeLabel() error {
+	globalLabels := e.Ctx.BKECluster.Spec.ClusterConfig.Cluster.Labels
+	setNodeLabels := e.Ctx.BKECluster.Spec.ClusterConfig.Nodes
+	nodes, err := e.remoteClient.ListNodes(nil)
+	if err != nil {
+		e.Ctx.Log.Error("GetNodeLabelFailed", "failed to list nodes, err: %v", err)
+		return fmt.Errorf("failed to list nodes: %v", err)
+	}
+
+	setNodeLablesMap := e.buildNodeLabelsMap(globalLabels, setNodeLabels)
+
+	clientSet, _ := e.remoteClient.KubeClient()
+	for i := range nodes.Items {
+		node := &nodes.Items[i]
+		if err = e.applyLabelsToNode(clientSet, node, setNodeLablesMap); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// buildNodeLabelsMap builds a map of node labels to apply, merging global labels.
+func (e *EnsureCluster) buildNodeLabelsMap(
+	globalLabels []confv1beta1.Label,
+	setNodeLabels []confv1beta1.Node,
+	) map[string]map[string]string {
+	setNodeLablesMap := make(map[string]map[string]string)
+	for _, node := range setNodeLabels {
+		labelMap := mergeLabels(node.Labels, globalLabels)
+		if len(labelMap) > 0 {
+			setNodeLablesMap[node.Hostname] = labelMap
+		}
+	}
+	return setNodeLablesMap
+}
+
+// mergeLabels merges the node-specific labels with the global labels.
+func mergeLabels(nodeLabels []confv1beta1.Label, globalLabels []confv1beta1.Label) map[string]string {
+	labelMap := make(map[string]string)
+	for _, label := range nodeLabels {
+		labelMap[label.Key] = label.Value
+	}
+	for _, label := range globalLabels {
+		if _, ok := labelMap[label.Key]; !ok {
+			labelMap[label.Key] = label.Value
+		}
+	}
+	return labelMap
+}
+
+// applyLabelsToNode applies the labels to a given node if necessary.
+func (e *EnsureCluster) applyLabelsToNode(
+	clientSet *kubernetes.Clientset,
+	node *v1.Node,
+	setNodeLabelsMap map[string]map[string]string,
+	) error {
+	labels, found := getNodeLabels(node.Name, setNodeLabelsMap)
+	if !found {
+		return nil
+	}
+	return e.applyNecessaryLabels(clientSet, node, labels)
+}
+
+// getNodeLabels retrieves the labels for a given node from the label map.
+func getNodeLabels(nodeName string, setNodeLabelsMap map[string]map[string]string) (map[string]string, bool) {
+	labels, ok := setNodeLabelsMap[nodeName]
+	return labels, ok
+}
+
+// applyNecessaryLabels checks and applies labels to the node if necessary.
+func (e *EnsureCluster) applyNecessaryLabels(
+	clientSet *kubernetes.Clientset,
+	node *v1.Node,
+	labels map[string]string,
+	) error {
+	for key, value := range labels {
+		if !labelhelper.IsLabelEqual(node, key, value) {
+			if err := e.waitLabelReady(clientSet, node, key, value); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (e *EnsureCluster) waitLabelReady(clientSet *kubernetes.Clientset, node *v1.Node, k, v string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+
+	err := wait.PollImmediateUntil(LabelReadyTimeout, func() (bool, error) {
+		// Get the latest version of the node
+		latestNode, err := clientSet.CoreV1().Nodes().Get(e.Ctx, node.Name, metav1.GetOptions{})
+		if err != nil {
+			// Log the error and retry
+			e.Ctx.Log.Error("GetNodeError", "failed to get node %s: %v", node.Name, err)
+			return false, errors.Errorf("failed to get node %s: %v", node.Name, err)
+		}
+
+		// Create a deep copy of the node to avoid modifying the original object
+		nodeCopy := latestNode.DeepCopy()
+
+		// Set the label on the latest node copy
+		labelhelper.SetLabel(nodeCopy, k, v)
+
+		// Try to update the node with the latest version
+		_, err = clientSet.CoreV1().Nodes().Update(e.Ctx, nodeCopy, metav1.UpdateOptions{
+			FieldManager: "node-label-updater",
+		})
+
+		if err != nil {
+			e.Ctx.Log.Error("SetNodeLabelConFailed", "failed to set label %s=%s on node %s, error: %v", k, v, node.Name, err)
+			return false, nil
+		}
+
+		e.Ctx.Log.Info("SetNodeLabelSuccess", "Successfully set label %s=%s on node %s", k, v, node.Name)
+		return true, nil // Success
+
+	}, ctx.Done())
+
+	if err != nil {
+		return errors.Errorf("failed to set label %s=%s on node %s after retries: %v", k, v, node.Name, err)
+	}
+
 	return nil
 }

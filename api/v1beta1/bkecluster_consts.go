@@ -1,16 +1,18 @@
 package v1beta1
 
 import (
-	confv1beta1 "bocloud.com/bke/bkecommon/cluster/api/v1beta1"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/annotation"
-	l "bocloud.com/bke/cluster-api-provider-bke/utils/log"
 	"fmt"
+	"time"
+
 	"go.uber.org/zap"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/tools/record"
 	"sigs.k8s.io/cluster-api/util/version"
-	"time"
+
+	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/annotation"
+	log "bocloud.com/bke/cluster-api-provider-bke/utils/log"
 )
 
 const (
@@ -46,7 +48,7 @@ func (logger *BKELogger) Info(reason, msg string, args ...interface{}) {
 		logger.NormalLogger.Infof(msg, args...)
 		return
 	}
-	l.Infof(msg, args...)
+	log.Infof(msg, args...)
 }
 
 func (logger *BKELogger) Error(reason, msg string, args ...interface{}) {
@@ -57,7 +59,7 @@ func (logger *BKELogger) Error(reason, msg string, args ...interface{}) {
 		logger.NormalLogger.Errorf(msg, args...)
 		return
 	}
-	l.Errorf(msg, args...)
+	log.Errorf(msg, args...)
 }
 
 func (logger *BKELogger) Warn(reason, msg string, args ...interface{}) {
@@ -68,7 +70,7 @@ func (logger *BKELogger) Warn(reason, msg string, args ...interface{}) {
 		logger.NormalLogger.Warnf(msg, args...)
 		return
 	}
-	l.Warnf(msg, args...)
+	log.Warnf(msg, args...)
 }
 
 func (logger *BKELogger) Finish(reason, msg string, args ...interface{}) {
@@ -79,7 +81,7 @@ func (logger *BKELogger) Finish(reason, msg string, args ...interface{}) {
 		logger.NormalLogger.Infof(msg, args...)
 		return
 	}
-	l.Infof(msg, args...)
+	log.Infof(msg, args...)
 }
 
 func (logger *BKELogger) Debug(msg string, args ...interface{}) {

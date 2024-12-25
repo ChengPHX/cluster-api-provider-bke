@@ -1,9 +1,10 @@
 package phaseutil
 
 import (
-	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
 	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
 	"sigs.k8s.io/cluster-api/util/conditions"
+
+	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
 )
 
 func AllowDeployAddon(bkeCluster *bkev1beta1.BKECluster, cluster *clusterv1.Cluster) bool {

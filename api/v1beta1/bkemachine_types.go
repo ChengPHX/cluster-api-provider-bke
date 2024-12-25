@@ -1,23 +1,19 @@
-/*
-Copyright 2022.
-
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
-
-    http://www.apache.org/licenses/LICENSE-2.0
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
-*/
+/******************************************************************
+ * Copyright (c) 2024 Bocloud Technologies Co., Ltd.
+ * installer is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain n copy of Mulan PSL v2 at:
+ *          http://license.coscl.org.cn/MulanPSL2
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
+ ******************************************************************/
 
 package v1beta1
 
 import (
-	confv1beta1 "bocloud.com/bke/bkecommon/cluster/api/v1beta1"
+	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
 )
@@ -87,13 +83,13 @@ type MachineAddress struct {
 	Address string `json:"address"`
 }
 
-//+kubebuilder:object:root=true
-//+kubebuilder:subresource:status
-//+kubebuilder:printcolumn:name="HOSTNAME",type="string",JSONPath=".status.node.hostname",description="The hostname of the machine"
-//+kubebuilder:printcolumn:name="IP",type="string",JSONPath=".status.node.ip",description="The ip of the machine"
-//+kubebuilder:printcolumn:name="PROVIDER-ID",type="string",JSONPath=".spec.providerID"
-//+kubebuilder:printcolumn:name="BOOTSTRAPPED",type="boolean",JSONPath=".status.bootstrapped"
-
+// +kubebuilder:object:root=true
+// +kubebuilder:subresource:status
+// +kubebuilder:printcolumn:name="HOSTNAME",type="string",JSONPath=".status.node.hostname",description="The hostname of the machine"
+// +kubebuilder:printcolumn:name="IP",type="string",JSONPath=".status.node.ip",description="The ip of the machine"
+// +kubebuilder:printcolumn:name="PROVIDER-ID",type="string",JSONPath=".spec.providerID"
+// +kubebuilder:printcolumn:name="BOOTSTRAPPED",type="boolean",JSONPath=".status.bootstrapped"
+// +kubebuilder:metadata:labels={"cluster.x-k8s.io/provider=infrastructure-bke", "cluster.x-k8s.io/v1beta1=v1beta1"}
 // BKEMachine is the Schema for the bkemachines API
 type BKEMachine struct {
 	metav1.TypeMeta   `json:",inline"`
@@ -103,8 +99,7 @@ type BKEMachine struct {
 	Status BKEMachineStatus `json:"status,omitempty"`
 }
 
-//+kubebuilder:object:root=true
-
+// +kubebuilder:object:root=true
 // BKEMachineList contains a list of BKEMachine
 type BKEMachineList struct {
 	metav1.TypeMeta `json:",inline"`

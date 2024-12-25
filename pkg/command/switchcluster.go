@@ -1,11 +1,12 @@
 package command
 
 import (
-	agentv1beta1 "bocloud.com/bke/bkeagent/api/v1beta1"
-	bkenode "bocloud.com/bke/bkecommon/cluster/node"
 	"fmt"
-	"github.com/google/uuid"
 	"time"
+
+	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
+	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
+	"github.com/google/uuid"
 )
 
 type Switch struct {

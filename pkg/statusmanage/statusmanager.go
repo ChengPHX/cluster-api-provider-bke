@@ -1,19 +1,21 @@
 package statusmanage
 
 import (
-	confv1beta1 "bocloud.com/bke/bkecommon/cluster/api/v1beta1"
+	"os"
+	"strconv"
+	"strings"
+	"sync"
+
+	"go.uber.org/zap"
+	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
+	ctrl "sigs.k8s.io/controller-runtime"
+
 	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
 	"bocloud.com/bke/cluster-api-provider-bke/utils"
 	"bocloud.com/bke/cluster-api-provider-bke/utils/annotation"
 	"bocloud.com/bke/cluster-api-provider-bke/utils/condition"
 	l "bocloud.com/bke/cluster-api-provider-bke/utils/log"
-	"go.uber.org/zap"
-	"os"
-	ctrl "sigs.k8s.io/controller-runtime"
-	"strconv"
-	"strings"
-	"sync"
 )
 
 const DefaultAllowedFailedCount = 10

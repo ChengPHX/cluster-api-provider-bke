@@ -1,9 +1,19 @@
 package phases
 
 import (
-	confv1beta1 "bocloud.com/bke/bkecommon/cluster/api/v1beta1"
-	bkenode "bocloud.com/bke/bkecommon/cluster/node"
-	bkevalidate "bocloud.com/bke/bkecommon/cluster/validation"
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
+	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
+	bkevalidate "gitee.com/openfuyao/bkecommon/cluster/validation"
+	"github.com/pkg/errors"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	ctrl "sigs.k8s.io/controller-runtime"
+
 	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/mergecluster"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe"
@@ -13,14 +23,6 @@ import (
 	"bocloud.com/bke/cluster-api-provider-bke/utils/clusterutil"
 	"bocloud.com/bke/cluster-api-provider-bke/utils/condition"
 	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
-	"context"
-	"fmt"
-	"github.com/pkg/errors"
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	"os"
-	"path/filepath"
-	ctrl "sigs.k8s.io/controller-runtime"
-	"strings"
 )
 
 const (

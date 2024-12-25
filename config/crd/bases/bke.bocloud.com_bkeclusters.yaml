@@ -3,8 +3,10 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    controller-gen.kubebuilder.io/version: v0.10.0
-  creationTimestamp: null
+    controller-gen.kubebuilder.io/version: v0.16.5
+  labels:
+    cluster.x-k8s.io/provider: infrastructure-bke
+    cluster.x-k8s.io/v1beta1: v1beta1
   name: bkeclusters.bke.bocloud.com
 spec:
   group: bke.bocloud.com
@@ -52,14 +54,19 @@ spec:
         description: BKECluster is the Schema for the bkeclusters API
         properties:
           apiVersion:
-            description: 'APIVersion defines the versioned schema of this representation
-              of an object. Servers should convert recognized schemas to the latest
-              internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources'
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
             type: string
           kind:
-            description: 'Kind is a string value representing the REST resource this
-              object represents. Servers may infer this from the endpoint the client
-              submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds'
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
             type: string
           metadata:
             type: object
@@ -114,12 +121,14 @@ spec:
                             description: ExtraVolumes is an extra set of host volumes,
                               mounted to the control plane component.
                             items:
-                              description: HostPathMount contains elements describing
-                                volumes that are mounted from the host.
+                              description: |-
+                                HostPathMount contains elements describing volumes that are mounted from the
+                                host.
                               properties:
                                 hostPath:
-                                  description: HostPath is the path in the host that
-                                    will be mounted inside the pod.
+                                  description: |-
+                                    HostPath is the path in the host that will be mounted inside
+                                    the pod.
                                   type: string
                                 mountPath:
                                   description: MountPath is the path inside the pod
@@ -142,8 +151,9 @@ spec:
                               the API server to advertise.
                             type: string
                           port:
-                            description: BindPort sets the secure port for the API
-                              Server to bind to. Defaults to 6443.
+                            description: |-
+                              BindPort sets the secure port for the API Server to bind to.
+                              Defaults to 6443.
                             format: int32
                             type: integer
                         type: object
@@ -189,12 +199,14 @@ spec:
                             description: ExtraVolumes is an extra set of host volumes,
                               mounted to the control plane component.
                             items:
-                              description: HostPathMount contains elements describing
-                                volumes that are mounted from the host.
+                              description: |-
+                                HostPathMount contains elements describing volumes that are mounted from the
+                                host.
                               properties:
                                 hostPath:
-                                  description: HostPath is the path in the host that
-                                    will be mounted inside the pod.
+                                  description: |-
+                                    HostPath is the path in the host that will be mounted inside
+                                    the pod.
                                   type: string
                                 mountPath:
                                   description: MountPath is the path inside the pod
@@ -217,8 +229,9 @@ spec:
                         description: Etcd holds configuration for etcd
                         properties:
                           dataDir:
-                            description: DataDir is the directory etcd will place
-                              its data. Defaults to "/var/lib/etcd".
+                            description: |-
+                              DataDir is the directory etcd will place its data.
+                              Defaults to "/var/lib/etcd".
                             type: string
                           extraArgs:
                             additionalProperties:
@@ -230,12 +243,14 @@ spec:
                             description: ExtraVolumes is an extra set of host volumes,
                               mounted to the control plane component.
                             items:
-                              description: HostPathMount contains elements describing
-                                volumes that are mounted from the host.
+                              description: |-
+                                HostPathMount contains elements describing volumes that are mounted from the
+                                host.
                               properties:
                                 hostPath:
-                                  description: HostPath is the path in the host that
-                                    will be mounted inside the pod.
+                                  description: |-
+                                    HostPath is the path in the host that will be mounted inside
+                                    the pod.
                                   type: string
                                 mountPath:
                                   description: MountPath is the path inside the pod
@@ -267,8 +282,9 @@ spec:
                             type: array
                         type: object
                       httpRepo:
-                        description: HTTPRepo defines the HTTP repository to use when
-                          deploying rpm / deb / http server
+                        description: |-
+                          HTTPRepo defines the HTTP repository to use when deploying
+                          rpm / deb / http server
                         properties:
                           domain:
                             description: Domain defines the Repo domain name
@@ -316,12 +332,14 @@ spec:
                             description: ExtraVolumes is an extra set of host volumes,
                               mounted to the control plane component.
                             items:
-                              description: HostPathMount contains elements describing
-                                volumes that are mounted from the host.
+                              description: |-
+                                HostPathMount contains elements describing volumes that are mounted from the
+                                host.
                               properties:
                                 hostPath:
-                                  description: HostPath is the path in the host that
-                                    will be mounted inside the pod.
+                                  description: |-
+                                    HostPath is the path in the host that will be mounted inside
+                                    the pod.
                                   type: string
                                 mountPath:
                                   description: MountPath is the path inside the pod
@@ -345,9 +363,20 @@ spec:
                             type: string
                         type: object
                       kubernetesVersion:
-                        description: KubernetesVersion defines the Kubernetes version
-                          of the target cluster support up to v1.25.6 in bke
+                        description: |-
+                          KubernetesVersion defines the Kubernetes version of the target cluster
+                          support up to v1.25.6 in bke
                         type: string
+                      labels:
+                        description: Global node labels
+                        items:
+                          properties:
+                            key:
+                              type: string
+                            value:
+                              type: string
+                          type: object
+                        type: array
                       networking:
                         description: Networking defines the configuration of target
                           cluster network
@@ -382,12 +411,14 @@ spec:
                             description: ExtraVolumes is an extra set of host volumes,
                               mounted to the control plane component.
                             items:
-                              description: HostPathMount contains elements describing
-                                volumes that are mounted from the host.
+                              description: |-
+                                HostPathMount contains elements describing volumes that are mounted from the
+                                host.
                               properties:
                                 hostPath:
-                                  description: HostPath is the path in the host that
-                                    will be mounted inside the pod.
+                                  description: |-
+                                    HostPath is the path in the host that will be mounted inside
+                                    the pod.
                                   type: string
                                 mountPath:
                                   description: MountPath is the path inside the pod
@@ -406,6 +437,8 @@ spec:
                               type: object
                             type: array
                         type: object
+                    required:
+                    - ntpServer
                     type: object
                   customExtra:
                     additionalProperties:
@@ -437,12 +470,14 @@ spec:
                               description: ExtraVolumes is an extra set of host volumes,
                                 mounted to the control plane component.
                               items:
-                                description: HostPathMount contains elements describing
-                                  volumes that are mounted from the host.
+                                description: |-
+                                  HostPathMount contains elements describing volumes that are mounted from the
+                                  host.
                                 properties:
                                   hostPath:
-                                    description: HostPath is the path in the host
-                                      that will be mounted inside the pod.
+                                    description: |-
+                                      HostPath is the path in the host that will be mounted inside
+                                      the pod.
                                     type: string
                                   mountPath:
                                     description: MountPath is the path inside the
@@ -466,8 +501,9 @@ spec:
                                 the API server to advertise.
                               type: string
                             port:
-                              description: BindPort sets the secure port for the API
-                                Server to bind to. Defaults to 6443.
+                              description: |-
+                                BindPort sets the secure port for the API Server to bind to.
+                                Defaults to 6443.
                               format: int32
                               type: integer
                           type: object
@@ -485,12 +521,14 @@ spec:
                               description: ExtraVolumes is an extra set of host volumes,
                                 mounted to the control plane component.
                               items:
-                                description: HostPathMount contains elements describing
-                                  volumes that are mounted from the host.
+                                description: |-
+                                  HostPathMount contains elements describing volumes that are mounted from the
+                                  host.
                                 properties:
                                   hostPath:
-                                    description: HostPath is the path in the host
-                                      that will be mounted inside the pod.
+                                    description: |-
+                                      HostPath is the path in the host that will be mounted inside
+                                      the pod.
                                     type: string
                                   mountPath:
                                     description: MountPath is the path inside the
@@ -514,8 +552,9 @@ spec:
                           description: Etcd holds configuration for etcd
                           properties:
                             dataDir:
-                              description: DataDir is the directory etcd will place
-                                its data. Defaults to "/var/lib/etcd".
+                              description: |-
+                                DataDir is the directory etcd will place its data.
+                                Defaults to "/var/lib/etcd".
                               type: string
                             extraArgs:
                               additionalProperties:
@@ -527,12 +566,14 @@ spec:
                               description: ExtraVolumes is an extra set of host volumes,
                                 mounted to the control plane component.
                               items:
-                                description: HostPathMount contains elements describing
-                                  volumes that are mounted from the host.
+                                description: |-
+                                  HostPathMount contains elements describing volumes that are mounted from the
+                                  host.
                                 properties:
                                   hostPath:
-                                    description: HostPath is the path in the host
-                                      that will be mounted inside the pod.
+                                    description: |-
+                                      HostPath is the path in the host that will be mounted inside
+                                      the pod.
                                     type: string
                                   mountPath:
                                     description: MountPath is the path inside the
@@ -583,12 +624,14 @@ spec:
                               description: ExtraVolumes is an extra set of host volumes,
                                 mounted to the control plane component.
                               items:
-                                description: HostPathMount contains elements describing
-                                  volumes that are mounted from the host.
+                                description: |-
+                                  HostPathMount contains elements describing volumes that are mounted from the
+                                  host.
                                 properties:
                                   hostPath:
-                                    description: HostPath is the path in the host
-                                      that will be mounted inside the pod.
+                                    description: |-
+                                      HostPath is the path in the host that will be mounted inside
+                                      the pod.
                                     type: string
                                   mountPath:
                                     description: MountPath is the path inside the
@@ -612,6 +655,16 @@ spec:
                                 will store manifests
                               type: string
                           type: object
+                        labels:
+                          description: Node Labels
+                          items:
+                            properties:
+                              key:
+                                type: string
+                              value:
+                                type: string
+                            type: object
+                          type: array
                         password:
                           description: Password node Password used for SSH
                           type: string
@@ -638,12 +691,14 @@ spec:
                               description: ExtraVolumes is an extra set of host volumes,
                                 mounted to the control plane component.
                               items:
-                                description: HostPathMount contains elements describing
-                                  volumes that are mounted from the host.
+                                description: |-
+                                  HostPathMount contains elements describing volumes that are mounted from the
+                                  host.
                                 properties:
                                   hostPath:
-                                    description: HostPath is the path in the host
-                                      that will be mounted inside the pod.
+                                    description: |-
+                                      HostPath is the path in the host that will be mounted inside
+                                      the pod.
                                     type: string
                                   mountPath:
                                     description: MountPath is the path inside the
@@ -679,8 +734,9 @@ spec:
                       server to advertise.
                     type: string
                   port:
-                    description: BindPort sets the secure port for the API Server
-                      to bind to. Defaults to 6443.
+                    description: |-
+                      BindPort sets the secure port for the API Server to bind to.
+                      Defaults to 6443.
                     format: int32
                     type: integer
                 type: object
@@ -749,21 +805,22 @@ spec:
                         addon
                       type: string
                     lastTransitionTime:
-                      description: Last time the condition transitioned from one status
-                        to another. This should be when the underlying condition changed.
-                        If that is not known, then using the time when the API field
-                        changed is acceptable.
+                      description: |-
+                        Last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed. If that is not known, then using the time when
+                        the API field changed is acceptable.
                       format: date-time
                       type: string
                     message:
-                      description: A human readable message indicating details about
-                        the transition. This field may be empty.
+                      description: |-
+                        A human readable message indicating details about the transition.
+                        This field may be empty.
                       type: string
                     reason:
-                      description: The reason for the condition's last transition
-                        in CamelCase. The specific API may choose whether or not this
-                        field is considered a guaranteed API. This field may not be
-                        empty.
+                      description: |-
+                        The reason for the condition's last transition in CamelCase.
+                        The specific API may choose whether or not this field is considered a guaranteed API.
+                        This field may not be empty.
                       type: string
                     status:
                       description: Status of the condition, one of True, False, Unknown.
@@ -805,12 +862,14 @@ spec:
                               description: ExtraVolumes is an extra set of host volumes,
                                 mounted to the control plane component.
                               items:
-                                description: HostPathMount contains elements describing
-                                  volumes that are mounted from the host.
+                                description: |-
+                                  HostPathMount contains elements describing volumes that are mounted from the
+                                  host.
                                 properties:
                                   hostPath:
-                                    description: HostPath is the path in the host
-                                      that will be mounted inside the pod.
+                                    description: |-
+                                      HostPath is the path in the host that will be mounted inside
+                                      the pod.
                                     type: string
                                   mountPath:
                                     description: MountPath is the path inside the
@@ -834,8 +893,9 @@ spec:
                                 the API server to advertise.
                               type: string
                             port:
-                              description: BindPort sets the secure port for the API
-                                Server to bind to. Defaults to 6443.
+                              description: |-
+                                BindPort sets the secure port for the API Server to bind to.
+                                Defaults to 6443.
                               format: int32
                               type: integer
                           type: object
@@ -853,12 +913,14 @@ spec:
                               description: ExtraVolumes is an extra set of host volumes,
                                 mounted to the control plane component.
                               items:
-                                description: HostPathMount contains elements describing
-                                  volumes that are mounted from the host.
+                                description: |-
+                                  HostPathMount contains elements describing volumes that are mounted from the
+                                  host.
                                 properties:
                                   hostPath:
-                                    description: HostPath is the path in the host
-                                      that will be mounted inside the pod.
+                                    description: |-
+                                      HostPath is the path in the host that will be mounted inside
+                                      the pod.
                                     type: string
                                   mountPath:
                                     description: MountPath is the path inside the
@@ -882,8 +944,9 @@ spec:
                           description: Etcd holds configuration for etcd
                           properties:
                             dataDir:
-                              description: DataDir is the directory etcd will place
-                                its data. Defaults to "/var/lib/etcd".
+                              description: |-
+                                DataDir is the directory etcd will place its data.
+                                Defaults to "/var/lib/etcd".
                               type: string
                             extraArgs:
                               additionalProperties:
@@ -895,12 +958,14 @@ spec:
                               description: ExtraVolumes is an extra set of host volumes,
                                 mounted to the control plane component.
                               items:
-                                description: HostPathMount contains elements describing
-                                  volumes that are mounted from the host.
+                                description: |-
+                                  HostPathMount contains elements describing volumes that are mounted from the
+                                  host.
                                 properties:
                                   hostPath:
-                                    description: HostPath is the path in the host
-                                      that will be mounted inside the pod.
+                                    description: |-
+                                      HostPath is the path in the host that will be mounted inside
+                                      the pod.
                                     type: string
                                   mountPath:
                                     description: MountPath is the path inside the
@@ -951,12 +1016,14 @@ spec:
                               description: ExtraVolumes is an extra set of host volumes,
                                 mounted to the control plane component.
                               items:
-                                description: HostPathMount contains elements describing
-                                  volumes that are mounted from the host.
+                                description: |-
+                                  HostPathMount contains elements describing volumes that are mounted from the
+                                  host.
                                 properties:
                                   hostPath:
-                                    description: HostPath is the path in the host
-                                      that will be mounted inside the pod.
+                                    description: |-
+                                      HostPath is the path in the host that will be mounted inside
+                                      the pod.
                                     type: string
                                   mountPath:
                                     description: MountPath is the path inside the
@@ -980,6 +1047,16 @@ spec:
                                 will store manifests
                               type: string
                           type: object
+                        labels:
+                          description: Node Labels
+                          items:
+                            properties:
+                              key:
+                                type: string
+                              value:
+                                type: string
+                            type: object
+                          type: array
                         password:
                           description: Password node Password used for SSH
                           type: string
@@ -1006,12 +1083,14 @@ spec:
                               description: ExtraVolumes is an extra set of host volumes,
                                 mounted to the control plane component.
                               items:
-                                description: HostPathMount contains elements describing
-                                  volumes that are mounted from the host.
+                                description: |-
+                                  HostPathMount contains elements describing volumes that are mounted from the
+                                  host.
                                 properties:
                                   hostPath:
-                                    description: HostPath is the path in the host
-                                      that will be mounted inside the pod.
+                                    description: |-
+                                      HostPath is the path in the host that will be mounted inside
+                                      the pod.
                                     type: string
                                   mountPath:
                                     description: MountPath is the path inside the
@@ -1064,12 +1143,15 @@ spec:
                     status:
                       description: Status is the status of the phase
                       type: string
+                  required:
+                  - name
+                  - status
                   type: object
                 type: array
               ready:
-                description: 'INSERT ADDITIONAL STATUS FIELD - define observed state
-                  of cluster Important: Run "make" to regenerate code after modifying
-                  this file'
+                description: |-
+                  INSERT ADDITIONAL STATUS FIELD - define observed state of cluster
+                  Important: Run "make" to regenerate code after modifying this file
                 type: boolean
             type: object
         type: object
