@@ -6,17 +6,14 @@ import (
 	"strings"
 	"time"
 
+	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
+	"bocloud.com/bke/cluster-api-provider-bke/utils"
+	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
 	corev1 "k8s.io/api/core/v1"
-	"k8s.io/cli-runtime/pkg/resource"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
 	cmdutil "k8s.io/kubectl/pkg/cmd/util"
 	kubedrain "k8s.io/kubectl/pkg/drain"
-	"k8s.io/kubectl/pkg/util/openapi"
-
-	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
-	"bocloud.com/bke/cluster-api-provider-bke/utils"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
 )
 
 type UpgradeStrategy string
@@ -41,10 +38,8 @@ func (w writer) Write(p []byte) (n int, err error) {
 
 func NewDrainer(ctx context.Context, cs kubernetes.Interface, dynamicClient dynamic.Interface, dryRun bool, log *bkev1beta1.BKELogger) *kubedrain.Helper {
 	var dryRunStrategy cmdutil.DryRunStrategy
-	var dryRunVerifier *resource.QueryParamVerifier
 	if dryRun {
 		dryRunStrategy = cmdutil.DryRunServer
-		dryRunVerifier = resource.NewQueryParamVerifier(dynamicClient, openapi.NewOpenAPIGetter(cs.Discovery()), resource.QueryParamDryRun)
 	}
 	return &kubedrain.Helper{
 		Client:              cs,
@@ -54,7 +49,6 @@ func NewDrainer(ctx context.Context, cs kubernetes.Interface, dynamicClient dyna
 		DeleteEmptyDirData:  true,
 		GracePeriodSeconds:  -1,
 		DryRunStrategy:      dryRunStrategy,
-		DryRunVerifier:      dryRunVerifier,
 		// If a pod is not evicted in 20 seconds, retry the eviction next time the
 		// machine gets reconciled again (to allow other machines to be reconciled).
 		Timeout: 20 * time.Second,

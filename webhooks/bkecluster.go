@@ -16,6 +16,7 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 	"strconv"
 	"strings"
 
@@ -152,27 +153,27 @@ func (webhook *BKECluster) Default(_ context.Context, obj runtime.Object) error 
 }
 
 // ValidateUpdate implements webhook.Validator so a webhook will be registered for the type
-func (webhook *BKECluster) ValidateUpdate(_ context.Context, oldObj, newObj runtime.Object) error {
+func (webhook *BKECluster) ValidateUpdate(_ context.Context, oldObj, newObj runtime.Object) (admission.Warnings, error) {
 	oldBKECluster, ok := oldObj.(*bkev1beta1.BKECluster)
 	if !ok {
-		return apierrors.NewBadRequest(fmt.Sprintf("expected a BKECluster but got a %T", oldObj))
+		return nil, apierrors.NewBadRequest(fmt.Sprintf("expected a BKECluster but got a %T", oldObj))
 	}
 	newBKECluster, ok := newObj.(*bkev1beta1.BKECluster)
 	if !ok {
-		return apierrors.NewBadRequest(fmt.Sprintf("expected a BKECluster but got a %T", newObj))
+		return nil, apierrors.NewBadRequest(fmt.Sprintf("expected a BKECluster but got a %T", newObj))
 	}
 
 	preCheckPhase, ok := annotation.HasAnnotation(newBKECluster, annotation.AtPrecheckPhaseAnnotationKey)
 	// 如果有这个注释，且值为true，且暂停标志为true，则不进行webhook校验
 	if ok && preCheckPhase == "true" && newBKECluster.Spec.Pause {
-		return nil
+		return nil, nil
 	}
 
 	// 集群在部署中时的一些校验
 	if newBKECluster.Status.ClusterHealthState == bkev1beta1.Deploying {
 		// 在部署addon时，来暂停bc 不允许
 		if newBKECluster.Status.ClusterStatus == bkev1beta1.ClusterDeployingAddon && newBKECluster.Spec.Pause {
-			return &apierrors.StatusError{
+			return nil, &apierrors.StatusError{
 				ErrStatus: metav1.Status{
 					Status:  metav1.StatusFailure,
 					Code:    123,
@@ -183,46 +184,46 @@ func (webhook *BKECluster) ValidateUpdate(_ context.Context, oldObj, newObj runt
 	}
 
 	if clusterutil.FullyControlled(newBKECluster) {
-		return webhook.validateStandBKECluster(newBKECluster, oldBKECluster)
+		return nil, webhook.validateStandBKECluster(newBKECluster, oldBKECluster)
 	}
-	return webhook.validateNonStandBKECluster(newBKECluster, oldBKECluster)
+	return nil, webhook.validateNonStandBKECluster(newBKECluster, oldBKECluster)
 }
 
 // ValidateCreate implements webhook.Validator so a webhook will be registered for the type
-func (webhook *BKECluster) ValidateCreate(_ context.Context, obj runtime.Object) error {
+func (webhook *BKECluster) ValidateCreate(_ context.Context, obj runtime.Object) (admission.Warnings, error) {
 	bkeCluster, ok := obj.(*bkev1beta1.BKECluster)
 	if !ok {
-		return apierrors.NewBadRequest(fmt.Sprintf("expected a ClusterClass but got a %T", obj))
+		return nil, apierrors.NewBadRequest(fmt.Sprintf("expected a ClusterClass but got a %T", obj))
 	}
 	// check all nodes all vip config is unique
 	if err := webhook.ValidateBKEClustersNodesUnique(bkeCluster); err != nil {
-		return err
+		return nil, err
 	}
 
 	// skip validate bkecluster which is not bkecluster
 	if !clusterutil.IsBKECluster(bkeCluster) {
 		if bkeCluster.Spec.DryRun {
-			return apierrors.NewForbidden(
+			return nil, apierrors.NewForbidden(
 				bkev1beta1.GroupVersion.WithResource("bkeclusters").GroupResource(),
 				bkeCluster.Name,
 				errors.Errorf("BKECluster %s is not 'bke' type cluster, not support dryRun", bkeCluster.Name),
 			)
 		}
-		return nil
+		return nil, nil
 	}
 
 	if err := bkevalidate.ValidateBKEConfig(*bkeCluster.Spec.ClusterConfig); err != nil {
-		return apierrors.NewBadRequest(fmt.Sprintf("invalide Spec.ClusterConfig, %v", err))
+		return nil, apierrors.NewBadRequest(fmt.Sprintf("invalide Spec.ClusterConfig, %v", err))
 	}
 	if err := webhook.ValidateControlPlaneEndpoint(bkeCluster); err != nil {
-		return err
+		return nil, err
 	}
-	return nil
+	return nil, nil
 }
 
 // ValidateDelete implements webhook.Validator so a webhook will be registered for the type
-func (webhook *BKECluster) ValidateDelete(_ context.Context, _ runtime.Object) error {
-	return nil
+func (webhook *BKECluster) ValidateDelete(_ context.Context, _ runtime.Object) (admission.Warnings, error) {
+	return nil, nil
 }
 
 func (webhook *BKECluster) ValidateBKEClustersNodesUnique(bkeCluster *bkev1beta1.BKECluster) error {
