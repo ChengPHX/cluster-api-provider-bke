@@ -39,7 +39,6 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
-	"sigs.k8s.io/controller-runtime/pkg/source"
 
 	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/mergecluster"
@@ -163,7 +162,7 @@ func (r *BKEClusterReconciler) SetupWithManager(ctx context.Context, mgr ctrl.Ma
 		)).
 		WithOptions(options).
 		Watches(
-			&source.Kind{Type: &clusterv1.Cluster{}},
+			&clusterv1.Cluster{},
 			handler.EnqueueRequestsFromMapFunc(clusterToBKEClusterMapFunc(ctx, bkev1beta1.GroupVersion.WithKind("BKECluster"), mgr.GetClient(), &bkev1beta1.BKECluster{})),
 			builder.WithPredicates(predicates.ClusterUnPause()),
 		).Build(r)
@@ -175,7 +174,7 @@ func (r *BKEClusterReconciler) SetupWithManager(ctx context.Context, mgr ctrl.Ma
 }
 
 func clusterToBKEClusterMapFunc(ctx context.Context, gvk schema.GroupVersionKind, c client.Client, providerCluster client.Object) handler.MapFunc {
-	return func(o client.Object) []reconcile.Request {
+	return func(ctx context.Context, o client.Object) []reconcile.Request {
 		cluster, ok := o.(*clusterv1.Cluster)
 		if !ok {
 			return nil
@@ -221,7 +220,7 @@ func clusterToBKEClusterMapFunc(ctx context.Context, gvk schema.GroupVersionKind
 }
 
 func nodeToBKEClusterMapFunc(ctx context.Context, c client.Client) handler.MapFunc {
-	return func(o client.Object) []reconcile.Request {
+	return func(ctx context.Context, o client.Object) []reconcile.Request {
 		node, ok := o.(*corev1.Node)
 		if !ok {
 			return nil

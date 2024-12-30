@@ -38,7 +38,6 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
-	"sigs.k8s.io/controller-runtime/pkg/source"
 
 	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
 	"bocloud.com/bke/cluster-api-provider-bke/pkg/command"
@@ -411,21 +410,21 @@ func (r *BKEMachineReconciler) SetupWithManager(mgr ctrl.Manager, options contro
 		For(&bkev1beta1.BKEMachine{}).
 		WithOptions(options).
 		Watches(
-			&source.Kind{Type: &agentv1beta1.Command{}},
-			&handler.EnqueueRequestForOwner{OwnerType: &bkev1beta1.BKEMachine{}, IsController: true},
+			&agentv1beta1.Command{},
+			handler.EnqueueRequestForOwner(mgr.GetScheme(), mgr.GetRESTMapper(), &bkev1beta1.BKEMachine{}, handler.OnlyControllerOwner()),
 			builder.WithPredicates(predicates.CommandUpdateCompleted()),
 		).
 		Watches(
-			&source.Kind{Type: &clusterv1.Machine{}},
+			&clusterv1.Machine{},
 			handler.EnqueueRequestsFromMapFunc(util.MachineToInfrastructureMapFunc(bkev1beta1.GroupVersion.WithKind("BKEMachine"))),
 		).
 		Watches(
-			&source.Kind{Type: &clusterv1.Cluster{}},
+			&clusterv1.Cluster{},
 			handler.EnqueueRequestsFromMapFunc(clusterToBKEMachines),
 			builder.WithPredicates(predicates.ClusterUnPause()),
 		).
 		Watches(
-			&source.Kind{Type: &bkev1beta1.BKECluster{}},
+			&bkev1beta1.BKECluster{},
 			handler.EnqueueRequestsFromMapFunc(r.BKEClusterToBKEMachines),
 			builder.WithPredicates(predicates.BKEAgentReady(), predicates.BKEClusterUnPause()),
 		).
@@ -434,7 +433,7 @@ func (r *BKEMachineReconciler) SetupWithManager(mgr ctrl.Manager, options contro
 
 // BKEClusterToBKEMachines is a handler.ToRequestsFunc to be used to enqeue
 // requests for reconciliation of BKEMachines.
-func (r *BKEMachineReconciler) BKEClusterToBKEMachines(o client.Object) []ctrl.Request {
+func (r *BKEMachineReconciler) BKEClusterToBKEMachines(ctx context.Context, o client.Object) []ctrl.Request {
 	result := []ctrl.Request{}
 	c, ok := o.(*bkev1beta1.BKECluster)
 	if !ok {
