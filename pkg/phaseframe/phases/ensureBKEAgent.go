@@ -14,15 +14,15 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	ctrl "sigs.k8s.io/controller-runtime"
 
-	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
-	"bocloud.com/bke/cluster-api-provider-bke/pkg/mergecluster"
-	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe"
-	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
-	bkessh "bocloud.com/bke/cluster-api-provider-bke/pkg/remote"
-	"bocloud.com/bke/cluster-api-provider-bke/utils"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/clusterutil"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/condition"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
+	bkev1beta1 "gitee.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
+	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/mergecluster"
+	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/phaseframe"
+	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
+	bkessh "gitee.com/openfuyao/cluster-api-provider-bke/pkg/remote"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/clusterutil"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/condition"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/constant"
 )
 
 const (

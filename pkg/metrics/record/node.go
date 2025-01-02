@@ -6,11 +6,11 @@ import (
 	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	bkemetrics "bocloud.com/bke/cluster-api-provider-bke/pkg/metrics"
-	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
-	"bocloud.com/bke/cluster-api-provider-bke/utils"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/config"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/log"
+	bkemetrics "gitee.com/openfuyao/cluster-api-provider-bke/pkg/metrics"
+	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/config"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/log"
 )
 
 func NodeBootstrapFailedCountRecord(obj client.Object) {

@@ -10,7 +10,7 @@ import (
 	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
 	"github.com/pkg/errors"
 
-	"bocloud.com/bke/cluster-api-provider-bke/utils"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils"
 )
 
 type ENV struct {

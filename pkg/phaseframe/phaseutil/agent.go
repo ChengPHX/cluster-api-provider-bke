@@ -14,10 +14,10 @@ import (
 	"k8s.io/apimachinery/pkg/util/wait"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
-	"bocloud.com/bke/cluster-api-provider-bke/pkg/command"
-	bkessh "bocloud.com/bke/cluster-api-provider-bke/pkg/remote"
-	"bocloud.com/bke/cluster-api-provider-bke/utils"
+	bkev1beta1 "gitee.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
+	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/command"
+	bkessh "gitee.com/openfuyao/cluster-api-provider-bke/pkg/remote"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils"
 )
 
 // PingBKEAgent ping bkeagent(send ping command) to check if it's ready

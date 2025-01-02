@@ -1,7 +1,9 @@
 package phases
 
 import (
+	"crypto/sha256"
 	"fmt"
+	"k8s.io/client-go/dynamic"
 	"strings"
 
 	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
@@ -23,19 +25,19 @@ import (
 	"sigs.k8s.io/cluster-api/util/annotations"
 	ctrl "sigs.k8s.io/controller-runtime"
 
-	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
-	"bocloud.com/bke/cluster-api-provider-bke/pkg/certs"
-	"bocloud.com/bke/cluster-api-provider-bke/pkg/command"
-	"bocloud.com/bke/cluster-api-provider-bke/pkg/kube"
-	"bocloud.com/bke/cluster-api-provider-bke/pkg/mergecluster"
-	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe"
-	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
-	"bocloud.com/bke/cluster-api-provider-bke/utils"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/annotation"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/clusterutil"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/condition"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
-	labelhelper "bocloud.com/bke/cluster-api-provider-bke/utils/label"
+	bkev1beta1 "gitee.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
+	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/certs"
+	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/command"
+	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/kube"
+	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/mergecluster"
+	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/phaseframe"
+	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/annotation"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/clusterutil"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/condition"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/constant"
+	labelhelper "gitee.com/openfuyao/cluster-api-provider-bke/utils/label"
 )
 
 const (
@@ -49,6 +51,7 @@ type EnsureAddonDeploy struct {
 	addons              []*bkeaddon.AddonTransfer
 	targetClusterClient kube.RemoteKubeClient
 	remoteClient        *kubernetes.Clientset
+	remoteDynamicClient dynamic.Interface
 	addonRecorders      []*kube.AddonRecorder
 }
 
@@ -67,7 +70,7 @@ func (e *EnsureAddonDeploy) Execute() (_ ctrl.Result, err error) {
 	e.targetClusterClient = targetClusterClient
 	e.targetClusterClient.SetLogger(e.Ctx.Log.NormalLogger)
 	e.targetClusterClient.SetBKELogger(e.Ctx.Log)
-	e.remoteClient, _ = targetClusterClient.KubeClient()
+	e.remoteClient, e.remoteDynamicClient = targetClusterClient.KubeClient()
 
 	if err = e.reconcileAddon(); err != nil {
 		return ctrl.Result{}, err
@@ -238,7 +241,7 @@ func (e *EnsureAddonDeploy) addonBeforeCreateCustomOperate(addon *confv1beta1.Pr
 			e.Ctx.Log.Warn("DeployAddonError", "create cluster-api bke config configmap failed: %s", err.Error())
 			return err
 		}
-	case "bocoperator":
+	case constant.OpenFuyaoSystemController:
 		if err := e.switchBKEAgentToBKECluster(); err != nil {
 			e.Ctx.Log.Warn("DeployAddonError", "switch bkeagent to bkecluster failed: %s", err.Error())
 			return err
@@ -265,17 +268,42 @@ func (e *EnsureAddonDeploy) addonBeforeCreateCustomOperate(addon *confv1beta1.Pr
 
 func (e *EnsureAddonDeploy) addonAfterCreateCustomOperate(addon *confv1beta1.Product, bkeCluster *bkev1beta1.BKECluster) {
 	switch addon.Name {
-	case "bocoperator":
-		// 安装bocoperator后，bkeagent的监听方式切换为bkecluster
-		annotation.SetAnnotation(bkeCluster, bkecommon.BKEAgentListenerAnnotationKey, bkecommon.BKEAgentListenerBkecluster)
-		bocVersion, ok := addon.Param["bocVersion"]
-		if !ok {
-			bocVersion = "v4.0"
+	case constant.OpenFuyaoSystemController:
+		// 创建默认的用户名和密码
+		cfg := phaseutil.UserInfoConfig{
+			PasswdLength:  12,
+			SaltLength:    16,
+			Iterations:    100000,
+			KeyLength:     64,
+			EncryptMethod: sha256.New,
 		}
-		portalUrl := fmt.Sprintf("http://%s:30001", e.Ctx.BKECluster.Spec.ControlPlaneEndpoint.Host)
 
-		e.Ctx.Log.Info("BOCPortalReady", "🎉🎉Congratulations! The BOC %s portal has been installed!🎉🎉", bocVersion)
-		e.Ctx.Log.Info("BOCPortalReady", "🎊🎊Please visit %s, default username: boc, password: 123456🎊", portalUrl)
+		username, passwd, err := phaseutil.GenerateDefaultUserInfo(e.remoteDynamicClient, cfg)
+		if err != nil {
+			e.Ctx.Log.Error("NotCreateDefaultUser", err.Error())
+			return
+		}
+		if len(passwd) == 0 {
+			e.Ctx.Log.Info("re-install", "re-install openFuyao-system")
+			return
+		}
+
+		msg := `
+
+	The website of the openFuyao is as follows:
+	
+		https://%s:%s
+
+	You can login to the openFuyao using the following username and password:
+
+		username: %s
+		password: %s
+
+`
+		e.Ctx.Log.Info("openFuyaoSystemReady", fmt.Sprintf(msg, e.Ctx.BKECluster.Spec.ControlPlaneEndpoint.Host,
+			constant.OpenFuyaoSystemPort, username, passwd))
+	default:
+		e.Ctx.Log.Info("CustomOperate", "no custom operate")
 	}
 }
 

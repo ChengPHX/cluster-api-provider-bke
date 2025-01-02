@@ -3,7 +3,7 @@ package config
 import (
 	"flag"
 
-	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/constant"
 )
 
 var (

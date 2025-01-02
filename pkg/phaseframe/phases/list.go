@@ -3,7 +3,7 @@ package phases
 import (
 	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
 
-	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe"
+	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/phaseframe"
 )
 
 // phaseFlow register all phases
