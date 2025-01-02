@@ -36,13 +36,13 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/source"
 
-	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
-	"bocloud.com/bke/cluster-api-provider-bke/pkg/mergecluster"
-	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/annotation"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/condition"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
-	l "bocloud.com/bke/cluster-api-provider-bke/utils/log"
+	bkev1beta1 "gitee.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
+	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/mergecluster"
+	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/annotation"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/condition"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/constant"
+	l "gitee.com/openfuyao/cluster-api-provider-bke/utils/log"
 )
 
 const (
@@ -62,7 +62,7 @@ type ClusterCacheTracker struct {
 	log                   *zap.SugaredLogger
 	clientUncachedObjects []client.Object
 	client                client.Client
-	secretCachingClient client.Client
+	secretCachingClient   client.Client
 	scheme                *runtime.Scheme
 
 	// clusterAccessorsLock is used to lock the access to the clusterAccessors map.
@@ -771,6 +771,7 @@ func AllowTrackerRemoteCluster(bkeCluster *bkev1beta1.BKECluster) bool {
 
 	return condition.HasConditionStatus(bkev1beta1.TargetClusterReadyCondition, bkeCluster, confv1beta1.ConditionTrue)
 }
+
 // newClientWithTimeout returns a new client which sets the specified timeout on all Get and List calls.
 // If we don't set timeouts here Get and List calls can get stuck if they lazily create a new informer
 // and the informer than doesn't sync because the workload cluster apiserver is not reachable.

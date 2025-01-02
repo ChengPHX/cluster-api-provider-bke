@@ -211,3 +211,10 @@ const (
 	EnvExtraExecScriptSuccess = "EnvExtraExecScriptSuccess"
 	EnvExtraExecScriptSkip    = "EnvExtraExecScriptSkip"
 )
+
+const (
+	// OpenFuyaoSystemPort defines the port of openfuyao system
+	OpenFuyaoSystemPort = "31616"
+	// OpenFuyaoSystemController defines the controller name of openfuyao system
+	OpenFuyaoSystemController = "openfuyao-system-controller"
+)

@@ -7,7 +7,7 @@ import (
 
 	"k8s.io/apimachinery/pkg/util/json"
 
-	"bocloud.com/bke/cluster-api-provider-bke/utils/log"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/log"
 )
 
 type HttpResponse struct {

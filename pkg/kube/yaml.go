@@ -24,7 +24,7 @@ import (
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/restmapper"
 
-	"bocloud.com/bke/cluster-api-provider-bke/utils/addonutil"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/addonutil"
 )
 
 var trueVar = true

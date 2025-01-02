@@ -11,10 +11,10 @@ import (
 	kerrors "k8s.io/apimachinery/pkg/util/errors"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
-	"bocloud.com/bke/cluster-api-provider-bke/pkg/command"
-	"bocloud.com/bke/cluster-api-provider-bke/utils"
-	labelhelper "bocloud.com/bke/cluster-api-provider-bke/utils/label"
+	bkev1beta1 "gitee.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
+	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/command"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils"
+	labelhelper "gitee.com/openfuyao/cluster-api-provider-bke/utils/label"
 )
 
 func LogCommandFailed(cmd agentv1beta1.Command, failedNods []string, log *bkev1beta1.BKELogger, reason string) (commandErrs map[string][]string, err error) {

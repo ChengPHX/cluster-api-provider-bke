@@ -6,9 +6,9 @@ import (
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	bkemetrics "bocloud.com/bke/cluster-api-provider-bke/pkg/metrics"
-	"bocloud.com/bke/cluster-api-provider-bke/utils"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/config"
+	bkemetrics "gitee.com/openfuyao/cluster-api-provider-bke/pkg/metrics"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/config"
 )
 
 func AddonInstallRecord(obj client.Object, addonName, addonVersion string, err error) func() {

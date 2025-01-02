@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"bocloud.com/bke/cluster-api-provider-bke/utils/log"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/log"
 )
 
 func TestRemoteSSHExec(t *testing.T) {

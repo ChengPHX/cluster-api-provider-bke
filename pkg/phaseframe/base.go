@@ -9,12 +9,12 @@ import (
 	"sigs.k8s.io/cluster-api/util/annotations"
 	ctrl "sigs.k8s.io/controller-runtime"
 
-	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
-	"bocloud.com/bke/cluster-api-provider-bke/pkg/mergecluster"
-	metricrecord "bocloud.com/bke/cluster-api-provider-bke/pkg/metrics/record"
-	"bocloud.com/bke/cluster-api-provider-bke/utils"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/clusterutil"
-	l "bocloud.com/bke/cluster-api-provider-bke/utils/log"
+	bkev1beta1 "gitee.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
+	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/mergecluster"
+	metricrecord "gitee.com/openfuyao/cluster-api-provider-bke/pkg/metrics/record"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/clusterutil"
+	l "gitee.com/openfuyao/cluster-api-provider-bke/utils/log"
 )
 
 // BasePhase is the base implementation of Phase, you can use it to implement your own phase

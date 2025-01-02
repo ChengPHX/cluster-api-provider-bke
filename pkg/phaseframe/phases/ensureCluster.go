@@ -18,23 +18,23 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
-	"bocloud.com/bke/cluster-api-provider-bke/pkg/kube"
-	"bocloud.com/bke/cluster-api-provider-bke/pkg/mergecluster"
-	metricrecord "bocloud.com/bke/cluster-api-provider-bke/pkg/metrics/record"
-	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe"
-	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
-	"bocloud.com/bke/cluster-api-provider-bke/utils"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/annotation"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/clusterutil"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/condition"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
-	labelhelper "bocloud.com/bke/cluster-api-provider-bke/utils/label"
+	bkev1beta1 "gitee.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
+	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/kube"
+	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/mergecluster"
+	metricrecord "gitee.com/openfuyao/cluster-api-provider-bke/pkg/metrics/record"
+	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/phaseframe"
+	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/annotation"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/clusterutil"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/condition"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/constant"
+	labelhelper "gitee.com/openfuyao/cluster-api-provider-bke/utils/label"
 )
 
 const (
 	EnsureClusterName confv1beta1.BKEClusterPhase = "EnsureCluster"
-	LabelReadyTimeout = 10 * time.Second
+	LabelReadyTimeout                             = 10 * time.Second
 )
 
 type EnsureCluster struct {
@@ -351,7 +351,7 @@ func (e *EnsureCluster) setNodeLabel() error {
 func (e *EnsureCluster) buildNodeLabelsMap(
 	globalLabels []confv1beta1.Label,
 	setNodeLabels []confv1beta1.Node,
-	) map[string]map[string]string {
+) map[string]map[string]string {
 	setNodeLablesMap := make(map[string]map[string]string)
 	for _, node := range setNodeLabels {
 		labelMap := mergeLabels(node.Labels, globalLabels)
@@ -381,7 +381,7 @@ func (e *EnsureCluster) applyLabelsToNode(
 	clientSet *kubernetes.Clientset,
 	node *v1.Node,
 	setNodeLabelsMap map[string]map[string]string,
-	) error {
+) error {
 	labels, found := getNodeLabels(node.Name, setNodeLabelsMap)
 	if !found {
 		return nil
@@ -400,7 +400,7 @@ func (e *EnsureCluster) applyNecessaryLabels(
 	clientSet *kubernetes.Clientset,
 	node *v1.Node,
 	labels map[string]string,
-	) error {
+) error {
 	for key, value := range labels {
 		if !labelhelper.IsLabelEqual(node, key, value) {
 			if err := e.waitLabelReady(clientSet, node, key, value); err != nil {

@@ -44,15 +44,15 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 	//+kubebuilder:scaffold:imports
 
-	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
-	"bocloud.com/bke/cluster-api-provider-bke/controllers"
-	bkemetrics "bocloud.com/bke/cluster-api-provider-bke/pkg/metrics"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/clustertracker"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/config"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/log"
-	scriptshelper "bocloud.com/bke/cluster-api-provider-bke/utils/scriptshelper"
-	v "bocloud.com/bke/cluster-api-provider-bke/version"
-	"bocloud.com/bke/cluster-api-provider-bke/webhooks"
+	bkev1beta1 "gitee.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
+	"gitee.com/openfuyao/cluster-api-provider-bke/controllers"
+	bkemetrics "gitee.com/openfuyao/cluster-api-provider-bke/pkg/metrics"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/clustertracker"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/config"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/log"
+	scriptshelper "gitee.com/openfuyao/cluster-api-provider-bke/utils/scriptshelper"
+	v "gitee.com/openfuyao/cluster-api-provider-bke/version"
+	"gitee.com/openfuyao/cluster-api-provider-bke/webhooks"
 )
 
 var (
