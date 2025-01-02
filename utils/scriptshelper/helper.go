@@ -14,10 +14,10 @@ import (
 	kerrors "k8s.io/apimachinery/pkg/util/errors"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"bocloud.com/bke/cluster-api-provider-bke/utils"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
-	labelhelper "bocloud.com/bke/cluster-api-provider-bke/utils/label"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/log"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/constant"
+	labelhelper "gitee.com/openfuyao/cluster-api-provider-bke/utils/label"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/log"
 )
 
 func CreateScriptsConfigMaps(c client.Client) error {

@@ -5,9 +5,9 @@ import (
 	"github.com/pkg/errors"
 	ctrl "sigs.k8s.io/controller-runtime"
 
-	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
-	"bocloud.com/bke/cluster-api-provider-bke/pkg/certs"
-	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe"
+	bkev1beta1 "gitee.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
+	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/certs"
+	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/phaseframe"
 )
 
 const (

@@ -9,12 +9,12 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
-	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
-	"bocloud.com/bke/cluster-api-provider-bke/utils"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/annotation"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/condition"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/config"
-	l "bocloud.com/bke/cluster-api-provider-bke/utils/log"
+	bkev1beta1 "gitee.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/annotation"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/condition"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/config"
+	l "gitee.com/openfuyao/cluster-api-provider-bke/utils/log"
 )
 
 func BKEAgentReady() predicate.Funcs {

@@ -38,12 +38,12 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 
-	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
-	"bocloud.com/bke/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
-	"bocloud.com/bke/cluster-api-provider-bke/utils"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/annotation"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/clusterutil"
-	l "bocloud.com/bke/cluster-api-provider-bke/utils/log"
+	bkev1beta1 "gitee.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
+	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/annotation"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/clusterutil"
+	l "gitee.com/openfuyao/cluster-api-provider-bke/utils/log"
 )
 
 var (

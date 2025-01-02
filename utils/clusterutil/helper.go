@@ -8,7 +8,7 @@ import (
 	"gitee.com/openfuyao/bkecommon"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"bocloud.com/bke/cluster-api-provider-bke/utils/annotation"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/annotation"
 )
 
 // FullyControlled returns true if the cluster is a full control by BKE, only for cluster from "Bocloud"

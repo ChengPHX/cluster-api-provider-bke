@@ -8,8 +8,8 @@ import (
 	"go.uber.org/zap"
 	"golang.org/x/sync/semaphore"
 
-	"bocloud.com/bke/cluster-api-provider-bke/utils/config"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/log"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/config"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/log"
 )
 
 const (

@@ -4,12 +4,12 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/pkg/errors"
 	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
 	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
 	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
+	"github.com/pkg/errors"
 
-	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
+	bkev1beta1 "gitee.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
 )
 
 type Bootstrap struct {

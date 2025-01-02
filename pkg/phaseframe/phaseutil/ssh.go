@@ -5,7 +5,7 @@ import (
 
 	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
 
-	bkessh "bocloud.com/bke/cluster-api-provider-bke/pkg/remote"
+	bkessh "gitee.com/openfuyao/cluster-api-provider-bke/pkg/remote"
 )
 
 const (

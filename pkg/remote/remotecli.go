@@ -9,7 +9,7 @@ import (
 	"github.com/pkg/errors"
 	"go.uber.org/zap"
 
-	"bocloud.com/bke/cluster-api-provider-bke/utils/log"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/log"
 )
 
 type HostRemoteClient struct {

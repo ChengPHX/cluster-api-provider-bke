@@ -11,8 +11,8 @@ import (
 	"sigs.k8s.io/cluster-api/util/version"
 
 	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/annotation"
-	log "bocloud.com/bke/cluster-api-provider-bke/utils/log"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/annotation"
+	log "gitee.com/openfuyao/cluster-api-provider-bke/utils/log"
 )
 
 const (

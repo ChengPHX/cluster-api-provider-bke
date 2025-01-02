@@ -20,12 +20,12 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/util/json"
 
-	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
-	metricrecord "bocloud.com/bke/cluster-api-provider-bke/pkg/metrics/record"
-	"bocloud.com/bke/cluster-api-provider-bke/utils"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/constant"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/log"
-	v "bocloud.com/bke/cluster-api-provider-bke/version"
+	bkev1beta1 "gitee.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
+	metricrecord "gitee.com/openfuyao/cluster-api-provider-bke/pkg/metrics/record"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/constant"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/log"
+	v "gitee.com/openfuyao/cluster-api-provider-bke/version"
 )
 
 type Task struct {

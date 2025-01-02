@@ -12,10 +12,10 @@ import (
 	"sigs.k8s.io/cluster-api/util"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	bkev1beta1 "bocloud.com/bke/cluster-api-provider-bke/api/v1beta1"
-	"bocloud.com/bke/cluster-api-provider-bke/pkg/command"
-	"bocloud.com/bke/cluster-api-provider-bke/utils/annotation"
-	l "bocloud.com/bke/cluster-api-provider-bke/utils/log"
+	bkev1beta1 "gitee.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
+	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/command"
+	"gitee.com/openfuyao/cluster-api-provider-bke/utils/annotation"
+	l "gitee.com/openfuyao/cluster-api-provider-bke/utils/log"
 )
 
 // IsPaused 判断bkecluster是否暂停

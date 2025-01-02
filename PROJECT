@@ -8,7 +8,7 @@ layout:
 plugins:
   grafana.kubebuilder.io/v1-alpha: {}
 projectName: cluster-api-provider-bke
-repo: bocloud.com/bke/cluster-api-provider-bke
+repo: gitee.com/openfuyao/cluster-api-provider-bke
 resources:
 - api:
     crdVersion: v1
@@ -17,7 +17,7 @@ resources:
   domain: bocloud.com
   group: bke.bocloud.com
   kind: BKECluster
-  path: bocloud.com/bke/cluster-api-provider-bke/api/v1beta1
+  path: gitee.com/openfuyao/cluster-api-provider-bke/api/v1beta1
   version: v1beta1
   webhooks:
     defaulting: true
@@ -30,7 +30,7 @@ resources:
   domain: bocloud.com
   group: bke.bocloud.com
   kind: BKEMachine
-  path: bocloud.com/bke/cluster-api-provider-bke/api/v1beta1
+  path: gitee.com/openfuyao/cluster-api-provider-bke/api/v1beta1
   version: v1beta1
 - api:
     crdVersion: v1
@@ -38,6 +38,6 @@ resources:
   domain: bocloud.com
   group: bke.bocloud.com
   kind: BKEMachineTemplate
-  path: bocloud.com/bke/cluster-api-provider-bke/api/v1beta1
+  path: gitee.com/openfuyao/cluster-api-provider-bke/api/v1beta1
   version: v1beta1
 version: "3"
