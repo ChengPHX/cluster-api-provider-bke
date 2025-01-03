@@ -9,7 +9,7 @@ metadata:
 spec:
   containers:
     - name: kube-apiserver
-      image: {{ . | imageRepo }}{{ . | imageInfo }}
+      image: {{ . | imageRepo }}kubernetes/{{ . | imageInfo }}
       command:
         - kube-apiserver
         - --advertise-address={{ . | advertiseAddress }}

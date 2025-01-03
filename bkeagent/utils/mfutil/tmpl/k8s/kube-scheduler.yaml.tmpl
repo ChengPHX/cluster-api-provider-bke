@@ -23,7 +23,7 @@ spec:
         path: /etc/localtime
   containers:
     - name: kube-scheduler
-      image: {{ . | imageRepo }}{{ . | imageInfo }}
+      image: {{ . | imageRepo }}kubernetes/{{ . | imageInfo }}
       command:
         - kube-scheduler
         - --bind-address=0.0.0.0
