@@ -5,7 +5,7 @@ metadata:
   namespace: kube-system
 spec:
   containers:
-  - image: {{ .imageRepo }}{{ .haproxyImageName }}:{{ .haproxyImageTag }}
+  - image: {{ .imageRepo }}haproxy/{{ .haproxyImageName }}:{{ .haproxyImageTag }}
     name: haproxy-{{ randomString 5}}
     livenessProbe:
       failureThreshold: 8

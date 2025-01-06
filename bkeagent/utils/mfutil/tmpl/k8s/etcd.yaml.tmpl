@@ -36,7 +36,7 @@ spec:
     {{- range . | extraArgs }}
     - --{{ . }}
     {{- end }}
-    image: {{ . | imageRepo }}{{ . | imageInfo }}
+    image: {{ . | imageRepo }}kubernetes/{{ . | imageInfo }}
     imagePullPolicy: IfNotPresent
     livenessProbe:
       failureThreshold: 8

@@ -6,7 +6,7 @@ metadata:
   namespace: kube-system
 spec:
   containers:
-  - image: {{ .imageRepo }}{{ .keepAlivedImageName }}:{{ .keepAlivedImageTag }}
+  - image: {{ .imageRepo }}keepalived/{{ .keepAlivedImageName }}:{{ .keepAlivedImageTag }}
     imagePullPolicy: IfNotPresent
     name: keepalived-{{ randomString 5}}
     args:
