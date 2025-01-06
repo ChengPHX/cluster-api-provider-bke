@@ -1,6 +1,6 @@
 module gitee.com/openfuyao/bkeagent
 
-go 1.21
+go 1.21.8
 
 require (
 	gitee.com/openfuyao/bkecommon v0.0.1

@@ -1,27 +1,30 @@
-# Build the manager binary
-FROM golang:1.19.5-buster as builder
+# syntax=docker/dockerfile:latest
 
-WORKDIR /workspace
-# Copy the Go Modules manifests
-COPY go.mod go.mod
-COPY go.sum go.sum
-# cache deps before building and copying source so that we don't need to re-download as much
-# and so that source changes don't invalidate our downloaded layer
-RUN go mod download
+#######################################################################
+# Copyright (c) 2024 Bocloud Technologies Co., Ltd.
+# Copyright (c) 2024 Huawei Technologies Co., Ltd.
+# installer is licensed under Mulan PSL v2.
+# You can use this software according to the terms and conditions of the Mulan PSL v2.
+# You may obtain n copy of Mulan PSL v2 at:
+#          http://license.coscl.org.cn/MulanPSL2
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+# EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+# MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+# See the Mulan PSL v2 for more details.
+#######################################################################
 
-# Copy the go source
-COPY main.go main.go
-COPY api/ api/
-COPY controllers/ controllers/
+ARG BUILDER=golang
+ARG BUILDER_VERSION=1.21.8
+ARG BUILDER_IMAGE=harbor.openfuyao.com/openfuyao/builder/$BUILDER:$BUILDER_VERSION
 
-# Build
-RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -a -o manager main.go
+ARG COMMIT
+ARG VERSION
+ARG TARGETPLATFORM
+ARG SOURCE_DATE_EPOCH
+ARG GOLDFLAGS="-X gitee.com/openfuyao/bkeagent/version.GitCommitID=$COMMIT -X gitee.com/openfuyao/bkeagent/version.Version=$VERSION -X gitee.com/openfuyao/bkeagent/version.Architecture=$TARGETPLATFORM -X gitee.com/openfuyao/bkeagent/version.BuildTime=$SOURCE_DATE_EPOCH"
 
-# Use distroless as minimal base image to package the manager binary
-# Refer to https://github.com/GoogleContainerTools/distroless for more details
-FROM gcr.io/distroless/static:nonroot
-WORKDIR /
-COPY --from=builder /workspace/manager .
-USER 65532:65532
+FROM $BUILDER_IMAGE AS build
 
-ENTRYPOINT ["/manager"]
+FROM scratch AS release
+COPY --link --from=build --chmod=555 /go/bin/app ./bkeagent
+ENTRYPOINT ["/bkeagent"]
