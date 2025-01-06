@@ -1,31 +1,36 @@
-# Build the manager binary
-#FROM ccr.ccs.tencentyun.com/oldcc/golang:1.19.5-buster as builder
-#
-#WORKDIR /workspace
-#
-#COPY ./ ./
-## Build
-#ARG TARGETARCH
-#ARG TARGETOS
-#
-#ARG BUILD_TIME
-#ARG COMMIT_ID
-#ARG VERSION
-#
-#RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
-#    go build  \
-#    -ldflags="-s -w \
-#              -X main.gitCommitId=${COMMIT_ID}  \
-#              -X main.architecture=${TARGETOS}/${TARGETARCH} \
-#              -X main.buildTime=${BUILD_TIME} \
-#              -X main.version=${VERSION}" \
-#    -o manager .
+# syntax=docker/dockerfile:latest
 
-FROM registry.cn-hangzhou.aliyuncs.com/bocloud/busybox:1.35
-ARG TARGETARCH
+#######################################################################
+# Copyright (c) 2024 Bocloud Technologies Co., Ltd.
+# Copyright (c) 2024 Huawei Technologies Co., Ltd.
+# installer is licensed under Mulan PSL v2.
+# You can use this software according to the terms and conditions of the Mulan PSL v2.
+# You may obtain n copy of Mulan PSL v2 at:
+#          http://license.coscl.org.cn/MulanPSL2
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+# EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+# MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+# See the Mulan PSL v2 for more details.
+#######################################################################
 
-WORKDIR /
-COPY bin/manager-${TARGETARCH} ./manager
-COPY bin/bkeagent* ./
-COPY hack/bkeagent.service.tmpl ./
+ARG BUILDER=golang
+ARG BUILDER_VERSION=1.21.8
+ARG BUILDER_IMAGE=harbor.openfuyao.com/openfuyao/builder/$BUILDER:$BUILDER_VERSION
+ARG AGENT_VERSION=latest
+ARG AGENT_IMAGE=harbor.openfuyao.com/openfuyao/bkeagent:$AGENT_VERSION
+
+ARG COMMIT
+ARG VERSION
+ARG TARGETPLATFORM
+ARG SOURCE_DATE_EPOCH
+ARG GOLDFLAGS="-X gitee.com/openfuyao/cluster-api-provider-bke/version.GitCommitID=$COMMIT -X gitee.com/openfuyao/cluster-api-provider-bke/version.Version=$VERSION -X gitee.com/openfuyao/cluster-api-provider-bke/version.Architecture=$TARGETPLATFORM -X gitee.com/openfuyao/cluster-api-provider-bke/version.BuildTime=$SOURCE_DATE_EPOCH"
+
+FROM $BUILDER_IMAGE AS build
+
+FROM $AGENT_IMAGE AS agent
+
+FROM scratch AS release
+COPY --link --from=build --chmod=555 /go/bin/app ./manager
+COPY --link --from=agent --chmod=555 /bkeagent ./
+COPY --link hack/bkeagent.service.tmpl ./
 ENTRYPOINT ["/manager"]
