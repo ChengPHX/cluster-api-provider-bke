@@ -58,9 +58,9 @@ func HostCustomCmdFunc(host *bkessh.Host) bkessh.Command {
 	c := []string{
 		fmt.Sprintf("echo %s > /etc/bkeagent/node", host.Extra["hostname"]),
 	}
-	// todo 待流水线支持镜像内有双架构bkeagent时再改回去。expectAgent := fmt.Sprintf("/bkeagent-%s", host.Extra["arch"])
+	expectAgent := fmt.Sprintf("/bkeagent_linux_%s", host.Extra["arch"])
 	f := []bkessh.File{
-		{Src: "/bkeagent", Dst: "/usr/local/bin/"},
+		{Src: expectAgent, Dst: "/usr/local/bin/"},
 	}
 	return bkessh.Command{
 		Cmds:   c,
