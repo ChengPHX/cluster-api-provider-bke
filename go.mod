@@ -1,6 +1,6 @@
 module gitee.com/openfuyao/cluster-api-provider-bke
 
-go 1.21.8
+go 1.21
 
 require (
 	gitee.com/openfuyao/bkeagent v0.0.1
