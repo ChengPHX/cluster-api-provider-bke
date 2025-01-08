@@ -21,16 +21,20 @@ ARG AGENT_IMAGE=harbor.openfuyao.com/openfuyao/bkeagent:$AGENT_VERSION
 
 ARG COMMIT
 ARG VERSION
+ARG PLATFORMS
 ARG TARGETPLATFORM
 ARG SOURCE_DATE_EPOCH
 ARG GOLDFLAGS="-X gitee.com/openfuyao/cluster-api-provider-bke/version.GitCommitID=$COMMIT -X gitee.com/openfuyao/cluster-api-provider-bke/version.Version=$VERSION -X gitee.com/openfuyao/cluster-api-provider-bke/version.Architecture=$TARGETPLATFORM -X gitee.com/openfuyao/cluster-api-provider-bke/version.BuildTime=$SOURCE_DATE_EPOCH"
 
 FROM $BUILDER_IMAGE AS build
 
-FROM $AGENT_IMAGE AS agent
+FROM --platform=linux/amd64 $AGENT_IMAGE AS agent_linux_amd64
+
+FROM --platform=linux/arm64 $AGENT_IMAGE AS agent_linux_arm64
 
 FROM scratch AS release
 COPY --link --from=build --chmod=555 /go/bin/app ./manager
-COPY --link --from=agent --chmod=555 /bkeagent ./
+COPY --link --from=agent_linux_amd64 --chmod=555 /bkeagent ./bkeagent_linux_amd64
+COPY --link --from=agent_linux_arm64 --chmod=555 /bkeagent ./bkeagent_linux_arm64
 COPY --link hack/bkeagent.service.tmpl ./
 ENTRYPOINT ["/manager"]
