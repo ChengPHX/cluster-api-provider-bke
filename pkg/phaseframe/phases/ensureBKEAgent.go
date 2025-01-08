@@ -251,9 +251,8 @@ func (e *EnsureBKEAgent) sshPushAgent(ctx context.Context, hosts bkessh.Hosts, l
 		FileUp: []bkessh.File{
 			{Src: servicePath, Dst: "/etc/systemd/system"},
 		},
-		// todo 待流水线支持镜像内有双架构bkeagent时再改回去。/usr/local/bin/bkeagent-*
 		Cmds: bkessh.Commands{
-			"mv -f /usr/local/bin/bkeagent /usr/local/bin/bkeagent",
+			"mv -f /usr/local/bin/bkeagent_* /usr/local/bin/bkeagent",
 			"mkdir -p -m 777 /etc/bkeagent",
 			"chmod +x /usr/local/bin/bkeagent",
 			// nodeIP and localKubeConfig needs pre-exist before start bkeagent
