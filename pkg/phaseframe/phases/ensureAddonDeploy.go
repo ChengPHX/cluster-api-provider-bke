@@ -267,6 +267,7 @@ func (e *EnsureAddonDeploy) addonBeforeCreateCustomOperate(addon *confv1beta1.Pr
 }
 
 func (e *EnsureAddonDeploy) addonAfterCreateCustomOperate(addon *confv1beta1.Product, bkeCluster *bkev1beta1.BKECluster) {
+	e.Ctx.Log.Info("CustomOperate", fmt.Sprintf("addon %q after create custom operate", addon.Name))
 	switch addon.Name {
 	case constant.OpenFuyaoSystemController:
 		// 创建默认的用户名和密码
