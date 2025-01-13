@@ -92,3 +92,10 @@ var (
 		"/etc/sysconfig/network-scripts",
 	}
 )
+
+const (
+	// UbuntuOS is the name of the ubuntu os
+	UbuntuOS = "ubuntu"
+	// OpenEulerOS is the name of the openeuler os
+	OpenEulerOS = "openeuler"
+)

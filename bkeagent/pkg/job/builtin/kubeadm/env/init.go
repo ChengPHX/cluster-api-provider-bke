@@ -1,6 +1,21 @@
 package env
 
 import (
+	"bytes"
+	_ "embed"
+	"fmt"
+	"net"
+	"os"
+	"path/filepath"
+	goruntime "runtime"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/blang/semver/v4"
+	"github.com/pkg/errors"
+	kerrors "k8s.io/apimachinery/pkg/util/errors"
+
 	"gitee.com/openfuyao/bkeagent/pkg/crontab"
 	"gitee.com/openfuyao/bkeagent/pkg/executor/containerd"
 	"gitee.com/openfuyao/bkeagent/pkg/executor/docker"
@@ -21,19 +36,6 @@ import (
 	bkevalidte "gitee.com/openfuyao/bkecommon/cluster/validation"
 	bkesource "gitee.com/openfuyao/bkecommon/source"
 	bkewarehouse "gitee.com/openfuyao/bkecommon/warehouse"
-	"bytes"
-	_ "embed"
-	"fmt"
-	"github.com/blang/semver/v4"
-	"github.com/pkg/errors"
-	kerrors "k8s.io/apimachinery/pkg/util/errors"
-	"net"
-	"os"
-	"path/filepath"
-	goruntime "runtime"
-	"strconv"
-	"strings"
-	"time"
 )
 
 //go:embed tmpl/system.modules
@@ -357,8 +359,8 @@ func (ep *EnvPlugin) initFirewall() error {
 
 // initSelinux disable selinux
 func (ep *EnvPlugin) initSelinux() error {
-	// skip ubuntu
-	if ep.machine.platform == "ubuntu" {
+	// skip ubuntu and openEuler
+	if ep.machine.platform == utils.UbuntuOS || ep.machine.platform == utils.OpenEulerOS {
 		return nil
 	}
 
