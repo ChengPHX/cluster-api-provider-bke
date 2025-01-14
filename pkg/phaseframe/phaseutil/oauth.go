@@ -123,7 +123,7 @@ func CreateUserInfo(c dynamic.Interface, userCR *User) error {
 	}
 	_, err = c.Resource(userMgmtGVR).Create(context.Background(), obj, v1.CreateOptions{})
 	if err != nil {
-		log.Errorf("update user %s failed", userCR.Name)
+		log.Errorf("update user %s failed: %s", userCR.Name, err.Error())
 	}
 	return err
 }
