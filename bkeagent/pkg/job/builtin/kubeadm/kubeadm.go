@@ -1,26 +1,27 @@
 package kubeadm
 
 import (
-	"gitee.com/openfuyao/bkeagent/utils/clientutil"
-	"gitee.com/openfuyao/bkeagent/utils/log"
-	"gitee.com/openfuyao/bkeagent/utils/mfutil"
-	"gitee.com/openfuyao/bkeagent/utils/pkiutil"
 	"context"
 	"fmt"
+	"os"
+	"strings"
+	"time"
+
 	"github.com/pkg/errors"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/wait"
 	"k8s.io/client-go/kubernetes"
-	"os"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-	"strings"
-	"time"
 
 	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
 	"gitee.com/openfuyao/bkeagent/pkg/job/builtin/plugin"
 	"gitee.com/openfuyao/bkeagent/utils"
+	"gitee.com/openfuyao/bkeagent/utils/clientutil"
+	"gitee.com/openfuyao/bkeagent/utils/log"
+	"gitee.com/openfuyao/bkeagent/utils/mfutil"
+	"gitee.com/openfuyao/bkeagent/utils/pkiutil"
 
 	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
 )
@@ -190,6 +191,10 @@ func (k *KubeadmPlugin) joinWorker() error {
 	if err := k.joinWorkerKubeletCommand(); err != nil {
 		return err
 	}
+	// step 3 install kubelet in worker node
+	if err := k.installKubectlCommand(); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -261,7 +266,7 @@ func (k *KubeadmPlugin) upgradeControlPlane(backUpEtcd bool, clusterType string)
 		return err
 	}
 
-	log.Infof("upgrade kubectl")
+	log.Infof("upgrade kubectl for control plane node")
 	// step 6 install new kubectl in control plane node
 	if err := k.installKubectlCommand(); err != nil {
 		return err
@@ -273,6 +278,11 @@ func (k *KubeadmPlugin) upgradeWorker() error {
 	log.Info("upgrade cluster in upgrade worker node phase")
 	// step 1 upgrade kubelet
 	if err := k.upgradeKubeletCommand(utils.UpgradeWorker); err != nil {
+		return err
+	}
+	log.Infof("upgrade kubectl for worker node")
+	// step 2 install new kubectl in worker node
+	if err := k.installKubectlCommand(); err != nil {
 		return err
 	}
 	return nil
