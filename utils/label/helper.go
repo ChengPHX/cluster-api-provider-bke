@@ -76,14 +76,20 @@ func SetMasterRoleLabel(node *corev1.Node) {
 	if labels == nil {
 		labels = make(map[string]string)
 	}
+
+	isAddLabel := false
 	if _, ok := labels[NodeRoleMasterLabel]; !ok {
 		labels[NodeRoleMasterLabel] = ""
+		isAddLabel = true
+	}
+	if _, ok := labels[NodeRoleControlPlaneLabelKey]; !ok {
+		labels[NodeRoleControlPlaneLabelKey] = NodeRoleControlPlaneLabelValue
+		isAddLabel = true
+	}
+
+	if isAddLabel {
 		node.SetLabels(labels)
 	}
-	//if _, ok := labels[NodeRoleControlPlaneLabel]; !ok {
-	//	labels[NodeRoleControlPlaneLabel] = ""
-	//	node.SetLabels(labels)
-	//}
 }
 
 func SetWorkerRoleLabel(node *corev1.Node) {
@@ -91,8 +97,18 @@ func SetWorkerRoleLabel(node *corev1.Node) {
 	if labels == nil {
 		labels = make(map[string]string)
 	}
+
+	isAddLabel := false
 	if _, ok := labels[NodeRoleNodeLabel]; !ok {
 		labels[NodeRoleNodeLabel] = ""
+		isAddLabel = true
+	}
+	if _, ok := labels[NodeRoleWorkerLabelKey]; !ok {
+		labels[NodeRoleWorkerLabelKey] = NodeRoleWorkerLabelValue
+		isAddLabel = true
+	}
+
+	if isAddLabel {
 		node.SetLabels(labels)
 	}
 }

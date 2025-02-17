@@ -10,8 +10,19 @@ const (
 	// same as WorkerNodeHost
 	MasterNodeHost = "bke.bocloud.com/master-node"
 
+	// NodeRoleMasterLabel master node role label name
 	NodeRoleMasterLabel = "node-role.kubernetes.io/master"
-	NodeRoleNodeLabel   = "node-role.kubernetes.io/node"
+	// NodeRoleNodeLabel node role label name
+	NodeRoleNodeLabel = "node-role.kubernetes.io/node"
+
+	// NodeRoleControlPlaneLabelKey control plane role label key
+	NodeRoleControlPlaneLabelKey = "node-role.kubernetes.io/control-plane"
+	// NodeRoleControlPlaneLabelValue control plane role label value
+	NodeRoleControlPlaneLabelValue = "control-plane"
+	// NodeRoleWorkerLabelKey worker role label name
+	NodeRoleWorkerLabelKey = "node-role.kubernetes.io/worker"
+	// NodeRoleWorkerLabelValue worker role label value
+	NodeRoleWorkerLabelValue = "worker"
 
 	// AlertLabelKey alert label key
 	AlertLabelKey = "kubernetes.io/alert"
@@ -25,6 +36,7 @@ const (
 	BeyondELBLabelKey   = "nodetype"
 	BeyondELBLabelValue = "loadbalance"
 
+	// BocVersionLabelKey bocloud version label key
 	BocVersionLabelKey = "kubernetes.customized/bocloud_custom_version"
 
 	// ScriptsLabelKey scripts label key
