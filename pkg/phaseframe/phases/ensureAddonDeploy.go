@@ -237,11 +237,6 @@ func (e *EnsureAddonDeploy) addonBeforeCreateCustomOperate(addon *confv1beta1.Pr
 			e.Ctx.Log.Warn("DeployAddonError", "create cluster-api local kubeconfig secret failed: %s", err.Error())
 			return err
 		}
-		if err := e.createClusterAPIBkeconfigCm(); err != nil {
-			e.Ctx.Log.Warn("DeployAddonError", "create cluster-api bke config configmap failed: %s", err.Error())
-			return err
-		}
-	case constant.OpenFuyaoSystemController:
 		if err := e.switchBKEAgentToBKECluster(); err != nil {
 			e.Ctx.Log.Warn("DeployAddonError", "switch bkeagent to bkecluster failed: %s", err.Error())
 			return err
@@ -249,6 +244,10 @@ func (e *EnsureAddonDeploy) addonBeforeCreateCustomOperate(addon *confv1beta1.Pr
 		if err := e.createClusterAPIBkeconfigCm(); err != nil {
 			e.Ctx.Log.Warn("DeployAddonError", "create cluster-api bke config configmap failed: %s", err.Error())
 			return err
+		}
+	case constant.OpenFuyaoSystemController:
+		if err := e.addControlPlaneLabels(); err != nil {
+			e.Ctx.Log.Warn("AddLabelsError", "add control plane labels failed: %s", err.Error())
 		}
 	case "gpu-manager":
 		if err = e.reCreateKubeSchedulerStaticPodYaml(); err != nil {
@@ -306,6 +305,34 @@ func (e *EnsureAddonDeploy) addonAfterCreateCustomOperate(addon *confv1beta1.Pro
 	default:
 		e.Ctx.Log.Info("CustomOperate", "no custom operate")
 	}
+}
+
+func (e *EnsureAddonDeploy) addControlPlaneLabels() error {
+	ctx, _, bkeCluster, _, log := e.Ctx.Untie()
+
+	remoteNodes, err := e.targetClusterClient.ListNodes(nil)
+	if err != nil {
+		e.Ctx.Log.Error("GetNodeLabelFailed", "failed to list nodes before deploy openfuyao-system, err: %v",
+			err)
+		return fmt.Errorf("failed to list nodes before deploy openfuyao-system: %v", err)
+	}
+
+	bkeNodes := bkenode.Nodes(bkeCluster.Spec.ClusterConfig.Nodes).Master()
+	for _, node := range remoteNodes.Items {
+		for _, bkeNode := range bkeNodes {
+			if node.GetName() != bkeNode.Hostname {
+				continue
+			}
+			log.Info("BeforeCreateCustomOperate", "label node %s as control-plane", node.GetName())
+			labelhelper.SetMasterRoleLabel(&node)
+			_, err := e.remoteClient.CoreV1().Nodes().Update(ctx, &node, metav1.UpdateOptions{})
+			if err != nil {
+				return errors.Errorf("failed to set control-plane label to node %s: %s", node.Name, err.Error())
+			}
+			log.Info("BeforeCreateCustomOperate", "set control-plane label to node %s success", node.Name)
+		}
+	}
+	return nil
 }
 
 func (e *EnsureAddonDeploy) createEtcdBackupDir(dir string) error {
