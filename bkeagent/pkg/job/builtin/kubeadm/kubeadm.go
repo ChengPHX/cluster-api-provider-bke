@@ -234,6 +234,12 @@ func (k *KubeadmPlugin) upgradeControlPlane(backUpEtcd bool, clusterType string)
 		return err
 	}
 
+	// step 3.1 add new param to boot
+	if k.boot != nil {
+		log.Info("add new param to boot when upgrade control plane")
+		k.boot.Extra["upgradeWithOpenFuyao"] = k.boot.HasOpenFuyaoAddon()
+	}
+
 	// step 4 upgrade components one by one
 	log.Infof("upgrade components")
 	for _, component := range mfutil.ControlPlaneComponents {
