@@ -1,6 +1,11 @@
 package manifests
 
 import (
+	"fmt"
+	"strings"
+
+	"github.com/pkg/errors"
+
 	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
 	"gitee.com/openfuyao/bkeagent/pkg/job/builtin/plugin"
 	"gitee.com/openfuyao/bkeagent/utils"
@@ -8,9 +13,6 @@ import (
 	"gitee.com/openfuyao/bkeagent/utils/mfutil"
 	"gitee.com/openfuyao/bkeagent/utils/pkiutil"
 	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
-	"fmt"
-	"github.com/pkg/errors"
-	"strings"
 )
 
 const (
@@ -92,6 +94,7 @@ func (mp *ManifestPlugin) Execute(commands []string) ([]string, error) {
 
 	// 这仅出现在单独调用manifests插件时，即不是在boot时调用
 	if mp.bootScope == nil {
+		log.Info("new boot scope")
 		if err = mp.newBootScope(parseCommands); err != nil {
 			return nil, err
 		}
@@ -178,5 +181,6 @@ func (mp *ManifestPlugin) newBootScope(parseCommands map[string]string) error {
 			"gpuEnable":     enableGPU,
 		},
 	}
+	mp.bootScope.Extra["upgradeWithOpenFuyao"] = mp.bootScope.HasOpenFuyaoAddon()
 	return nil
 }

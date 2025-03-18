@@ -99,3 +99,6 @@ const (
 	// OpenEulerOS is the name of the openeuler os
 	OpenEulerOS = "openeuler"
 )
+
+// OpenFuyaoSystemController is OpenFuyaoSystemController component name
+const OpenFuyaoSystemController = "openfuyao-system-controller"

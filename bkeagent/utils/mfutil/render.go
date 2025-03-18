@@ -1,20 +1,10 @@
 package mfutil
 
 import (
-	"gitee.com/openfuyao/bkeagent/utils"
-	"gitee.com/openfuyao/bkeagent/utils/clientutil"
-	"gitee.com/openfuyao/bkeagent/utils/etcd"
-	"gitee.com/openfuyao/bkeagent/utils/log"
-	"gitee.com/openfuyao/bkecommon/cluster/imagehelper"
-	bkeinit "gitee.com/openfuyao/bkecommon/cluster/initialize"
-	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
-	bkenet "gitee.com/openfuyao/bkecommon/utils/net"
 	"bytes"
 	"embed"
 	_ "embed"
 	"fmt"
-	"github.com/blang/semver/v4"
-	"github.com/pkg/errors"
 	"io/fs"
 	"math/rand"
 	"os"
@@ -23,6 +13,18 @@ import (
 	"strings"
 	"text/template"
 	"time"
+
+	"github.com/blang/semver/v4"
+	"github.com/pkg/errors"
+
+	"gitee.com/openfuyao/bkeagent/utils"
+	"gitee.com/openfuyao/bkeagent/utils/clientutil"
+	"gitee.com/openfuyao/bkeagent/utils/etcd"
+	"gitee.com/openfuyao/bkeagent/utils/log"
+	"gitee.com/openfuyao/bkecommon/cluster/imagehelper"
+	bkeinit "gitee.com/openfuyao/bkecommon/cluster/initialize"
+	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
+	bkenet "gitee.com/openfuyao/bkecommon/utils/net"
 )
 
 //
@@ -471,6 +473,9 @@ func apiServerFuncMap() *template.FuncMap {
 				cfg.BkeConfig.Cluster.APIServer.ExtraArgs["authorization-mode"] = DefaultAPIServerAuthorizationMode
 			}
 			return getExtraArgs(cfg.BkeConfig.Cluster.APIServer.ExtraArgs)
+		},
+		"upgradeWithOpenFuyao": func(cfg *BootScope) string {
+			return cfg.Extra["upgradeWithOpenFuyao"].(string)
 		},
 	}
 }
