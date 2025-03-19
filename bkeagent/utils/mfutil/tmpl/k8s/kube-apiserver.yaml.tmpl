@@ -48,10 +48,11 @@ spec:
         - --tls-cipher-suites=TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256
         - --tls-private-key-file=/etc/kubernetes/pki/apiserver.key
         - --v=0
-        {{ if eq .upgradeWithOpenFuyao "true" }}
+
+        {{- if upgradeWithOpenFuyao . }}
         - --authentication-token-webhook-config-file=/etc/webhook/webhook-config.yaml
         - --authentication-token-webhook-cache-ttl=5m
-        {{ end }}
+        {{- end }}
         {{- range . | extraArgs }}
         - --{{ . }}
         {{- end }}
@@ -73,11 +74,12 @@ spec:
         - name: audit-policy
           mountPath: /etc/kubernetes/audit-policy.yaml
           readOnly: true
-        {{ if eq .upgradeWithOpenFuyao "true" }}
+
+        {{- if upgradeWithOpenFuyao . }}
         - mountPath: /etc/webhook
           name: webhook-config
           readOnly: true
-        {{ end }}
+        {{- end }}
       livenessProbe:
         tcpSocket:
           port: {{ . | apiServerPort }}
@@ -103,11 +105,12 @@ spec:
       hostPath:
         path: /etc/kubernetes/audit-policy.yaml
         type: FileOrCreate
-    {{ if eq .upgradeWithOpenFuyao "true" }}
+
+    {{-  if upgradeWithOpenFuyao . }}
     - hostPath:
         path: /etc/kubernetes/webhook
         type: DirectoryOrCreate
       name: webhook-config
   dnsPolicy: ClusterFirstWithHostNet
-    {{ end }}
+    {{- end }}
   hostNetwork: true

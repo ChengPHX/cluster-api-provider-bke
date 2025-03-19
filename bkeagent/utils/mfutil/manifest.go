@@ -22,15 +22,15 @@ type BootScope struct {
 }
 
 // HasOpenFuyaoAddon is used to check if the cluster config has deployed openfuyao system controller
-func (b *BootScope) HasOpenFuyaoAddon() string {
+func (b *BootScope) HasOpenFuyaoAddon() bool {
 	for _, addon := range b.BkeConfig.Addons {
 		if addon.Name == utils.OpenFuyaoSystemController {
 			log.Info("cluster config has deployed openfuyao system controller")
-			return "true"
+			return true
 		}
 	}
 	log.Info("cluster config has not deployed openfuyao system controller")
-	return "false"
+	return false
 }
 
 func GenerateManifestYaml(components Components, boot *BootScope) error {

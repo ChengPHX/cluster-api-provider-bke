@@ -41,11 +41,13 @@ func renderK8sAndStore(c *BKEComponent, tmpl []byte, cfg interface{}, funcMap *t
 	var t *template.Template
 	var err error
 	if funcMap != nil {
+		log.Info("render with funcMap")
 		t, err = template.New(c.Name).Funcs(*funcMap).Parse(string(tmpl))
 		if err != nil {
 			return err
 		}
 	} else {
+		log.Info("render without funcMap")
 		t, err = template.New(c.Name).Parse(string(tmpl))
 		if err != nil {
 			return err
@@ -474,10 +476,18 @@ func apiServerFuncMap() *template.FuncMap {
 			}
 			return getExtraArgs(cfg.BkeConfig.Cluster.APIServer.ExtraArgs)
 		},
-		"upgradeWithOpenFuyao": func(cfg *BootScope) string {
-			return cfg.Extra["upgradeWithOpenFuyao"].(string)
-		},
+		"upgradeWithOpenFuyao": isUpgradeWithOpenFuyao,
 	}
+}
+
+func isUpgradeWithOpenFuyao(cfg *BootScope) bool {
+	log.Info("get upgradeWithOpenFuyao param")
+	if _, ok := cfg.Extra["upgradeWithOpenFuyao"]; !ok {
+		log.Info("not found upgradeWithOpenFuyao")
+		return false
+	}
+	log.Info("upgradeWithOpenFuyao param is ", cfg.Extra["upgradeWithOpenFuyao"].(bool))
+	return cfg.Extra["upgradeWithOpenFuyao"].(bool)
 }
 
 func etcdFuncMap() *template.FuncMap {

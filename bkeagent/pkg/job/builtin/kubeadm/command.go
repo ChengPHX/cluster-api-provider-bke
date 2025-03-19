@@ -1,6 +1,16 @@
 package kubeadm
 
 import (
+	"fmt"
+	"net"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"time"
+
+	"github.com/pkg/errors"
+
 	backupPlugin "gitee.com/openfuyao/bkeagent/pkg/job/builtin/backup"
 	containerdPlugin "gitee.com/openfuyao/bkeagent/pkg/job/builtin/containerruntime/containerd"
 	downloadPlugin "gitee.com/openfuyao/bkeagent/pkg/job/builtin/downloader"
@@ -19,15 +29,6 @@ import (
 	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
 	bkevalidte "gitee.com/openfuyao/bkecommon/cluster/validation"
 	bkesource "gitee.com/openfuyao/bkecommon/source"
-	"fmt"
-	"net"
-	"os"
-	"path/filepath"
-	"runtime"
-	"strings"
-	"time"
-
-	"github.com/pkg/errors"
 )
 
 var (
