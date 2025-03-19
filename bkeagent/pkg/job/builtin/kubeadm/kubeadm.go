@@ -97,6 +97,7 @@ func (k *KubeadmPlugin) Execute(commands []string) ([]string, error) {
 		return nil, err
 	}
 	if v, ok := parseCommands["bkeConfig"]; ok {
+		log.Info("get bkeConfig from command")
 		if err = k.getBKEConfig(v); err != nil {
 			return nil, err
 		}
@@ -354,10 +355,11 @@ func (k *KubeadmPlugin) getBKEConfig(bkeConfigNS string) error {
 		HostIP:      currentNode.IP,
 		CurrentNode: currentNode,
 		Extra: map[string]interface{}{
-			"Init":          false,
-			"gpuEnable":     "false",
-			"KubernetesDir": pkiutil.KubernetesDir,
-			"mccs":          []string{k.GableNameSpace, k.clusterName},
+			"Init":                 false,
+			"gpuEnable":            "false",
+			"KubernetesDir":        pkiutil.KubernetesDir,
+			"mccs":                 []string{k.GableNameSpace, k.clusterName},
+			"upgradeWithOpenFuyao": false,
 		},
 	}
 	return nil
