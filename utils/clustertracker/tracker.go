@@ -478,11 +478,12 @@ func (t *ClusterCacheTracker) createCachedClient(ctx context.Context, config *re
 	cachedClient = newClientWithTimeout(cachedClient, config.Timeout)
 
 	// Start cluster healthcheck!!!
+	normalLog := l.Named("ClusterCacheTracker").With("bkeCluster", cluster.Name, "namespace", cluster.Namespace)
 	go t.healthCheckCluster(cacheCtx, &healthCheckInput{
 		cluster:    cluster,
 		cfg:        config,
 		httpClient: httpClient,
-		log:        &bkev1beta1.BKELogger{},
+		log:        &bkev1beta1.BKELogger{NormalLogger: normalLog},
 	})
 
 	return &cachedClientOutput{
