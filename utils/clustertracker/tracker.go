@@ -482,6 +482,7 @@ func (t *ClusterCacheTracker) createCachedClient(ctx context.Context, config *re
 		cluster:    cluster,
 		cfg:        config,
 		httpClient: httpClient,
+		log:        &bkev1beta1.BKELogger{},
 	})
 
 	return &cachedClientOutput{
