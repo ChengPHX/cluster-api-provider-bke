@@ -1,16 +1,18 @@
 package kubelet
 
 import (
-	"gitee.com/openfuyao/bkeagent/utils"
-	bkeinit "gitee.com/openfuyao/bkecommon/cluster/initialize"
 	_ "embed"
 	"fmt"
-	"github.com/blang/semver/v4"
-	"github.com/pkg/errors"
-	"github.com/shirou/gopsutil/v3/host"
 	"os"
 	"strings"
 	"text/template"
+
+	"github.com/blang/semver/v4"
+	"github.com/pkg/errors"
+	"github.com/shirou/gopsutil/v3/host"
+
+	"gitee.com/openfuyao/bkeagent/utils"
+	bkeinit "gitee.com/openfuyao/bkecommon/cluster/initialize"
 )
 
 type RunKubeletCommand struct {
@@ -51,6 +53,7 @@ var (
 		"/var/lib/lxc:/var/lib/lxc",
 		"/var/log/pods:/var/log/pods",
 		"/var/lib/kubelet:/var/lib/kubelet:shared",
+		"/etc/kubernetes/kubelet-config.yaml:/var/lib/kubelet/config.yaml",
 		//"/var/lib/containerd:/var/lib/containerd",
 		"/var/log/containers:/var/log/containers",
 		"/etc/cni:/etc/cni:rw",
