@@ -324,7 +324,7 @@ func (t *ClusterCacheTracker) newClusterAccessor(ctx context.Context, cluster cl
 	}
 
 	// Create a client and a cache for the cluster.
-	cachedClient, err := t.createCachedClient(ctx, config, cluster, httpClient, mapper, indexes)
+	cachedClient, err := t.createCachedClient(ctx, config, cluster, httpClient, mapper, indexes, log)
 	if err != nil {
 		return nil, err
 	}
@@ -418,7 +418,8 @@ type cachedClientOutput struct {
 }
 
 // createCachedClient creates a cached client for the given cluster, based on a rest.Config.
-func (t *ClusterCacheTracker) createCachedClient(ctx context.Context, config *rest.Config, cluster client.ObjectKey, httpClient *http.Client, mapper meta.RESTMapper, indexes []Index) (*cachedClientOutput, error) {
+func (t *ClusterCacheTracker) createCachedClient(ctx context.Context, config *rest.Config,
+	cluster client.ObjectKey, httpClient *http.Client, mapper meta.RESTMapper, indexes []Index, log *bkev1beta1.BKELogger) (*cachedClientOutput, error) {
 	// Create the cache for the remote cluster
 	cacheOptions := cache.Options{
 		HTTPClient: httpClient,
@@ -478,12 +479,11 @@ func (t *ClusterCacheTracker) createCachedClient(ctx context.Context, config *re
 	cachedClient = newClientWithTimeout(cachedClient, config.Timeout)
 
 	// Start cluster healthcheck!!!
-	normalLog := l.Named("ClusterCacheTracker").With("bkeCluster", cluster.Name, "namespace", cluster.Namespace)
 	go t.healthCheckCluster(cacheCtx, &healthCheckInput{
 		cluster:    cluster,
 		cfg:        config,
 		httpClient: httpClient,
-		log:        &bkev1beta1.BKELogger{NormalLogger: normalLog},
+		log:        log,
 	})
 
 	return &cachedClientOutput{
