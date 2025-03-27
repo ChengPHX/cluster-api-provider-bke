@@ -1,38 +1,44 @@
 package kubelet
 
 import (
+	"context"
+	_ "embed"
+	"fmt"
+	"os"
+	"path"
+	"path/filepath"
+	"strings"
+	"text/template"
+	"time"
+
+	"github.com/coreos/go-systemd/v22/dbus"
+	"github.com/pkg/errors"
+	"github.com/shirou/gopsutil/v3/host"
+	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+
 	"gitee.com/openfuyao/bkeagent/pkg/executor/containerd"
 	"gitee.com/openfuyao/bkeagent/pkg/executor/docker"
 	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
 	"gitee.com/openfuyao/bkeagent/pkg/job/builtin/plugin"
 	"gitee.com/openfuyao/bkeagent/utils"
+	"gitee.com/openfuyao/bkeagent/utils/download"
+	"gitee.com/openfuyao/bkeagent/utils/httprepo"
 	"gitee.com/openfuyao/bkeagent/utils/log"
 	"gitee.com/openfuyao/bkeagent/utils/mfutil"
 	"gitee.com/openfuyao/bkeagent/utils/pkiutil"
 	"gitee.com/openfuyao/bkeagent/utils/runtime"
 	"gitee.com/openfuyao/bkecommon/cluster/imagehelper"
 	bkeinit "gitee.com/openfuyao/bkecommon/cluster/initialize"
-	"context"
-	_ "embed"
-	"fmt"
-	"github.com/pkg/errors"
-	corev1 "k8s.io/api/core/v1"
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	"os"
-	"path"
-	"path/filepath"
-	"sigs.k8s.io/controller-runtime/pkg/client"
-	"strings"
-	"text/template"
-)
-
-const (
-	k8sMinSupportVersion = "1.21.1"
 )
 
 var (
 	//go:embed tmpl/kubelet.conf.tmpl
 	kubeletConf string
+
+	//go:embed tmpl/kubelet.service.tmpl
+	kubeletService string
 
 	Name = "RunKubelet"
 
@@ -40,6 +46,8 @@ var (
 
 	defaultImageRepo = utils.GetDefaultImageRepo()
 )
+
+const defaultSleepTime = 3
 
 type kubeletPlugin struct {
 	docker     docker.DockerClient
@@ -63,6 +71,34 @@ func (kp *kubeletPlugin) Name() string {
 
 func (kp *kubeletPlugin) Param() map[string]plugin.PluginParam {
 	return map[string]plugin.PluginParam{
+		"url": {
+			Key:         "url",
+			Value:       "",
+			Required:    true,
+			Default:     "",
+			Description: "download url",
+		},
+		"chmod": {
+			Key:         "perm",
+			Value:       "",
+			Required:    false,
+			Default:     "0644",
+			Description: "file permission",
+		},
+		"rename": {
+			Key:         "rename",
+			Value:       "",
+			Required:    false,
+			Default:     "",
+			Description: "rename downloaded file",
+		},
+		"saveto": {
+			Key:         "saveto",
+			Value:       "",
+			Required:    true,
+			Default:     os.TempDir(),
+			Description: "save to directory",
+		},
 		"containerName": {
 			Key:         "containerName",
 			Value:       "",
@@ -145,7 +181,7 @@ func (kp *kubeletPlugin) Param() map[string]plugin.PluginParam {
 			Value:       "",
 			Required:    false,
 			Default:     "",
-			Description: "kubelet extra args,example key=value,key=value,splited by ','",
+			Description: "kubelet extra args,example key=value;key=value,splited by ';'",
 		},
 		"extraVolumes": {
 			Key:         "extraVolumes",
@@ -200,74 +236,139 @@ func (kp *kubeletPlugin) Execute(commands []string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-
-	switch config["phase"] {
-	case utils.InitControlPlane:
-	case utils.JoinControlPlane:
-		if err := kp.joinControlPlanePrepare(config); err != nil {
-			return nil, err
-		}
-	case utils.JoinWorker:
-		if err := kp.joinWorkerPrepare(config); err != nil {
-			return nil, err
-		}
-	case utils.UpgradeWorker:
-		//删除kubelet.sh
-		if utils.Exists(utils.GetKubeletScriptPath()) {
-			log.Infof("remove %s", utils.GetKubeletScriptPath())
-			if err := os.Remove(utils.GetKubeletScriptPath()); err != nil {
-				return nil, err
-			}
-		}
-	case utils.UpgradeControlPlane:
-		//删除kubelet.sh
-		if utils.Exists(utils.GetKubeletScriptPath()) {
-			log.Infof("remove %s", utils.GetKubeletScriptPath())
-			if err := os.Remove(utils.GetKubeletScriptPath()); err != nil {
-				return nil, err
-			}
-		}
-	default:
-		return nil, errors.Errorf("phase %s is not supported", config["phase"])
+	if err := kp.generateKubeletConfig(config); err != nil {
+		return nil, err
 	}
 
-	if config["generateKubeletConfig"] == "true" {
-		if err := kp.generateKubeletConfig(config); err != nil {
-			return nil, err
-		}
-	}
-
+	// 对应 /etc/kubernetes/manifests，目前作用不大 待删除
 	if !utils.Exists(config["manifestDir"]) {
-		if err := os.MkdirAll(config["manifestDir"], 0644); err != nil {
+		if err := os.MkdirAll(config["manifestDir"], utils.RwRR); err != nil {
 			log.Errorf("failed to create dir %s: %v", config["manifestDir"], err)
 		}
 	}
-
+	// 挂载卷，目前作用不大 待删除
 	config["extraVolumes"] = kp.extraVolumes(config)
 
-	switch runtime.DetectRuntime() {
-	case runtime.ContainerRuntimeContainerd:
-		containerdClient, err := containerd.NewContainedClient()
-		if err != nil {
-			return nil, errors.Wrap(err, "failed to create containerd client")
-		}
-		kp.containerd = containerdClient
-		if err := kp.runWithContainerd(config); err != nil {
-			return nil, err
-		}
-	case runtime.ContainerRuntimeDocker:
-		dockerClient, err := docker.NewDockerClient()
-		if err != nil {
-			return nil, errors.Wrap(err, "failed to create docker client")
-		}
-		kp.docker = dockerClient
-		if err := kp.runWithDocker(config); err != nil {
-			return nil, err
-		}
-	default:
-		return nil, errors.New("unknown container runtime type")
+	// 下载并安装 kubelet 二进制文件
+	if err := kp.downloadAndInstallKubeletBinary(config); err != nil {
+		return nil, err
+	}
+
+	// 渲染kubelet.service文件
+	if err := kp.renderKubeletService(config); err != nil {
+		return nil, err
+	}
+
+	// 启动kubelet,设置为开机自启动并启动
+	out, err := kp.exec.ExecuteCommandWithCombinedOutput("sh", "-c",
+		"systemctl daemon-reload && systemctl enable kubelet")
+	if err != nil {
+		log.Warnf("enable kubelet failed, err: %v, out: %s", err, out)
+	}
+
+	// Start the kubelet
+	out, err = kp.exec.ExecuteCommandWithCombinedOutput("sh", "-c", "systemctl restart kubelet")
+	if err != nil {
+		errorMsg := fmt.Sprintf("start kubelet failed, err: %v, out: %s", err, out)
+		log.Errorf(errorMsg)
+		return []string{errorMsg}, fmt.Errorf(errorMsg)
+	}
+	// waite for kubelet start
+	ok, err := isKubeletActive()
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, fmt.Errorf("kubelet start failed")
 	}
 	return nil, nil
+}
+
+func (kp *kubeletPlugin) handlerKubeletServiceParam(config map[string]string) map[string]string {
+	param := make(map[string]string)
+	param["kubeconfigPath"] = utils.GetKubeletConfPath()
+	param["hostIP"] = config["hostIP"]
+	param["hostName"] = utils.HostName()
+
+	extraArgs := strings.Split(config["extraArgs"], ";")
+	extra := ""
+	for _, arg := range extraArgs {
+		extra += arg + " "
+	}
+	param["extraArgs"] = extra
+
+	return param
+}
+
+func (kp *kubeletPlugin) renderKubeletService(config map[string]string) error {
+	if config == nil {
+		config = make(map[string]string)
+	}
+
+	param := kp.handlerKubeletServiceParam(config)
+	switch runtime.DetectRuntime() {
+	case runtime.ContainerRuntimeContainerd:
+		param["runtimeEndpoint"] = "unix:///run/containerd/containerd.sock"
+	case runtime.ContainerRuntimeDocker:
+		param["runtimeEndpoint"] = "unix:///var/run/cri-dockerd.sock"
+		if err := kp.generateKubeletConfigByHostOS(config); err != nil {
+			return err
+		}
+	default:
+		return errors.New("unknown container runtime type when render kubelet service")
+	}
+
+	// 渲染kubelet.service文件参数
+	t, err := template.New("kubeletService").Parse(kubeletService)
+	if err != nil {
+		return err
+	}
+	if !utils.Exists(utils.SystemdDir) {
+		if err := os.MkdirAll(utils.SystemdDir, utils.RwxRxRx); err != nil {
+			return errors.Errorf("create %q directory failed: %v", utils.SystemdDir, err)
+		}
+	}
+	writer, err := os.OpenFile(utils.GetKubeletServicePath(), os.O_WRONLY|os.O_CREATE|os.O_TRUNC, utils.RwxRxRx)
+	defer writer.Close()
+	if err != nil {
+		return errors.Errorf("open kubelet service file failed: %v", err)
+	}
+	if err := t.Execute(writer, param); err != nil {
+		return errors.Errorf("execute kubelet service template failed: %v", err)
+	}
+
+	return nil
+}
+
+func (kp *kubeletPlugin) generateKubeletConfigByHostOS(config map[string]string) error {
+	if config == nil {
+		config = make(map[string]string)
+	}
+	// 如果是麒麟需要重新生成kubelet config，cgroupDriver需要设置为cgroupfs
+	hostOS, _, _, err := host.PlatformInformation()
+	if err != nil {
+		log.Errorf("get host platform info failed, err: %v", err)
+		return errors.Errorf("get host platform info failed, err: %v", err)
+	}
+	if hostOS == "kylin" {
+		if err := httprepo.RepoSearch("docker-ce"); err != nil {
+			log.Warnf("[kylin] search docker-ce from repo failed, use docker-engine will set cgroupDriver"+
+				" to cgroupfs, err: %v", err)
+			config["cgroupDriver"] = "cgroupfs"
+			if err = kp.generateKubeletConfig(config); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (kp *kubeletPlugin) downloadAndInstallKubeletBinary(commandMap map[string]string) error {
+	url := commandMap["url"]
+	rename := commandMap["rename"]
+	saveto := commandMap["saveto"]
+	chmod := commandMap["chmod"]
+	return download.ExecDownload(url, saveto, rename, chmod)
 }
 
 func (kp *kubeletPlugin) joinControlPlanePrepare(config map[string]string) error {
@@ -302,15 +403,21 @@ func (kp *kubeletPlugin) joinWorkerPrepare(config map[string]string) error {
 }
 
 func (kp *kubeletPlugin) generateKubeletConfig(config map[string]string) error {
+	if !utils.Exists(utils.KubeletConfigPath) {
+		if err := os.MkdirAll(utils.KubeletConfigPath, utils.RwxRxRx); err != nil {
+			return errors.Errorf("create %q directory failed: %v", utils.KubeletConfigPath, err)
+		}
+	}
+
 	t, err := template.New("kubeletConfig").Parse(kubeletConf)
 	if err != nil {
 		return err
 	}
 	kubeletConfPath := utils.GetKubeletConfPath()
-	if err := os.MkdirAll(path.Dir(kubeletConfPath), 0644); err != nil {
+	if err := os.MkdirAll(path.Dir(kubeletConfPath), utils.RwRR); err != nil {
 		return err
 	}
-	writer, err := os.OpenFile(kubeletConfPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0644)
+	writer, err := os.OpenFile(kubeletConfPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, utils.RwRR)
 	defer writer.Close()
 	if err != nil {
 		return err
@@ -324,11 +431,11 @@ func (kp *kubeletPlugin) generateKubeletConfig(config map[string]string) error {
 
 func storeKubeletConfig(configMap *corev1.ConfigMap) error {
 	if data, ok := configMap.Data["kubelet"]; ok {
-		if err := os.MkdirAll(utils.KubeletConfigPath, 0644); err != nil {
+		if err := os.MkdirAll(utils.KubeletConfigPath, utils.RwRR); err != nil {
 			return err
 		}
 		configFile := filepath.Join(utils.KubeletConfigPath, utils.KubeletConfigFileName)
-		if err := os.WriteFile(configFile, []byte(data), 0644); err != nil {
+		if err := os.WriteFile(configFile, []byte(data), utils.RwRR); err != nil {
 			return err
 		}
 		return nil
@@ -371,7 +478,7 @@ func mountList() [][]string {
 		exit := utils.Exists(dir)
 		if !exit {
 			log.Infof("%s not exist, create it", dir)
-			if err := os.MkdirAll(dir, 0755); err != nil {
+			if err := os.MkdirAll(dir, utils.RwxRxRx); err != nil {
 				return nil
 			}
 		}
@@ -440,4 +547,24 @@ func newKubeletScript(config map[string]string) error {
 		SetHostIP(config["hostIP"]).
 		SetRootDirPath(config["dataRootDir"]).
 		ExportKubeletScript(config["phase"] == utils.UpgradeControlPlane || config["phase"] == utils.UpgradeWorker)
+}
+
+func isKubeletActive() (bool, error) {
+	time.Sleep(defaultSleepTime * time.Second)
+	conn, err := dbus.NewSystemConnectionContext(context.Background())
+	if err != nil {
+		log.Warnf("failed to connect to systemd: %v", err)
+		return false, fmt.Errorf("failed to connect to systemd: %v", err)
+	}
+	defer conn.Close()
+
+	// 查询 kubelet 服务的状态
+	prop, err := conn.GetUnitPropertyContext(context.Background(), utils.KubeletServiceUnitName, "ActiveState")
+	if err != nil {
+		log.Warnf("failed to get unit property: %v", err)
+		return false, fmt.Errorf("failed to get unit property: %v", err)
+	}
+
+	// 检查是否为 "active"
+	return prop.Value.Value() == "active", nil
 }

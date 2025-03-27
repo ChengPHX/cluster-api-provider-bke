@@ -148,8 +148,7 @@ func (k *KubeadmPlugin) initControlPlane() error {
 	if err := k.initControlPlaneManifestCommand(); err != nil {
 		return err
 	}
-	// step 3 create kubelet config and start kubelet container
-	if err := k.initControlPlaneKubeletCommand(); err != nil {
+	if err := k.installKubeletCommand(); err != nil {
 		return err
 	}
 	// step 4 upload kubeadm cluster config and kubelet config to cluster-api
@@ -169,8 +168,8 @@ func (k *KubeadmPlugin) joinControlPlane() error {
 	if err := k.joinControlPlaneCertCommand(); err != nil {
 		return err
 	}
-	// step 2 start kubelet container
-	if err := k.joinControlPlaneKubeletCommand(); err != nil {
+	// step 2 run kubelet
+	if err := k.installKubeletCommand(); err != nil {
 		return err
 	}
 	// step 3 generate static pod yaml
@@ -189,7 +188,7 @@ func (k *KubeadmPlugin) joinWorker() error {
 		return err
 	}
 	// step 2 run kubelet
-	if err := k.joinWorkerKubeletCommand(); err != nil {
+	if err := k.installKubeletCommand(); err != nil {
 		return err
 	}
 	// step 3 install kubelet in worker node
@@ -269,10 +268,9 @@ func (k *KubeadmPlugin) upgradeControlPlane(backUpEtcd bool, clusterType string)
 
 	// step 5 upgrade kubelet
 	log.Infof("upgrade kubelet")
-	if err := k.upgradeKubeletCommand(utils.UpgradeControlPlane); err != nil {
+	if err := k.installKubeletCommand(); err != nil {
 		return err
 	}
-
 	log.Infof("upgrade kubectl for control plane node")
 	// step 6 install new kubectl in control plane node
 	if err := k.installKubectlCommand(); err != nil {
@@ -284,7 +282,7 @@ func (k *KubeadmPlugin) upgradeControlPlane(backUpEtcd bool, clusterType string)
 func (k *KubeadmPlugin) upgradeWorker() error {
 	log.Info("upgrade cluster in upgrade worker node phase")
 	// step 1 upgrade kubelet
-	if err := k.upgradeKubeletCommand(utils.UpgradeWorker); err != nil {
+	if err := k.installKubeletCommand(); err != nil {
 		return err
 	}
 	log.Infof("upgrade kubectl for worker node")

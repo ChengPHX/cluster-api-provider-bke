@@ -1,6 +1,8 @@
 package reset
 
 import (
+	"fmt"
+
 	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
 	"gitee.com/openfuyao/bkeagent/utils"
 	"gitee.com/openfuyao/bkeagent/utils/log"
@@ -10,9 +12,9 @@ import (
 	"gitee.com/openfuyao/bkeagent/utils/resetutil"
 	bkev1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
 	bkenet "gitee.com/openfuyao/bkecommon/utils/net"
-	"fmt"
 )
 
+// CleanInterface is the interface for clean phase
 type CleanInterface interface {
 	Clean(*bkev1beta1.BKEConfig) error
 	AddDirToClean(string)
@@ -20,29 +22,35 @@ type CleanInterface interface {
 	AddIPToClean(string)
 }
 
+// CleanPhase is the struct for clean phase
 type CleanPhase struct {
 	Name      string
 	CleanFunc func(cfg *bkev1beta1.BKEConfig, extra ExtraClean) error
 	extra     ExtraClean
 }
 
+// Clean is the function to clean phase
 func (c *CleanPhase) Clean(cfg *bkev1beta1.BKEConfig) error {
 	c.extra.Executor = &exec.CommandExecutor{}
 	return c.CleanFunc(cfg, c.extra)
 }
 
+// AddDirToClean is the function to add dir to clean list
 func (c *CleanPhase) AddDirToClean(dir string) {
 	c.extra.AddDirToClean(dir)
 }
 
+// AddFileToClean is the function to add file to clean list
 func (c *CleanPhase) AddFileToClean(file string) {
 	c.extra.AddFileToClean(file)
 }
 
+// AddIPToClean is the function to add ip to clean list
 func (c *CleanPhase) AddIPToClean(ip string) {
 	c.extra.AddIPToClean(ip)
 }
 
+// ExtraInterface is the interface for extra clean
 type ExtraInterface interface {
 	CleanAll() error
 	CleanFile() error
@@ -53,6 +61,7 @@ type ExtraInterface interface {
 	AddIPToClean(string)
 }
 
+// ExtraClean is the struct for extra clean
 type ExtraClean struct {
 	File []string
 	Dir  []string
@@ -60,6 +69,7 @@ type ExtraClean struct {
 	exec.Executor
 }
 
+// CleanAll is the function to clean all extra files and dirs
 func (e *ExtraClean) CleanAll() error {
 	if err := e.CleanFile(); err != nil {
 		return err
@@ -75,6 +85,7 @@ func (e *ExtraClean) CleanAll() error {
 	return nil
 }
 
+// CleanFile is the function to clean extra files
 func (e *ExtraClean) CleanFile() error {
 	for _, file := range e.File {
 		if err := resetutil.CleanFile(file); err != nil {
@@ -85,6 +96,7 @@ func (e *ExtraClean) CleanFile() error {
 	return nil
 }
 
+// CleanDir is the function to clean extra dirs
 func (e *ExtraClean) CleanDir() error {
 	for _, dir := range e.Dir {
 		if err := resetutil.CleanDir(dir); err != nil {
@@ -95,6 +107,7 @@ func (e *ExtraClean) CleanDir() error {
 	return nil
 }
 
+// CleanIP is the function to clean extra ips
 func (e *ExtraClean) CleanIP() error {
 	if len(e.Ips) == 0 {
 		return nil
@@ -123,6 +136,7 @@ func (e *ExtraClean) CleanIP() error {
 	return nil
 }
 
+// AddDirToClean is the function to add dir to clean list
 func (e *ExtraClean) AddDirToClean(dir string) {
 	// unique e.Dir
 	for _, d := range e.Dir {
@@ -133,6 +147,7 @@ func (e *ExtraClean) AddDirToClean(dir string) {
 	e.Dir = append(e.Dir, dir)
 }
 
+// AddFileToClean is the function to add file to clean list
 func (e *ExtraClean) AddFileToClean(file string) {
 	// unique e.File
 	for _, f := range e.File {
@@ -143,6 +158,7 @@ func (e *ExtraClean) AddFileToClean(file string) {
 	e.File = append(e.File, file)
 }
 
+// AddIPToClean is the function to add ip to clean list
 func (e *ExtraClean) AddIPToClean(ip string) {
 	// unique e.Ips
 	for _, i := range e.Ips {
@@ -153,8 +169,10 @@ func (e *ExtraClean) AddIPToClean(ip string) {
 	e.Ips = append(e.Ips, ip)
 }
 
+// CleanPhases is the function to clean extra files and dirs
 type CleanPhases []CleanPhase
 
+// DefaultCleanPhases is the default clean phases
 func DefaultCleanPhases() CleanPhases {
 	return CleanPhases{
 		CleanKubeletPhase(),
@@ -166,6 +184,7 @@ func DefaultCleanPhases() CleanPhases {
 	}
 }
 
+// CleanCertPhase is the function to clean all phases
 func CleanCertPhase() CleanPhase {
 	return CleanPhase{
 		Name:      "cert",
@@ -178,6 +197,7 @@ func CleanCertPhase() CleanPhase {
 	}
 }
 
+// CleanManifestsPhase is the function to clean manifests
 func CleanManifestsPhase() CleanPhase {
 	return CleanPhase{
 		Name:      "manifests",
@@ -193,6 +213,7 @@ func CleanManifestsPhase() CleanPhase {
 	}
 }
 
+// CleanContainerPhase is the function to clean container
 func CleanContainerPhase() CleanPhase {
 	return CleanPhase{
 		Name:      "container",
@@ -200,16 +221,18 @@ func CleanContainerPhase() CleanPhase {
 	}
 }
 
+// CleanKubeletPhase is the function to clean kubelet
 func CleanKubeletPhase() CleanPhase {
 	return CleanPhase{
 		Name:      "kubelet",
-		CleanFunc: KubeletClean,
+		CleanFunc: KubeletCleanBin,
 		extra: ExtraClean{
 			Dir: []string{utils.KubeletConfigPath},
 		},
 	}
 }
 
+// CleanContainerRuntimePhase is the function to clean container runtime
 func CleanContainerRuntimePhase() CleanPhase {
 	return CleanPhase{
 		Name:      "containerRuntime",
@@ -217,6 +240,7 @@ func CleanContainerRuntimePhase() CleanPhase {
 	}
 }
 
+// CleanExtraPhase is the function to clean extra files and dirs
 func CleanExtraPhase() CleanPhase {
 	return CleanPhase{
 		Name:      "extra",

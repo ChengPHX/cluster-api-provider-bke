@@ -72,6 +72,7 @@ var (
 	V121, _   = semver.ParseTolerant("v1.21")
 )
 
+// NewRunKubeletCommand 改为采用二进制方式部署，这里待删除
 func NewRunKubeletCommand() *RunKubeletCommand {
 	return &RunKubeletCommand{
 		ContainerRuntime: "containerd",
