@@ -31,8 +31,10 @@ import (
 	bkesource "gitee.com/openfuyao/bkecommon/source"
 )
 
-var (
+const (
 	hostArch = runtime.GOARCH
+	// IPIndex is the index of the IP address in the service subnet
+	IPIndex = 10
 )
 
 // installContainerdCommand used to install and configure containerd in the target cluster node
@@ -70,6 +72,50 @@ func (k *KubeadmPlugin) installContainerdCommand() error {
 	if _, err := cp.Execute(command); err != nil {
 		return errors.Wrap(err, "failed to run containerd plugin")
 	}
+	return nil
+}
+
+// installKubeletCommand used to install kubelet in the target cluster node
+func (k *KubeadmPlugin) installKubeletCommand() error {
+	cfg := bkeinit.BkeConfig(*k.boot.BkeConfig)
+	k8sVersion := cfg.Cluster.KubernetesVersion
+	kubeletUrl := bkesource.GetCustomDownloadPath(cfg.YumRepo())
+	kubelet := fmt.Sprintf("kubelet-%s-%s", k8sVersion, hostArch)
+	kubeletUrl = fmt.Sprintf("%s/%s", kubeletUrl, kubelet)
+	log.Infof("kubelet download url: %s", kubeletUrl)
+
+	_, svcSubNet, err := net.ParseCIDR(cfg.Cluster.Networking.ServiceSubnet)
+	if err != nil {
+		return err
+	}
+	clusterDNSIP, err := pkiutil.GetIndexedIP(svcSubNet, IPIndex)
+
+	command := []string{
+		kubeletPlugin.Name,
+		fmt.Sprintf("phase=%s", utils.InitControlPlane), // 待删除参数
+		fmt.Sprintf("clusterDNSIP=%s", clusterDNSIP.String()),
+		fmt.Sprintf("certificatesDir=%s", cfg.Cluster.CertificatesDir),
+		fmt.Sprintf("clusterDNSDomain=%s", cfg.Cluster.Networking.DNSDomain),
+		fmt.Sprintf("kubernetesVersion=%s", cfg.Cluster.KubernetesVersion),
+		fmt.Sprintf("manifestDir=%s", cfg.Cluster.Kubelet.ManifestsDir),
+		fmt.Sprintf("hostIP=%s", k.boot.HostIP),
+		fmt.Sprintf("imageRepo=%s", cfg.ImageRepo()),
+		fmt.Sprintf("hostName=%s", k.boot.HostName),
+		fmt.Sprintf("extraArgs=%s", getKubeletExtraArgs(k.boot)),
+		fmt.Sprintf("extraVolumes=%s", getKubeletExtraVolumes(k.boot)),
+		fmt.Sprintf("dataRootDir=%s", getKubeletDataRootDir(k.boot)),
+		fmt.Sprintf("providerID=%s", generateProviderID(k.clusterName, k.boot.HostIP)),
+		fmt.Sprintf("cgroupDriver=%s", getKubeletCgroupDriver(k.boot)),
+		"rename=kubelet",
+		"saveto=/usr/bin",
+		"chmod=755",
+		fmt.Sprintf("url=%s", kubeletUrl),
+	}
+	kp := kubeletPlugin.New(k.k8sClient, k.exec)
+	if _, err := kp.Execute(command); err != nil {
+		return errors.Wrap(err, "failed to run kubelet plugin, when install kubelet")
+	}
+
 	return nil
 }
 
@@ -151,7 +197,7 @@ func (k *KubeadmPlugin) initControlPlaneManifestCommand() error {
 	return nil
 }
 
-// initControlPlaneKubeletCommand used to run kubelet
+// initControlPlaneKubeletCommand used to run kubelet  kubelet安装方式改为二进制部署，这里待删除
 func (k *KubeadmPlugin) initControlPlaneKubeletCommand() error {
 	cfg := bkeinit.BkeConfig(*k.boot.BkeConfig)
 
@@ -159,29 +205,29 @@ func (k *KubeadmPlugin) initControlPlaneKubeletCommand() error {
 	if err != nil {
 		return err
 	}
-	clusterDNSIP, err := pkiutil.GetIndexedIP(svcSubnet, 10)
+	clusterDNSIP, err := pkiutil.GetIndexedIP(svcSubnet, IPIndex)
 
 	command := []string{
+		fmt.Sprintf("hostName=%s", k.boot.HostName),
 		kubeletPlugin.Name,
 		fmt.Sprintf("phase=%s", utils.InitControlPlane),
 		fmt.Sprintf("certificatesDir=%s", cfg.Cluster.CertificatesDir),
+		fmt.Sprintf("dataRootDir=%s", getKubeletDataRootDir(k.boot)),
 		fmt.Sprintf("clusterDNSDomain=%s", cfg.Cluster.Networking.DNSDomain),
 		fmt.Sprintf("clusterDNSIP=%s", clusterDNSIP.String()),
 		fmt.Sprintf("kubernetesVersion=%s", cfg.Cluster.KubernetesVersion),
 		fmt.Sprintf("manifestDir=%s", cfg.Cluster.Kubelet.ManifestsDir),
 		fmt.Sprintf("imageRepo=%s", cfg.ImageRepo()),
-		fmt.Sprintf("hostName=%s", k.boot.HostName),
+		"generateKubeletConfig=true",
 		fmt.Sprintf("hostIP=%s", k.boot.HostIP),
 		fmt.Sprintf("extraArgs=%s", getKubeletExtraArgs(k.boot)),
 		fmt.Sprintf("extraVolumes=%s", getKubeletExtraVolumes(k.boot)),
 		fmt.Sprintf("providerID=%s", generateProviderID(k.clusterName, k.boot.HostIP)),
-		fmt.Sprintf("dataRootDir=%s", getKubeletDataRootDir(k.boot)),
-		"generateKubeletConfig=true",
 		fmt.Sprintf("cgroupDriver=%s", getKubeletCgroupDriver(k.boot)),
 	}
 	kp := kubeletPlugin.New(k.k8sClient, k.exec)
 	if _, err := kp.Execute(command); err != nil {
-		return errors.Wrap(err, "failed to run kubelet plugin")
+		return errors.Wrap(err, "failed to run kubelet plugin when init control plane")
 	}
 
 	return nil
@@ -213,27 +259,27 @@ func (k *KubeadmPlugin) joinWorkerCertCommand() error {
 	return nil
 }
 
-// joinWorkerKubeletCommand used to run kubelet
+// joinWorkerKubeletCommand used to run kubelet  kubelet安装方式改为二进制部署，这里待删除
 func (k *KubeadmPlugin) joinWorkerKubeletCommand() error {
 	cfg := bkeinit.BkeConfig(*k.boot.BkeConfig)
 	_, svcSubnet, err := net.ParseCIDR(cfg.Cluster.Networking.ServiceSubnet)
 	if err != nil {
 		return err
 	}
-	clusterDNSIP, err := pkiutil.GetIndexedIP(svcSubnet, 10)
+	clusterDNSIP, err := pkiutil.GetIndexedIP(svcSubnet, IPIndex)
 	command := []string{
+		fmt.Sprintf("imageRepo=%s", cfg.ImageRepo()),
 		kubeletPlugin.Name,
 		fmt.Sprintf("phase=%s", utils.JoinWorker),
 		fmt.Sprintf("certificatesDir=%s", cfg.Cluster.CertificatesDir),
+		fmt.Sprintf("hostIP=%s", k.boot.HostIP),
 		fmt.Sprintf("clusterDNSDomain=%s", cfg.Cluster.Networking.DNSDomain),
 		fmt.Sprintf("clusterDNSIP=%s", clusterDNSIP.String()),
+		fmt.Sprintf("extraVolumes=%s", getKubeletExtraVolumes(k.boot)),
 		fmt.Sprintf("kubernetesVersion=%s", cfg.Cluster.KubernetesVersion),
 		fmt.Sprintf("manifestDir=%s", cfg.Cluster.Kubelet.ManifestsDir),
-		fmt.Sprintf("imageRepo=%s", cfg.ImageRepo()),
 		fmt.Sprintf("hostName=%s", k.boot.HostName),
-		fmt.Sprintf("hostIP=%s", k.boot.HostIP),
 		fmt.Sprintf("extraArgs=%s", getKubeletExtraArgs(k.boot)),
-		fmt.Sprintf("extraVolumes=%s", getKubeletExtraVolumes(k.boot)),
 		fmt.Sprintf("providerID=%s", generateProviderID(k.clusterName, k.boot.HostIP)),
 		fmt.Sprintf("dataRootDir=%s", getKubeletDataRootDir(k.boot)),
 		"generateKubeletConfig=true",
@@ -299,14 +345,14 @@ func (k *KubeadmPlugin) joinControlPlaneManifestCommand() error {
 	return nil
 }
 
-// joinControlPlaneKubeletCommand used to run kubelet join control plane
+// joinControlPlaneKubeletCommand used to run kubelet join control plane   kubelet安装方式改为二进制部署，这里待删除
 func (k *KubeadmPlugin) joinControlPlaneKubeletCommand() error {
 	cfg := bkeinit.BkeConfig(*k.boot.BkeConfig)
 	_, svcSubnet, err := net.ParseCIDR(cfg.Cluster.Networking.ServiceSubnet)
 	if err != nil {
 		return err
 	}
-	clusterDNSIP, err := pkiutil.GetIndexedIP(svcSubnet, 10)
+	clusterDNSIP, err := pkiutil.GetIndexedIP(svcSubnet, IPIndex)
 	command := []string{
 		kubeletPlugin.Name,
 		fmt.Sprintf("phase=%s", utils.JoinControlPlane),
@@ -350,13 +396,14 @@ func (k *KubeadmPlugin) upgradeControlPlaneManifestCommand(scopes ...string) err
 	return nil
 }
 
+// kubelet安装方式改为二进制部署，这里待删除
 func (k *KubeadmPlugin) upgradeKubeletCommand(phase string) error {
 	cfg := bkeinit.BkeConfig(*k.boot.BkeConfig)
 	_, svcSubnet, err := net.ParseCIDR(cfg.Cluster.Networking.ServiceSubnet)
 	if err != nil {
 		return err
 	}
-	clusterDNSIP, err := pkiutil.GetIndexedIP(svcSubnet, 10)
+	clusterDNSIP, err := pkiutil.GetIndexedIP(svcSubnet, IPIndex)
 	command := []string{
 		kubeletPlugin.Name,
 		fmt.Sprintf("phase=%s", phase),
