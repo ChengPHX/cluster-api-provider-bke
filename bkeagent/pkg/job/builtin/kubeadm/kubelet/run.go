@@ -248,6 +248,12 @@ func (kp *kubeletPlugin) Execute(commands []string) ([]string, error) {
 	}
 	// 挂载卷，目前作用不大 待删除
 	config["extraVolumes"] = kp.extraVolumes(config)
+	// rm dataRootDir/cpu_manager_state
+	if err := kp.exec.ExecuteCommand("/bin/sh", "-c", fmt.Sprintf("rm -f %s/cpu_manager_state",
+		config["dataRootDir"])); err != nil {
+		log.Warnf("failed to remove cpu_manager_state, err: %v", err)
+	}
+	_ = mountList()
 
 	// 下载并安装 kubelet 二进制文件
 	if err := kp.downloadAndInstallKubeletBinary(config); err != nil {
@@ -257,6 +263,10 @@ func (kp *kubeletPlugin) Execute(commands []string) ([]string, error) {
 	// 渲染kubelet.service文件
 	if err := kp.renderKubeletService(config); err != nil {
 		return nil, err
+	}
+
+	if err := kp.ensureImages(config); err != nil {
+		return nil, errors.Wrap(err, "failed to ensure images before kubelet start")
 	}
 
 	// 启动kubelet,设置为开机自启动并启动
@@ -274,21 +284,23 @@ func (kp *kubeletPlugin) Execute(commands []string) ([]string, error) {
 		return []string{errorMsg}, fmt.Errorf(errorMsg)
 	}
 	// waite for kubelet start
-	ok, err := isKubeletActive()
+	_, err = isKubeletActive()
 	if err != nil {
 		return nil, err
 	}
-	if !ok {
-		return nil, fmt.Errorf("kubelet start failed")
-	}
+	log.Info("kubelet started successfully")
 	return nil, nil
 }
 
 func (kp *kubeletPlugin) handlerKubeletServiceParam(config map[string]string) map[string]string {
 	param := make(map[string]string)
-	param["kubeconfigPath"] = utils.GetKubeletConfPath()
+	// 空格用于分割参数
+	param["kubeletConfig"] = fmt.Sprintf("%s  ", utils.GetKubeletConfPath())
 	param["hostIP"] = config["hostIP"]
 	param["hostName"] = utils.HostName()
+	// 后续从command中传递
+	param["podInfraContainerImage"] = fmt.Sprintf("%s/kubernetes/pause:%s",
+		strings.TrimRight(config["imageRepo"], "/"), bkeinit.DefaultPauseImageTag)
 
 	extraArgs := strings.Split(config["extraArgs"], ";")
 	extra := ""
@@ -491,11 +503,30 @@ func mountList() [][]string {
 func (kp *kubeletPlugin) ensureImages(config map[string]string) error {
 	repo := config["imageRepo"]
 	clusterVersion := config["kubernetesVersion"]
+	// 镜像路径中增加kubernetes前缀，因为kube-apiserver等 k8s components 静态pod yaml中也使用了kubernetes前缀
+	repo = fmt.Sprintf("%s/kubernetes/", strings.TrimRight(repo, "/"))
 
 	exporter := imagehelper.NewImageExporter(repo, clusterVersion)
 	imageMap, err := exporter.ExportImageMapWithBootStrapPhase(config["phase"])
 	if err != nil {
 		return err
+	}
+
+	switch runtime.DetectRuntime() {
+	case runtime.ContainerRuntimeContainerd:
+		containerdClient, err := containerd.NewContainedClient()
+		if err != nil {
+			return errors.Wrap(err, "failed to create containerd client")
+		}
+		kp.containerd = containerdClient
+	case runtime.ContainerRuntimeDocker:
+		dockerClient, err := docker.NewDockerClient()
+		if err != nil {
+			return errors.Wrap(err, "failed to create docker client")
+		}
+		kp.docker = dockerClient
+	default:
+		return errors.New("unknown container runtime type")
 	}
 
 	for _, image := range imageMap {
@@ -564,6 +595,7 @@ func isKubeletActive() (bool, error) {
 		log.Warnf("failed to get unit property: %v", err)
 		return false, fmt.Errorf("failed to get unit property: %v", err)
 	}
+	log.Infof("get kubelet service ActiveState by dbus: %v", prop.Value.Value())
 
 	// 检查是否为 "active"
 	return prop.Value.Value() == "active", nil

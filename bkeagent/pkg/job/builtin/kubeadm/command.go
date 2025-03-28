@@ -24,7 +24,6 @@ import (
 	"gitee.com/openfuyao/bkeagent/utils/log"
 	"gitee.com/openfuyao/bkeagent/utils/mfutil"
 	"gitee.com/openfuyao/bkeagent/utils/pkiutil"
-	"gitee.com/openfuyao/bkecommon/cluster/imagehelper"
 	bkeinit "gitee.com/openfuyao/bkecommon/cluster/initialize"
 	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
 	bkevalidte "gitee.com/openfuyao/bkecommon/cluster/validation"
@@ -48,10 +47,9 @@ func (k *KubeadmPlugin) installContainerdCommand() error {
 	containerd = strings.ReplaceAll(containerd, "{.arch}", hostArch)
 	url := fmt.Sprintf("%s/%s", baseUrl, containerd)
 	repo := cfg.ImageRepo()
-	k8sVersion := cfg.Cluster.KubernetesVersion
-	exporter := imagehelper.NewImageExporter(repo, k8sVersion)
-	imageMap, _ := exporter.ExportImageMap()
-	sandboxImage := imageMap[bkeinit.DefaultPauseImageName]
+	// 后续写在common中
+	sandboxImage := fmt.Sprintf("%s/kubernetes/pause:%s", strings.TrimRight(repo, "/"),
+		bkeinit.DefaultPauseImageTag)
 	dataRoot := bkeinit.DefaultCRIContainerdDataRootDir
 	if cfg.Cluster.ContainerRuntime.Param != nil {
 		if v, ok := cfg.Cluster.ContainerRuntime.Param["data-root"]; ok {
