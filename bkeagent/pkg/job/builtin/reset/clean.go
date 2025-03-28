@@ -84,12 +84,10 @@ func KubeletCleanBin(cfg *bkev1beta1.BKEConfig, extra ExtraClean) error {
 	}
 
 	rootDir := bkeinit.DefaultKubeletRootDir
-	// remove kubelet pki dir
-	extra.AddDirToClean(rootDir + "/pki")
 	// remove kubelet config dir
 	extra.AddDirToClean(rootDir)
-	extra.AddDirToClean(utils.KubeletSavePath)
-	extra.AddDirToClean(utils.GetKubeletServicePath())
+	extra.AddFileToClean(utils.KubeletSavePath)
+	extra.AddFileToClean(utils.GetKubeletServicePath())
 
 	// remove cni config file
 	extra.AddFileToClean("/etc/cni/net.d/10-calico.conflist")
@@ -234,6 +232,39 @@ func KubeletClean(cfg *bkev1beta1.BKEConfig, extra ExtraClean) error {
 	return extra.CleanAll()
 }
 
+// ContainerCleanDocker 卸载docker容器的pod
+func ContainerCleanDocker(extra ExtraClean) error {
+	var (
+		err error
+		out string
+	)
+	out, err = extra.ExecuteCommandWithOutput("/bin/sh", "-c", dockerListContainers)
+	if err != nil {
+		log.Warnf("list containers failed: %s , err:%s", out, err)
+		return nil
+	}
+	pods := strings.Fields(out)
+	for _, pod := range pods {
+		out, err = extra.ExecuteCommandWithOutput("/bin/sh", "-c", dockerStopContainer+" "+pod)
+		if err != nil {
+			log.Warnf("stop container failed: %s , err:%s", out, err)
+		} else {
+			out, err = extra.ExecuteCommandWithOutput("/bin/sh", "-c", dockerRemoveContainer+" "+pod)
+			if err != nil {
+				log.Warnf("remove container failed: %s , err:%s", out, err)
+			}
+		}
+		if err != nil {
+			out, err = extra.ExecuteCommandWithOutput("/bin/sh", "-c", dockerForceRemovePod+" "+pod)
+			if err != nil {
+				log.Warnf("force remove container failed: %s , err:%s", out, err)
+			}
+		}
+	}
+	return nil
+}
+
+// ContainerClean 卸载容器
 func ContainerClean(cfg *bkev1beta1.BKEConfig, extra ExtraClean) error {
 	log.Infof("Clean containers")
 
@@ -244,29 +275,7 @@ func ContainerClean(cfg *bkev1beta1.BKEConfig, extra ExtraClean) error {
 	// remove all containers in k8s.io namespace
 	switch runtime.DetectRuntime() {
 	case runtime.ContainerRuntimeDocker:
-		out, err = extra.ExecuteCommandWithOutput("/bin/sh", "-c", dockerListContainers)
-		if err != nil {
-			log.Warnf("list containers failed: %s , err:%s", out, err)
-			return nil
-		}
-		pods := strings.Fields(out)
-		for _, pod := range pods {
-			out, err = extra.ExecuteCommandWithOutput("/bin/sh", "-c", dockerStopContainer+" "+pod)
-			if err != nil {
-				log.Warnf("stop container failed: %s , err:%s", out, err)
-			} else {
-				out, err = extra.ExecuteCommandWithOutput("/bin/sh", "-c", dockerRemoveContainer+" "+pod)
-				if err != nil {
-					log.Warnf("remove container failed: %s , err:%s", out, err)
-				}
-			}
-			if err != nil {
-				out, err = extra.ExecuteCommandWithOutput("/bin/sh", "-c", dockerForceRemovePod+" "+pod)
-				if err != nil {
-					log.Warnf("force remove container failed: %s , err:%s", out, err)
-				}
-			}
-		}
+		return ContainerCleanDocker(extra)
 	case runtime.ContainerRuntimeContainerd:
 		out, err = extra.ExecuteCommandWithOutput("/bin/sh", "-c", crictlListContainers)
 		if err != nil {
@@ -298,32 +307,6 @@ func ContainerClean(cfg *bkev1beta1.BKEConfig, extra ExtraClean) error {
 		log.Error("unsupported container runtime, skip remove containers")
 		return nil
 	}
-
-	//after remove all containers, umount all mount points again
-
-	//get kubelet root dir
-	rootDir := bkeinit.DefaultKubeletRootDir
-	if cfg.Cluster.Kubelet != nil && cfg.Cluster.Kubelet.ExtraVolumes != nil {
-		for _, v := range cfg.Cluster.Kubelet.ExtraVolumes {
-			if v.Name == "kubelet-root-dir" {
-				rootDir = v.HostPath
-				break
-			}
-		}
-	}
-
-	// unmount all mount points
-	if err := resetutil.UnmountKubeletDirectory(rootDir); err != nil {
-		log.Warnf("umount kubelet directory failed: %v", err)
-	}
-
-	cmd := fmt.Sprintf("for m in $(sudo tac /proc/mounts | sudo awk '{print $2}'|sudo grep %s | grep -v %s);do   sudo umount $m||true;   done", rootDir, rootDir)
-	// 使用命令再来一次
-	out, err = extra.ExecuteCommandWithCombinedOutput("/bin/sh", "-c", cmd)
-	if err != nil {
-		log.Warnf("umount kubelet directory failed: %s, %v", out, err)
-	}
-	extra.AddDirToClean(rootDir)
 	return extra.CleanAll()
 }
 
