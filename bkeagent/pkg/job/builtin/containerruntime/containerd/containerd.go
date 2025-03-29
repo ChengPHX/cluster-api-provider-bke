@@ -2,11 +2,6 @@ package containerd
 
 import (
 	"archive/tar"
-	econd "gitee.com/openfuyao/bkeagent/pkg/executor/containerd"
-	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
-	"gitee.com/openfuyao/bkeagent/pkg/job/builtin/plugin"
-	"gitee.com/openfuyao/bkeagent/utils"
-	"gitee.com/openfuyao/bkeagent/utils/log"
 	"compress/gzip"
 	_ "embed"
 	"fmt"
@@ -17,6 +12,12 @@ import (
 	"path/filepath"
 	"strings"
 	"text/template"
+
+	econd "gitee.com/openfuyao/bkeagent/pkg/executor/containerd"
+	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
+	"gitee.com/openfuyao/bkeagent/pkg/job/builtin/plugin"
+	"gitee.com/openfuyao/bkeagent/utils"
+	"gitee.com/openfuyao/bkeagent/utils/log"
 )
 
 const Name = "InstallContainerd"
@@ -25,7 +26,7 @@ var (
 	//go:embed config.toml
 	configToml              string
 	defaultRepo             = fmt.Sprintf("%s:%s", utils.DefaultImageRepo, utils.DefaultImageRepoPort)
-	defaultSandbox          = fmt.Sprintf("%s/kubernetes/%s", defaultRepo, "pause:3.8")
+	defaultSandbox          = fmt.Sprintf("%s/kubernetes/%s", defaultRepo, "pause:3.9")
 	defaultRuntime          = "runc"
 	defaultInstallDirectory = "/"
 	defaultDataRoot         = "/var/lib/containerd"

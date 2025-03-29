@@ -5,11 +5,12 @@ After=containerd.service
 
 [Service]
 ExecStart=/usr/bin/kubelet --hostname-override={{ .hostName }}  \
-    --v=5 --kubeconfig={{ .kubeconfigPath }} \
+    --v=5 --config={{ .kubeletConfig }}  
 {{- if ne .extraArgs ""  }}
     {{- .extraArgs }} \
 {{- end }}
     --container-runtime-endpoint={{ .runtimeEndpoint }} \
+    --pod-infra-container-image={{ .podInfraContainerImage }} \
     --kubeconfig=/etc/kubernetes/admin.conf --node-ip={{ .hostIP }}
 Restart=always
 StartLimitInterval=0
