@@ -57,21 +57,42 @@ const (
 	KubeletConfigPath = "/var/lib/kubelet"
 
 	// KubeletConfigFileName is the name of the configuration file for the kubelet.
-	KubeletConfigFileName = "kubelet-config.yaml"
+	KubeletConfigFileName = "config.yaml"
 
 	// KubernetesDir is the path where the kubernetes stores the configuration data.
 	KubernetesDir = "/etc/kubernetes"
 
 	//KubeletScriptName kubelet sh name
 	KubeletScriptName = "kubelet.sh"
+
+	// SystemdDir systemd dir
+	SystemdDir = "/etc/systemd/system"
+	// KubeletServiceUnitName kubelet service unit name
+	KubeletServiceUnitName = "kubelet.service"
+	// KubeletSavePath kubelet save path
+	KubeletSavePath = "/usr/bin/kubelet"
 )
 
+const (
+	// RwxRxRx is the permission of the directory
+	RwxRxRx = 0755
+	// RwRR is the permission of the file
+	RwRR = 0644
+)
+
+// GetKubeletConfPath get kubelet conf path
 func GetKubeletConfPath() string {
-	return filepath.Join(KubernetesDir, KubeletConfigFileName)
+	return filepath.Join(KubeletConfigPath, KubeletConfigFileName)
 }
 
+// GetKubeletScriptPath get kubelet script path
 func GetKubeletScriptPath() string {
 	return filepath.Join(KubernetesDir, KubeletScriptName)
+}
+
+// GetKubeletServicePath get kubelet service path
+func GetKubeletServicePath() string {
+	return filepath.Join(SystemdDir, KubeletServiceUnitName)
 }
 
 var (

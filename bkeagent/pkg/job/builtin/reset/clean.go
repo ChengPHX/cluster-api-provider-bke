@@ -1,6 +1,12 @@
 package reset
 
 import (
+	"fmt"
+	"strings"
+
+	"github.com/blang/semver/v4"
+	"github.com/pkg/errors"
+
 	"gitee.com/openfuyao/bkeagent/utils"
 	"gitee.com/openfuyao/bkeagent/utils/httprepo"
 	"gitee.com/openfuyao/bkeagent/utils/log"
@@ -10,10 +16,6 @@ import (
 	bkev1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
 	bkeinit "gitee.com/openfuyao/bkecommon/cluster/initialize"
 	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
-	"fmt"
-	"github.com/blang/semver/v4"
-	"github.com/pkg/errors"
-	"strings"
 )
 
 const (
@@ -72,6 +74,53 @@ func CertClean(cfg *bkev1beta1.BKEConfig, extra ExtraClean) error {
 	return extra.CleanAll()
 }
 
+// KubeletCleanBin 删除systemd部署的kubelet
+func KubeletCleanBin(cfg *bkev1beta1.BKEConfig, extra ExtraClean) error {
+	log.Infof("Clean kubelet install by systemd")
+	cmd := "systemctl stop kubelet && systemctl disable kubelet"
+	out, err := extra.ExecuteCommandWithCombinedOutput("/bin/sh", "-c", cmd)
+	if err != nil {
+		log.Warnf("umount kubelet directory failed: %s, %v", out, err)
+	}
+
+	rootDir := bkeinit.DefaultKubeletRootDir
+	// remove kubelet config dir
+	extra.AddDirToClean(rootDir)
+	extra.AddFileToClean(utils.KubeletSavePath)
+	extra.AddFileToClean(utils.GetKubeletServicePath())
+
+	// remove cni config file
+	extra.AddFileToClean("/etc/cni/net.d/10-calico.conflist")
+
+	value, ok := cfg.CustomExtra["allInOne"]
+	allInOneFlag := ok && value == "true"
+	// remove kubelet volume dir
+	for _, dir := range utils.RunKubeletPreCreateDirs {
+		// 现在先不要删，放到额外清理里面
+		if dir == "/etc/kubernetes" {
+			continue
+		}
+		// 跳过网络配置目录，这个目录在ubuntu-server上面是不存在的
+		if dir == "/etc/sysconfig/network-scripts" {
+			continue
+		}
+		// don't remove cni dir for containerd aready installed
+		if dir == "/var/lib/cni" || dir == "/etc/cni" || dir == "/opt/cni" {
+			if allInOneFlag {
+				continue
+			}
+			if runtime.DetectRuntime() == runtime.ContainerRuntimeContainerd {
+				continue
+			}
+			continue
+		}
+		extra.AddDirToClean(dir)
+	}
+
+	return extra.CleanAll()
+}
+
+// KubeletClean 卸载kubelet  待删除
 func KubeletClean(cfg *bkev1beta1.BKEConfig, extra ExtraClean) error {
 	log.Infof("Clean kubelet")
 
@@ -183,6 +232,39 @@ func KubeletClean(cfg *bkev1beta1.BKEConfig, extra ExtraClean) error {
 	return extra.CleanAll()
 }
 
+// ContainerCleanDocker 卸载docker容器的pod
+func ContainerCleanDocker(extra ExtraClean) error {
+	var (
+		err error
+		out string
+	)
+	out, err = extra.ExecuteCommandWithOutput("/bin/sh", "-c", dockerListContainers)
+	if err != nil {
+		log.Warnf("list containers failed: %s , err:%s", out, err)
+		return nil
+	}
+	pods := strings.Fields(out)
+	for _, pod := range pods {
+		out, err = extra.ExecuteCommandWithOutput("/bin/sh", "-c", dockerStopContainer+" "+pod)
+		if err != nil {
+			log.Warnf("stop container failed: %s , err:%s", out, err)
+		} else {
+			out, err = extra.ExecuteCommandWithOutput("/bin/sh", "-c", dockerRemoveContainer+" "+pod)
+			if err != nil {
+				log.Warnf("remove container failed: %s , err:%s", out, err)
+			}
+		}
+		if err != nil {
+			out, err = extra.ExecuteCommandWithOutput("/bin/sh", "-c", dockerForceRemovePod+" "+pod)
+			if err != nil {
+				log.Warnf("force remove container failed: %s , err:%s", out, err)
+			}
+		}
+	}
+	return nil
+}
+
+// ContainerClean 卸载容器
 func ContainerClean(cfg *bkev1beta1.BKEConfig, extra ExtraClean) error {
 	log.Infof("Clean containers")
 
@@ -193,29 +275,7 @@ func ContainerClean(cfg *bkev1beta1.BKEConfig, extra ExtraClean) error {
 	// remove all containers in k8s.io namespace
 	switch runtime.DetectRuntime() {
 	case runtime.ContainerRuntimeDocker:
-		out, err = extra.ExecuteCommandWithOutput("/bin/sh", "-c", dockerListContainers)
-		if err != nil {
-			log.Warnf("list containers failed: %s , err:%s", out, err)
-			return nil
-		}
-		pods := strings.Fields(out)
-		for _, pod := range pods {
-			out, err = extra.ExecuteCommandWithOutput("/bin/sh", "-c", dockerStopContainer+" "+pod)
-			if err != nil {
-				log.Warnf("stop container failed: %s , err:%s", out, err)
-			} else {
-				out, err = extra.ExecuteCommandWithOutput("/bin/sh", "-c", dockerRemoveContainer+" "+pod)
-				if err != nil {
-					log.Warnf("remove container failed: %s , err:%s", out, err)
-				}
-			}
-			if err != nil {
-				out, err = extra.ExecuteCommandWithOutput("/bin/sh", "-c", dockerForceRemovePod+" "+pod)
-				if err != nil {
-					log.Warnf("force remove container failed: %s , err:%s", out, err)
-				}
-			}
-		}
+		return ContainerCleanDocker(extra)
 	case runtime.ContainerRuntimeContainerd:
 		out, err = extra.ExecuteCommandWithOutput("/bin/sh", "-c", crictlListContainers)
 		if err != nil {
@@ -247,32 +307,6 @@ func ContainerClean(cfg *bkev1beta1.BKEConfig, extra ExtraClean) error {
 		log.Error("unsupported container runtime, skip remove containers")
 		return nil
 	}
-
-	//after remove all containers, umount all mount points again
-
-	//get kubelet root dir
-	rootDir := bkeinit.DefaultKubeletRootDir
-	if cfg.Cluster.Kubelet != nil && cfg.Cluster.Kubelet.ExtraVolumes != nil {
-		for _, v := range cfg.Cluster.Kubelet.ExtraVolumes {
-			if v.Name == "kubelet-root-dir" {
-				rootDir = v.HostPath
-				break
-			}
-		}
-	}
-
-	// unmount all mount points
-	if err := resetutil.UnmountKubeletDirectory(rootDir); err != nil {
-		log.Warnf("umount kubelet directory failed: %v", err)
-	}
-
-	cmd := fmt.Sprintf("for m in $(sudo tac /proc/mounts | sudo awk '{print $2}'|sudo grep %s | grep -v %s);do   sudo umount $m||true;   done", rootDir, rootDir)
-	// 使用命令再来一次
-	out, err = extra.ExecuteCommandWithCombinedOutput("/bin/sh", "-c", cmd)
-	if err != nil {
-		log.Warnf("umount kubelet directory failed: %s, %v", out, err)
-	}
-	extra.AddDirToClean(rootDir)
 	return extra.CleanAll()
 }
 

@@ -824,10 +824,8 @@ func (ep *EnvPlugin) downloadContainerd(lowLevelRuntime string, insecureRegistri
 		cfg := bkeinit.BkeConfig(*ep.bkeConfig)
 		baseUrl := bkesource.GetCustomDownloadPath(cfg.YumRepo())
 		repo := cfg.ImageRepo()
-		k8sVersion := cfg.Cluster.KubernetesVersion
-		exporter := imagehelper.NewImageExporter(repo, k8sVersion)
-		imageMap, _ := exporter.ExportImageMap()
-		sandboxImage := imageMap[bkeinit.DefaultPauseImageName]
+		sandboxImage := fmt.Sprintf("%s/kubernetes/pause:%s", strings.TrimRight(repo, "/"),
+			bkeinit.DefaultPauseImageTag)
 
 		gzName := cfg.CustomExtra["containerd"]
 		gzName = strings.ReplaceAll(gzName, "{.arch}", goruntime.GOARCH)
