@@ -723,7 +723,7 @@ func (ep *EnvPlugin) initDNS() error {
 func exportImageList(cfg *bkev1beta1.BKEConfig) []string {
 	var images []string
 	conf := bkeinit.BkeConfig(*cfg)
-	repo := conf.ImageRepo()
+	repo := fmt.Sprintf("%s/kubernetes/", strings.TrimRight(conf.ImageRepo(), "/"))
 	k8sVersion := cfg.Cluster.KubernetesVersion
 
 	exporter := imagehelper.NewImageExporter(repo, k8sVersion)
@@ -740,11 +740,9 @@ func exportImageList(cfg *bkev1beta1.BKEConfig) []string {
 	if err != nil {
 		return images
 	}
-	// worker only need kubelet and containerd plugin, other image reuse nodes kubelet
+	// worker do not need to pull images
 	if cNode.IsWorker() {
-		imageMap, _ := exporter.ExportImageMap()
-		kubeletImage := imageMap[bkeinit.DefaultKubeletImageName]
-		return []string{kubeletImage}
+		return []string{}
 	}
 	return images
 }
