@@ -140,45 +140,49 @@ func (pc *PhaseContext) WatchBKEClusterStatus() {
 	pausedTicker := time.NewTicker(10 * time.Second)
 	defer pausedTicker.Stop()
 
+	if pc.BKECluster == nil {
+		pc.Log.Error("", "BKECluster is nil, cannot watch status")
+		return
+	}
+
+	pc.mux.Lock()
+	defer pc.mux.Unlock()
 	bkeCluster := pc.BKECluster.DeepCopy()
-
-	for {
-		select {
-		case <-refreshTicker.C:
-			cluster, err := pc.GetNewestBKECluster()
-			if err != nil {
-				return
-			}
-			bkeCluster = cluster
-
-		case <-pausedTicker.C:
-			v, ok := annotation.HasAnnotation(bkeCluster, annotation.BKEClusterPauseAnnotationKey)
-			flag := ok && v == "true"
-			// 外部设置了暂停但是，还在运行phase，给个日志提示下吧
-			if bkeCluster.Spec.Pause && !flag {
-				// get running phase
-				for _, phase := range bkeCluster.Status.PhaseStatus {
-					if phase.Status == bkev1beta1.PhaseRunning {
-						pc.Log.Info(constant.PhaseRunningReason, "BKECluster is paused, but phase %q is running, waiting for phase to complete", bkeCluster.Status.Phase)
-					}
-				}
-			}
-
-		case <-pc.Done():
+	select {
+	case <-refreshTicker.C:
+		cluster, err := pc.GetNewestBKECluster()
+		if err != nil {
 			return
-		default:
-			if bkeCluster.DeletionTimestamp != nil && bkeCluster.Status.ClusterStatus != bkev1beta1.ClusterDeleting {
-				// mark bkeCluster as deleting
-				bkeCluster.Status.ClusterStatus = bkev1beta1.ClusterDeleting
-				if err := mergecluster.SyncStatusUntilComplete(pc.Client, bkeCluster); err != nil {
-					pc.Log.Warn(constant.ReconcileErrorReason, "failed to update bkeCluster Status: %v", err)
-				}
+		}
+		bkeCluster = cluster
 
-				pc.Log.Info(constant.ClusterDeletingReason, "BKECluster is deleted, canceling phase context")
-				pc.Cancel()
-				return
+	case <-pausedTicker.C:
+		v, ok := annotation.HasAnnotation(bkeCluster, annotation.BKEClusterPauseAnnotationKey)
+		flag := ok && v == "true"
+		// 外部设置了暂停但是，还在运行phase，给个日志提示下吧
+		if bkeCluster.Spec.Pause && !flag {
+			// get running phase
+			for _, phase := range bkeCluster.Status.PhaseStatus {
+				if phase.Status == bkev1beta1.PhaseRunning {
+					pc.Log.Info(constant.PhaseRunningReason, "BKECluster is paused, but phase %q is running, waiting for phase to complete", bkeCluster.Status.Phase)
+				}
+			}
+		}
+
+	case <-pc.Done():
+		return
+	default:
+		if bkeCluster.DeletionTimestamp != nil && bkeCluster.Status.ClusterStatus != bkev1beta1.ClusterDeleting {
+			// mark bkeCluster as deleting
+			bkeCluster.Status.ClusterStatus = bkev1beta1.ClusterDeleting
+			if err := mergecluster.SyncStatusUntilComplete(pc.Client, bkeCluster); err != nil {
+				pc.Log.Warn(constant.ReconcileErrorReason, "failed to update bkeCluster Status: %v", err)
 			}
 
+			pc.Log.Info(constant.ClusterDeletingReason, "BKECluster is deleted, canceling phase context")
+			pc.Cancel()
+			return
 		}
+
 	}
 }
