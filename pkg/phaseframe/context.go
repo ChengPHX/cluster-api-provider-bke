@@ -164,7 +164,8 @@ func (pc *PhaseContext) WatchBKEClusterStatus() {
 			// get running phase
 			for _, phase := range bkeCluster.Status.PhaseStatus {
 				if phase.Status == bkev1beta1.PhaseRunning {
-					pc.Log.Info(constant.PhaseRunningReason, "BKECluster is paused, but phase %q is running, waiting for phase to complete", bkeCluster.Status.Phase)
+					pc.Log.Info(constant.PhaseRunningReason, "BKECluster is paused, but phase %q is running, "+
+						"waiting for phase to complete", bkeCluster.Status.Phase)
 				}
 			}
 		}
