@@ -380,6 +380,20 @@ func (kp *kubeletPlugin) downloadAndInstallKubeletBinary(commandMap map[string]s
 	rename := commandMap["rename"]
 	saveto := commandMap["saveto"]
 	chmod := commandMap["chmod"]
+
+	// 防止提前安装kubelet，再次安装时导致不能正常下载kubelet
+	out, err := kp.exec.ExecuteCommandWithCombinedOutput("sh", "-c", "systemctl stop kubelet")
+	if err != nil {
+		errorMsg := fmt.Sprintf("stop kubelet failed, err: %v, out: %s", err, out)
+		log.Warnf(errorMsg)
+	}
+	cmd := fmt.Sprintf("rm -rf %s", filepath.Join(saveto, rename))
+	out, err = kp.exec.ExecuteCommandWithCombinedOutput("sh", "-c", cmd)
+	if err != nil {
+		errorMsg := fmt.Sprintf("rm kubelet failed, err: %v, out: %s", err, out)
+		log.Warnf(errorMsg)
+	}
+
 	return download.ExecDownload(url, saveto, rename, chmod)
 }
 
