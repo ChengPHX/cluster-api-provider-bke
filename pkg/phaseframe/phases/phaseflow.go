@@ -152,6 +152,7 @@ func (p *PhaseFlow) Execute() (_ ctrl.Result, err error) {
 
 	for _, phase := range p.BKEPhases {
 		p.ctx.Log.NormalLogger.Debugf("waiting phases num: %d", len(phases))
+		p.ctx.Log.NormalLogger.Infof("current phase name: %s", phase.Name())
 
 		if phase.Name().In(phases) {
 			// 移除该phasename从phases中
