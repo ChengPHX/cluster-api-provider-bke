@@ -136,6 +136,12 @@ func (mp *ManifestPlugin) Execute(commands []string) ([]string, error) {
 	if err := mfutil.GenerateManifestYaml(components, mp.bootScope); err != nil {
 		return nil, err
 	}
+
+	// join control plane restart kubelet for start static pod
+	cmd := fmt.Sprintf("if [ -f %s ]; then systemctl restart kubelet; fi", utils.GetKubeletServicePath())
+	if out, err := mp.exec.ExecuteCommandWithCombinedOutput("/usr/bin/sh", "-c", cmd); err != nil {
+		log.Warnf("restart kubelet failed: %s, err: %v", out, err)
+	}
 	return nil, nil
 }
 

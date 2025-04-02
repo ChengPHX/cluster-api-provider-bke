@@ -168,12 +168,12 @@ func (k *KubeadmPlugin) joinControlPlane() error {
 	if err := k.joinControlPlaneCertCommand(); err != nil {
 		return err
 	}
-	// step 2 generate static pod yaml
-	if err := k.joinControlPlaneManifestCommand(); err != nil {
+	// step 2 run kubelet
+	if err := k.installKubeletCommand(); err != nil {
 		return err
 	}
-	// step 3 run kubelet
-	if err := k.installKubeletCommand(); err != nil {
+	// step 3 generate static pod yaml
+	if err := k.joinControlPlaneManifestCommand(); err != nil {
 		return err
 	}
 
