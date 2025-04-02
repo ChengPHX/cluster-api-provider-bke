@@ -4,7 +4,7 @@ go 1.21
 
 require (
 	gitee.com/openfuyao/bkeagent v0.0.1
-	gitee.com/openfuyao/bkecommon v0.0.6
+	gitee.com/openfuyao/bkecommon v0.0.7-0.20250402092805-ed3c2e75355d
 	github.com/blang/semver v3.5.1+incompatible
 	github.com/evanphx/json-patch v5.9.0+incompatible
 	github.com/google/uuid v1.4.0
