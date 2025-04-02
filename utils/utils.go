@@ -134,7 +134,12 @@ func GroupRun(thread int, errFn func(map[interface{}]error), fn func(interface{}
 
 func ClientObjNS(obj client.Object) string {
 	if obj == nil {
-		return ""
+		return "object is nil"
+	}
+	// 检查接口的具体值是否为nil指针
+	v := reflect.ValueOf(obj)
+	if v.Kind() == reflect.Ptr && v.IsNil() {
+		return "obj is nil by reflect"
 	}
 	return fmt.Sprintf("%s/%s", obj.GetNamespace(), obj.GetName())
 }
