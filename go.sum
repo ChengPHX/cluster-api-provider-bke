@@ -13,8 +13,8 @@ cloud.google.com/go/storage v1.0.0/go.mod h1:IhtSnM/ZTZV8YYJWCY8RULGVqBDmpoyjwiy
 dmitri.shuralyov.com/gpu/mtl v0.0.0-20190408044501-666a987793e9/go.mod h1:H6x//7gZCb22OMCxBHrMx7a5I7Hp++hsVxbQ4BYO7hU=
 gitee.com/openfuyao/bkeagent v0.0.1 h1:VTcqxvOtWUl5G7YL4YZGPUhydcCu+treHWzjf6SGglM=
 gitee.com/openfuyao/bkeagent v0.0.1/go.mod h1:nsyLnu5P+QOKjzMmDs1jW/TvRbiUUbEr9DPyHrkUt6k=
-gitee.com/openfuyao/bkecommon v0.0.6 h1:f/iGPY2it+xE/P/CJjlqEXlp2Jw2+meDCl3kzDKHGM0=
-gitee.com/openfuyao/bkecommon v0.0.6/go.mod h1:i1Ey7IkO6pmx4cJYhV6W3vw+y7yTrZIGK5DnKCh0DKs=
+gitee.com/openfuyao/bkecommon v0.0.7 h1:CQkHDvR8PqREs2eJcsWIGlizmG98sV3k3LsisPyjhX0=
+gitee.com/openfuyao/bkecommon v0.0.7/go.mod h1:i1Ey7IkO6pmx4cJYhV6W3vw+y7yTrZIGK5DnKCh0DKs=
 github.com/Azure/go-ansiterm v0.0.0-20210617225240-d185dfc1b5a1 h1:UQHMgLO+TxOElx5B5HZ4hJQsoJ/PvUvKRhJHDQXO8P8=
 github.com/Azure/go-ansiterm v0.0.0-20210617225240-d185dfc1b5a1/go.mod h1:xomTg63KZ2rFqZQzSB4Vz2SUXa1BpHTVz9L5PTmPC4E=
 github.com/BurntSushi/toml v0.3.1 h1:WXkYYl6Yr3qBf1K79EBnL4mak0OimBfB0XUf9Vl28OQ=
