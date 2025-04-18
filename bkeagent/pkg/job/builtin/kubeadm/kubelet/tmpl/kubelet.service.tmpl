@@ -5,7 +5,7 @@ After=containerd.service
 
 [Service]
 ExecStart=/usr/bin/kubelet --hostname-override={{ .hostName }}  \
-    --v=5 --config={{ .kubeletConfig }}  
+    --config={{ .kubeletConfig }}
 {{- if ne .extraArgs ""  }}
     {{- .extraArgs }} \
 {{- end }}
