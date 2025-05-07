@@ -1,20 +1,22 @@
 package env
 
 import (
-	"gitee.com/openfuyao/bkeagent/pkg/crontab"
-	"gitee.com/openfuyao/bkeagent/utils"
-	"gitee.com/openfuyao/bkeagent/utils/log"
-	"gitee.com/openfuyao/bkeagent/utils/runtime"
-	bkeinit "gitee.com/openfuyao/bkecommon/cluster/initialize"
-	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
-	bkesource "gitee.com/openfuyao/bkecommon/source"
-	"github.com/pkg/errors"
-	kerrors "k8s.io/apimachinery/pkg/util/errors"
 	"net"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/pkg/errors"
+	bkeinit "gopkg.openfuyao.cn/bkecommon/cluster/initialize"
+	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
+	bkesource "gopkg.openfuyao.cn/bkecommon/source"
+	kerrors "k8s.io/apimachinery/pkg/util/errors"
+
+	"gopkg.openfuyao.cn/bkeagent/pkg/crontab"
+	"gopkg.openfuyao.cn/bkeagent/utils"
+	"gopkg.openfuyao.cn/bkeagent/utils/log"
+	"gopkg.openfuyao.cn/bkeagent/utils/runtime"
 )
 
 // checkK8sEnv check k8s environment

@@ -1,12 +1,14 @@
 package mfutil
 
 import (
-	"gitee.com/openfuyao/bkeagent/utils"
-	bkev1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
-	bkeinit "gitee.com/openfuyao/bkecommon/cluster/initialize"
-	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
-	bkenet "gitee.com/openfuyao/bkecommon/utils/net"
 	"testing"
+
+	bkev1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+	bkeinit "gopkg.openfuyao.cn/bkecommon/cluster/initialize"
+	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
+	bkenet "gopkg.openfuyao.cn/bkecommon/utils/net"
+
+	"gopkg.openfuyao.cn/bkeagent/utils"
 )
 
 var (

@@ -1,10 +1,11 @@
 package backup
 
 import (
-	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
 	"fmt"
 	"strings"
 	"testing"
+
+	"gopkg.openfuyao.cn/bkeagent/pkg/executor/exec"
 )
 
 func TestBackup(t *testing.T) {

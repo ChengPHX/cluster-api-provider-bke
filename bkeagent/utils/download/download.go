@@ -23,8 +23,8 @@ import (
 
 	"github.com/pkg/errors"
 
-	"gitee.com/openfuyao/bkeagent/utils"
-	"gitee.com/openfuyao/bkeagent/utils/log"
+	"gopkg.openfuyao.cn/bkeagent/utils"
+	"gopkg.openfuyao.cn/bkeagent/utils/log"
 )
 
 const (

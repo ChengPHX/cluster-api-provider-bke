@@ -1,7 +1,7 @@
 package selfupdate
 
 import (
-	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
+	"gopkg.openfuyao.cn/bkeagent/pkg/executor/exec"
 	"testing"
 )
 

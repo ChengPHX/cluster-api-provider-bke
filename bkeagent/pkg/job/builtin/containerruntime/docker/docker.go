@@ -1,16 +1,18 @@
 package docker
 
 import (
-	edocker "gitee.com/openfuyao/bkeagent/pkg/executor/docker"
-	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
-	"gitee.com/openfuyao/bkeagent/pkg/job/builtin/downloader"
-	"gitee.com/openfuyao/bkeagent/pkg/job/builtin/plugin"
-	"gitee.com/openfuyao/bkeagent/utils/httprepo"
-	"gitee.com/openfuyao/bkeagent/utils/log"
 	_ "embed"
 	"fmt"
-	"github.com/pkg/errors"
 	"strings"
+
+	"github.com/pkg/errors"
+
+	edocker "gopkg.openfuyao.cn/bkeagent/pkg/executor/docker"
+	"gopkg.openfuyao.cn/bkeagent/pkg/executor/exec"
+	"gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/downloader"
+	"gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/plugin"
+	"gopkg.openfuyao.cn/bkeagent/utils/httprepo"
+	"gopkg.openfuyao.cn/bkeagent/utils/log"
 )
 
 const Name = "InstallDocker"

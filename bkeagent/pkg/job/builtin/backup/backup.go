@@ -1,15 +1,17 @@
 package backup
 
 import (
-	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
-	"gitee.com/openfuyao/bkeagent/pkg/job/builtin/plugin"
-	"gitee.com/openfuyao/bkeagent/utils"
-	"gitee.com/openfuyao/bkeagent/utils/log"
 	"fmt"
-	"github.com/pkg/errors"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/pkg/errors"
+
+	"gopkg.openfuyao.cn/bkeagent/pkg/executor/exec"
+	"gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/plugin"
+	"gopkg.openfuyao.cn/bkeagent/utils"
+	"gopkg.openfuyao.cn/bkeagent/utils/log"
 )
 
 const (

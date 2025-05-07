@@ -1,16 +1,13 @@
 package docker
 
 import (
-	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
-	"gitee.com/openfuyao/bkeagent/utils"
-	"gitee.com/openfuyao/bkeagent/utils/log"
 	"context"
 	_ "embed"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"github.com/pkg/errors"
-	"k8s.io/apimachinery/pkg/util/wait"
+	"io"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -21,8 +18,12 @@ import (
 	dockerapi "github.com/docker/docker/client"
 	dockerConfig "github.com/docker/docker/daemon/config"
 	specs "github.com/opencontainers/image-spec/specs-go/v1"
-	"io"
-	"os"
+	"github.com/pkg/errors"
+	"k8s.io/apimachinery/pkg/util/wait"
+
+	"gopkg.openfuyao.cn/bkeagent/pkg/executor/exec"
+	"gopkg.openfuyao.cn/bkeagent/utils"
+	"gopkg.openfuyao.cn/bkeagent/utils/log"
 )
 
 type DockerClient interface {

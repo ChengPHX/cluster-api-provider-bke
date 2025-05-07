@@ -2,9 +2,10 @@ package net
 
 import (
 	"fmt"
-	"github.com/stretchr/testify/assert"
 	"net"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
 func TestRemoveRepIP(t *testing.T) {

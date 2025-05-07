@@ -1,8 +1,9 @@
 package mutx
 
 import (
-	"k8s.io/apimachinery/pkg/util/sets"
 	"sync"
+
+	"k8s.io/apimachinery/pkg/util/sets"
 )
 
 // GlobalLocks All operations on the local disk need to be performed sequentially

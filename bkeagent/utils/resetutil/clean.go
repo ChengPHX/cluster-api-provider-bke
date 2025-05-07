@@ -1,12 +1,14 @@
 package resetutil
 
 import (
-	"gitee.com/openfuyao/bkeagent/utils/log"
-	"github.com/pkg/errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"syscall"
+
+	"github.com/pkg/errors"
+
+	"gopkg.openfuyao.cn/bkeagent/utils/log"
 )
 
 // CleanDir removes everything in a directory, but not the directory itself

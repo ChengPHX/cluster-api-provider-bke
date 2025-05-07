@@ -1,9 +1,10 @@
 package containerd
 
 import (
-	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
 	"fmt"
 	"testing"
+
+	"gopkg.openfuyao.cn/bkeagent/pkg/executor/exec"
 )
 
 func TestExecute(t *testing.T) {

@@ -1,9 +1,8 @@
-module gitee.com/openfuyao/bkeagent
+module gopkg.openfuyao.cn/bkeagent
 
 go 1.21
 
 require (
-	gitee.com/openfuyao/bkecommon v0.0.7
 	github.com/blang/semver/v4 v4.0.0
 	github.com/containerd/console v1.0.3
 	github.com/containerd/containerd v1.7.19
@@ -24,6 +23,7 @@ require (
 	golang.org/x/sys v0.18.0
 	google.golang.org/grpc v1.61.0
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1
+	gopkg.openfuyao.cn/bkecommon v0.0.12
 	k8s.io/api v0.28.4
 	k8s.io/apiextensions-apiserver v0.28.4
 	k8s.io/apimachinery v0.28.4

@@ -1,10 +1,11 @@
 package shell
 
 import (
-	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
 	"errors"
 	"fmt"
 	"strings"
+
+	"gopkg.openfuyao.cn/bkeagent/pkg/executor/exec"
 )
 
 type Shell interface {

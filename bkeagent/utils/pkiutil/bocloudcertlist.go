@@ -1,9 +1,11 @@
 package pkiutil
 
 import (
-	"gitee.com/openfuyao/bkeagent/utils"
-	"github.com/pkg/errors"
 	"path/filepath"
+
+	"github.com/pkg/errors"
+
+	"gopkg.openfuyao.cn/bkeagent/utils"
 )
 
 type BocloudCert struct {

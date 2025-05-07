@@ -1,12 +1,14 @@
 package main
 
 import (
-	"gitee.com/openfuyao/bkeagent/pkg/crontab"
-	"gitee.com/openfuyao/bkeagent/utils"
-	"gitee.com/openfuyao/bkeagent/utils/log"
-	bkentp "gitee.com/openfuyao/bkecommon/ntp"
 	"flag"
 	"time"
+
+	bkentp "gopkg.openfuyao.cn/bkecommon/ntp"
+
+	"gopkg.openfuyao.cn/bkeagent/pkg/crontab"
+	"gopkg.openfuyao.cn/bkeagent/utils"
+	"gopkg.openfuyao.cn/bkeagent/utils/log"
 )
 
 // syncTime sync time with ntp, and set a coron job.

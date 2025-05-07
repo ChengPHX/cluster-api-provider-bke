@@ -1,10 +1,12 @@
 package crontab
 
 import (
-	"gitee.com/openfuyao/bkeagent/utils/log"
-	bkentp "gitee.com/openfuyao/bkecommon/ntp"
-	"github.com/robfig/cron/v3"
 	"time"
+
+	"github.com/robfig/cron/v3"
+	bkentp "gopkg.openfuyao.cn/bkecommon/ntp"
+
+	"gopkg.openfuyao.cn/bkeagent/utils/log"
 )
 
 var (

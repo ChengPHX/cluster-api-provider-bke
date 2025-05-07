@@ -1,20 +1,22 @@
 package controllers
 
 import (
-	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
 	"fmt"
+	"os"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/rand"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
-	"os"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-	"strings"
-	"sync"
-	"testing"
-	"time"
+
+	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
 )
 
 var (

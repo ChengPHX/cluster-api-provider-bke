@@ -1,20 +1,22 @@
 package kubelet
 
 import (
-	"gitee.com/openfuyao/bkeagent/pkg/executor/docker"
-	"gitee.com/openfuyao/bkeagent/utils"
-	"gitee.com/openfuyao/bkeagent/utils/httprepo"
-	"gitee.com/openfuyao/bkeagent/utils/log"
-	bkenet "gitee.com/openfuyao/bkecommon/utils/net"
 	"bytes"
 	_ "embed"
 	"fmt"
+	"strings"
+	"text/template"
+
 	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/api/types/mount"
 	"github.com/pkg/errors"
 	"github.com/shirou/gopsutil/v3/host"
-	"strings"
-	"text/template"
+	bkenet "gopkg.openfuyao.cn/bkecommon/utils/net"
+
+	"gopkg.openfuyao.cn/bkeagent/pkg/executor/docker"
+	"gopkg.openfuyao.cn/bkeagent/utils"
+	"gopkg.openfuyao.cn/bkeagent/utils/httprepo"
+	"gopkg.openfuyao.cn/bkeagent/utils/log"
 )
 
 //go:embed tmpl/docker.tmpl

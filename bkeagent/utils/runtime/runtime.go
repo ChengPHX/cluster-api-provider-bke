@@ -1,9 +1,10 @@
 package runtime
 
 import (
-	econd "gitee.com/openfuyao/bkeagent/pkg/executor/containerd"
-	"gitee.com/openfuyao/bkeagent/pkg/executor/docker"
 	"os"
+
+	econd "gopkg.openfuyao.cn/bkeagent/pkg/executor/containerd"
+	"gopkg.openfuyao.cn/bkeagent/pkg/executor/docker"
 )
 
 const (

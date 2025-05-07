@@ -6,16 +6,16 @@ import (
 
 	"github.com/blang/semver/v4"
 	"github.com/pkg/errors"
+	bkev1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+	bkeinit "gopkg.openfuyao.cn/bkecommon/cluster/initialize"
+	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 
-	"gitee.com/openfuyao/bkeagent/utils"
-	"gitee.com/openfuyao/bkeagent/utils/httprepo"
-	"gitee.com/openfuyao/bkeagent/utils/log"
-	"gitee.com/openfuyao/bkeagent/utils/mfutil"
-	"gitee.com/openfuyao/bkeagent/utils/resetutil"
-	"gitee.com/openfuyao/bkeagent/utils/runtime"
-	bkev1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
-	bkeinit "gitee.com/openfuyao/bkecommon/cluster/initialize"
-	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
+	"gopkg.openfuyao.cn/bkeagent/utils"
+	"gopkg.openfuyao.cn/bkeagent/utils/httprepo"
+	"gopkg.openfuyao.cn/bkeagent/utils/log"
+	"gopkg.openfuyao.cn/bkeagent/utils/mfutil"
+	"gopkg.openfuyao.cn/bkeagent/utils/resetutil"
+	"gopkg.openfuyao.cn/bkeagent/utils/runtime"
 )
 
 const (

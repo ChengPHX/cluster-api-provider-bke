@@ -16,15 +16,15 @@ import (
 
 	"github.com/blang/semver/v4"
 	"github.com/pkg/errors"
+	"gopkg.openfuyao.cn/bkecommon/cluster/imagehelper"
+	bkeinit "gopkg.openfuyao.cn/bkecommon/cluster/initialize"
+	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
+	bkenet "gopkg.openfuyao.cn/bkecommon/utils/net"
 
-	"gitee.com/openfuyao/bkeagent/utils"
-	"gitee.com/openfuyao/bkeagent/utils/clientutil"
-	"gitee.com/openfuyao/bkeagent/utils/etcd"
-	"gitee.com/openfuyao/bkeagent/utils/log"
-	"gitee.com/openfuyao/bkecommon/cluster/imagehelper"
-	bkeinit "gitee.com/openfuyao/bkecommon/cluster/initialize"
-	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
-	bkenet "gitee.com/openfuyao/bkecommon/utils/net"
+	"gopkg.openfuyao.cn/bkeagent/utils"
+	"gopkg.openfuyao.cn/bkeagent/utils/clientutil"
+	"gopkg.openfuyao.cn/bkeagent/utils/etcd"
+	"gopkg.openfuyao.cn/bkeagent/utils/log"
 )
 
 //

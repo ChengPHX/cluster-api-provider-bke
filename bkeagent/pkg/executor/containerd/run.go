@@ -2,6 +2,9 @@ package containerd
 
 import (
 	"fmt"
+	"log"
+	"os"
+
 	"github.com/containerd/console"
 	"github.com/containerd/containerd"
 	"github.com/containerd/containerd/cio"
@@ -13,8 +16,6 @@ import (
 	"github.com/containerd/containerd/snapshots"
 	"github.com/opencontainers/runtime-spec/specs-go"
 	"github.com/pkg/errors"
-	"log"
-	"os"
 )
 
 type ContainerSpec struct {

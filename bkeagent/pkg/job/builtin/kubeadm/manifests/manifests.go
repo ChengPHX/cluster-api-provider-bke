@@ -5,14 +5,14 @@ import (
 	"strings"
 
 	"github.com/pkg/errors"
+	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 
-	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
-	"gitee.com/openfuyao/bkeagent/pkg/job/builtin/plugin"
-	"gitee.com/openfuyao/bkeagent/utils"
-	"gitee.com/openfuyao/bkeagent/utils/log"
-	"gitee.com/openfuyao/bkeagent/utils/mfutil"
-	"gitee.com/openfuyao/bkeagent/utils/pkiutil"
-	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
+	"gopkg.openfuyao.cn/bkeagent/pkg/executor/exec"
+	"gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/plugin"
+	"gopkg.openfuyao.cn/bkeagent/utils"
+	"gopkg.openfuyao.cn/bkeagent/utils/log"
+	"gopkg.openfuyao.cn/bkeagent/utils/mfutil"
+	"gopkg.openfuyao.cn/bkeagent/utils/pkiutil"
 )
 
 const (

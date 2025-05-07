@@ -3,8 +3,8 @@ package downloader
 import (
 	"os"
 
-	"gitee.com/openfuyao/bkeagent/pkg/job/builtin/plugin"
-	"gitee.com/openfuyao/bkeagent/utils/download"
+	"gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/plugin"
+	"gopkg.openfuyao.cn/bkeagent/utils/download"
 )
 
 const Name = "Downloader"

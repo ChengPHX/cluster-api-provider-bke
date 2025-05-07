@@ -1,19 +1,21 @@
 package k8s
 
 import (
-	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
-	"gitee.com/openfuyao/bkeagent/utils"
 	"context"
-	"github.com/pkg/errors"
 	"io/ioutil"
+	"os"
+	"path"
+	"strings"
+
+	"github.com/pkg/errors"
 	corev1 "k8s.io/api/core/v1"
 	apierr "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/tools/cache"
-	"os"
-	"path"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-	"strings"
+
+	"gopkg.openfuyao.cn/bkeagent/pkg/executor/exec"
+	"gopkg.openfuyao.cn/bkeagent/utils"
 )
 
 type K8s interface {

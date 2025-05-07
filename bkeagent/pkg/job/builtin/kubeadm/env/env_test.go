@@ -1,14 +1,16 @@
 package env
 
 import (
-	"gitee.com/openfuyao/bkeagent/pkg/crontab"
-	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
-	"gitee.com/openfuyao/bkeagent/utils/log"
-	bkev1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
 	"fmt"
-	"github.com/shirou/gopsutil/v3/host"
 	"testing"
 	"time"
+
+	"github.com/shirou/gopsutil/v3/host"
+	bkev1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+
+	"gopkg.openfuyao.cn/bkeagent/pkg/crontab"
+	"gopkg.openfuyao.cn/bkeagent/pkg/executor/exec"
+	"gopkg.openfuyao.cn/bkeagent/utils/log"
 )
 
 func TestExecute(t *testing.T) {

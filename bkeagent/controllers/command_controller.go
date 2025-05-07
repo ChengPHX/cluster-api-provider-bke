@@ -17,19 +17,20 @@ limitations under the License.
 package controllers
 
 import (
-	"gitee.com/openfuyao/bkeagent/pkg/job"
-	"gitee.com/openfuyao/bkeagent/utils/log"
-	bkenet "gitee.com/openfuyao/bkecommon/utils/net"
 	"context"
 	"errors"
 	"fmt"
+	"net"
+	"sync"
+	"time"
+
+	bkenet "gopkg.openfuyao.cn/bkecommon/utils/net"
 	apierr "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/rand"
 	"k8s.io/client-go/tools/cache"
 	"k8s.io/client-go/util/workqueue"
-	"net"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -37,10 +38,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
-	"sync"
-	"time"
 
-	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
+	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
+	"gopkg.openfuyao.cn/bkeagent/pkg/job"
+	"gopkg.openfuyao.cn/bkeagent/utils/log"
 )
 
 // CommandReconciler reconciles a Command object

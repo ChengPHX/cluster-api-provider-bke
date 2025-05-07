@@ -1,12 +1,13 @@
 package main
 
 import (
-	"gitee.com/openfuyao/bkeagent/api/v1beta1"
 	"context"
 	"embed"
 	_ "embed"
-	log "github.com/sirupsen/logrus"
 	"io"
+	"strings"
+
+	log "github.com/sirupsen/logrus"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -16,7 +17,8 @@ import (
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/restmapper"
 	ctrl "sigs.k8s.io/controller-runtime"
-	"strings"
+
+	"gopkg.openfuyao.cn/bkeagent/api/v1beta1"
 )
 
 //go:embed config/crd/bases

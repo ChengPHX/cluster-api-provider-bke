@@ -1,11 +1,11 @@
 package pkiutil
 
 import (
-	"gitee.com/openfuyao/bkeagent/utils"
 	"crypto/x509"
 	"net"
 	"time"
 
+	"gopkg.openfuyao.cn/bkeagent/utils"
 	certutil "k8s.io/client-go/util/cert"
 )
 

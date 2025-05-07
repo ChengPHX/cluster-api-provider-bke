@@ -1,17 +1,19 @@
 package env
 
 import (
-	"gitee.com/openfuyao/bkeagent/utils"
 	"bufio"
 	"crypto/md5"
 	"encoding/hex"
 	"fmt"
-	"github.com/pkg/errors"
 	"io"
 	"os"
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/pkg/errors"
+
+	"gopkg.openfuyao.cn/bkeagent/utils"
 )
 
 // catAndSearch returns whether the given string is found in the given file.

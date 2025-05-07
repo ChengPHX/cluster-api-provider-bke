@@ -1,17 +1,19 @@
 package collect
 
 import (
-	econd "gitee.com/openfuyao/bkeagent/pkg/executor/containerd"
-	edocker "gitee.com/openfuyao/bkeagent/pkg/executor/docker"
-	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
-	"gitee.com/openfuyao/bkeagent/pkg/job/builtin/plugin"
-	"gitee.com/openfuyao/bkeagent/utils/log"
-	"gitee.com/openfuyao/bkeagent/utils/pkiutil"
-	"gitee.com/openfuyao/bkeagent/utils/runtime"
-	bkeinit "gitee.com/openfuyao/bkecommon/cluster/initialize"
 	"fmt"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 	"strings"
+
+	bkeinit "gopkg.openfuyao.cn/bkecommon/cluster/initialize"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+
+	econd "gopkg.openfuyao.cn/bkeagent/pkg/executor/containerd"
+	edocker "gopkg.openfuyao.cn/bkeagent/pkg/executor/docker"
+	"gopkg.openfuyao.cn/bkeagent/pkg/executor/exec"
+	"gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/plugin"
+	"gopkg.openfuyao.cn/bkeagent/utils/log"
+	"gopkg.openfuyao.cn/bkeagent/utils/pkiutil"
+	"gopkg.openfuyao.cn/bkeagent/utils/runtime"
 )
 
 const (

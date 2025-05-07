@@ -1,12 +1,14 @@
 package kubelet
 
 import (
-	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
-	"gitee.com/openfuyao/bkeagent/pkg/job/builtin/plugin"
-	bkeinit "gitee.com/openfuyao/bkecommon/cluster/initialize"
 	"fmt"
 	"strings"
 	"testing"
+
+	bkeinit "gopkg.openfuyao.cn/bkecommon/cluster/initialize"
+
+	"gopkg.openfuyao.cn/bkeagent/pkg/executor/exec"
+	"gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/plugin"
 )
 
 func TestRun(t *testing.T) {

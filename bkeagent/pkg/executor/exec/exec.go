@@ -1,7 +1,6 @@
 package exec
 
 import (
-	"gitee.com/openfuyao/bkeagent/utils/log"
 	"bufio"
 	"bytes"
 	"context"
@@ -13,6 +12,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"gopkg.openfuyao.cn/bkeagent/utils/log"
 )
 
 // Executor is the main interface for all the exec commands

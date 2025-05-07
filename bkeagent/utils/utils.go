@@ -10,7 +10,7 @@ import (
 
 	"github.com/pkg/errors"
 
-	"gitee.com/openfuyao/bkeagent/utils/log"
+	"gopkg.openfuyao.cn/bkeagent/utils/log"
 )
 
 // Exists 判断所给路径文件/文件夹是否存在
