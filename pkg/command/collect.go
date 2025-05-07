@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"time"
 
-	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
-	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
-	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
+	agentv1beta1 "gitcode.com/openfuyao/bkeagent/api/v1beta1"
+	confv1beta1 "gitcode.com/openfuyao/bkecommon/cluster/api/v1beta1"
+	bkenode "gitcode.com/openfuyao/bkecommon/cluster/node"
 	"github.com/google/uuid"
 )
 

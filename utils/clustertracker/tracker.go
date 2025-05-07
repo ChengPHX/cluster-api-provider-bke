@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
+	confv1beta1 "gitcode.com/openfuyao/bkecommon/cluster/api/v1beta1"
 	"github.com/pkg/errors"
 	"go.uber.org/zap"
 	corev1 "k8s.io/api/core/v1"
@@ -36,13 +36,13 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/source"
 
-	bkev1beta1 "gitee.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
-	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/mergecluster"
-	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils/annotation"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils/condition"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils/constant"
-	l "gitee.com/openfuyao/cluster-api-provider-bke/utils/log"
+	bkev1beta1 "gitcode.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/pkg/mergecluster"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/annotation"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/condition"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/constant"
+	l "gitcode.com/openfuyao/cluster-api-provider-bke/utils/log"
 )
 
 const (

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils/log"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/log"
 )
 
 func TestRemoteSSHExec(t *testing.T) {

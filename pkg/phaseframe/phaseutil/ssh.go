@@ -3,9 +3,9 @@ package phaseutil
 import (
 	"fmt"
 
-	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
+	bkenode "gitcode.com/openfuyao/bkecommon/cluster/node"
 
-	bkessh "gitee.com/openfuyao/cluster-api-provider-bke/pkg/remote"
+	bkessh "gitcode.com/openfuyao/cluster-api-provider-bke/pkg/remote"
 )
 
 const (

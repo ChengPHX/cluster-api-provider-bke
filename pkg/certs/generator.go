@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	agentutils "gitee.com/openfuyao/bkeagent/utils"
-	"gitee.com/openfuyao/bkeagent/utils/pkiutil"
-	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
+	agentutils "gitcode.com/openfuyao/bkeagent/utils"
+	"gitcode.com/openfuyao/bkeagent/utils/pkiutil"
+	bkenode "gitcode.com/openfuyao/bkecommon/cluster/node"
 	"github.com/pkg/errors"
 	"go.uber.org/zap"
 	corev1 "k8s.io/api/core/v1"
@@ -22,10 +22,10 @@ import (
 	"sigs.k8s.io/cluster-api/util/kubeconfig"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	bkev1beta1 "gitee.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils/constant"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils/log"
+	bkev1beta1 "gitcode.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/utils"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/constant"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/log"
 )
 
 const (

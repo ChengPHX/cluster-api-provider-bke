@@ -6,8 +6,8 @@ import (
 	"strings"
 	"sync"
 
-	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
-	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
+	confv1beta1 "gitcode.com/openfuyao/bkecommon/cluster/api/v1beta1"
+	bkenode "gitcode.com/openfuyao/bkecommon/cluster/node"
 	"github.com/pkg/errors"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -16,10 +16,10 @@ import (
 	"sigs.k8s.io/cluster-api/util/version"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	bkev1beta1 "gitee.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils/annotation"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils/clusterutil"
+	bkev1beta1 "gitcode.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/utils"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/annotation"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/clusterutil"
 )
 
 var (

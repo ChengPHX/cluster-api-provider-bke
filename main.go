@@ -21,8 +21,8 @@ import (
 	"strings"
 	"time"
 
-	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
-	commonutils "gitee.com/openfuyao/bkecommon/utils"
+	agentv1beta1 "gitcode.com/openfuyao/bkeagent/api/v1beta1"
+	commonutils "gitcode.com/openfuyao/bkecommon/utils"
 	// cluster-api
 	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
 	bootstrapv1 "sigs.k8s.io/cluster-api/bootstrap/kubeadm/api/v1beta1"
@@ -44,15 +44,15 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 	//+kubebuilder:scaffold:imports
 
-	bkev1beta1 "gitee.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
-	"gitee.com/openfuyao/cluster-api-provider-bke/controllers"
-	bkemetrics "gitee.com/openfuyao/cluster-api-provider-bke/pkg/metrics"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils/clustertracker"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils/config"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils/log"
-	scriptshelper "gitee.com/openfuyao/cluster-api-provider-bke/utils/scriptshelper"
-	v "gitee.com/openfuyao/cluster-api-provider-bke/version"
-	"gitee.com/openfuyao/cluster-api-provider-bke/webhooks"
+	bkev1beta1 "gitcode.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/controllers"
+	bkemetrics "gitcode.com/openfuyao/cluster-api-provider-bke/pkg/metrics"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/clustertracker"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/config"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/log"
+	scriptshelper "gitcode.com/openfuyao/cluster-api-provider-bke/utils/scriptshelper"
+	v "gitcode.com/openfuyao/cluster-api-provider-bke/version"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/webhooks"
 )
 
 var (

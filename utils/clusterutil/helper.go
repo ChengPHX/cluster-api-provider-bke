@@ -4,11 +4,11 @@ import (
 	"fmt"
 	"strings"
 
-	"gitee.com/openfuyao/bkeagent/utils"
-	"gitee.com/openfuyao/bkecommon"
+	"gitcode.com/openfuyao/bkeagent/utils"
+	"gitcode.com/openfuyao/bkecommon"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils/annotation"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/annotation"
 )
 
 // FullyControlled returns true if the cluster is a full control by BKE, only for cluster from "Bocloud"

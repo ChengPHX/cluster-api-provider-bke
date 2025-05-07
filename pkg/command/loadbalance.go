@@ -5,11 +5,11 @@ import (
 	"strings"
 	"time"
 
-	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
-	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
+	agentv1beta1 "gitcode.com/openfuyao/bkeagent/api/v1beta1"
+	bkenode "gitcode.com/openfuyao/bkecommon/cluster/node"
 	"github.com/pkg/errors"
 
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/utils"
 )
 
 type HA struct {

@@ -24,7 +24,7 @@ ARG VERSION
 ARG PLATFORMS
 ARG TARGETPLATFORM
 ARG SOURCE_DATE_EPOCH
-ARG GOLDFLAGS="-X gitee.com/openfuyao/cluster-api-provider-bke/version.GitCommitID=$COMMIT -X gitee.com/openfuyao/cluster-api-provider-bke/version.Version=$VERSION -X gitee.com/openfuyao/cluster-api-provider-bke/version.Architecture=$TARGETPLATFORM -X gitee.com/openfuyao/cluster-api-provider-bke/version.BuildTime=$SOURCE_DATE_EPOCH"
+ARG GOLDFLAGS="-X gitcode.com/openfuyao/cluster-api-provider-bke/version.GitCommitID=$COMMIT -X gitcode.com/openfuyao/cluster-api-provider-bke/version.Version=$VERSION -X gitcode.com/openfuyao/cluster-api-provider-bke/version.Architecture=$TARGETPLATFORM -X gitcode.com/openfuyao/cluster-api-provider-bke/version.BuildTime=$SOURCE_DATE_EPOCH"
 
 FROM $BUILDER_IMAGE AS build
 

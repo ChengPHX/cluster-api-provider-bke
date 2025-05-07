@@ -3,7 +3,7 @@ package config
 import (
 	"flag"
 
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils/constant"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/constant"
 )
 
 var (
