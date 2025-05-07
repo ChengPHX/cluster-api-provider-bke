@@ -7,19 +7,19 @@ import (
 	"strconv"
 	"strings"
 
-	"gitee.com/openfuyao/bkeagent/utils/mfutil"
-	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
-	bkeinit "gitee.com/openfuyao/bkecommon/cluster/initialize"
-	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
+	"gitcode.com/openfuyao/bkeagent/utils/mfutil"
+	confv1beta1 "gitcode.com/openfuyao/bkecommon/cluster/api/v1beta1"
+	bkeinit "gitcode.com/openfuyao/bkecommon/cluster/initialize"
+	bkenode "gitcode.com/openfuyao/bkecommon/cluster/node"
 	"github.com/pkg/errors"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils/constant"
-	labelhelper "gitee.com/openfuyao/cluster-api-provider-bke/utils/label"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/utils"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/constant"
+	labelhelper "gitcode.com/openfuyao/cluster-api-provider-bke/utils/label"
 )
 
 const (

@@ -5,10 +5,10 @@ import (
 	"strings"
 	"time"
 
-	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
-	agentutils "gitee.com/openfuyao/bkeagent/utils"
-	"gitee.com/openfuyao/bkeagent/utils/log"
-	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
+	agentv1beta1 "gitcode.com/openfuyao/bkeagent/api/v1beta1"
+	agentutils "gitcode.com/openfuyao/bkeagent/utils"
+	"gitcode.com/openfuyao/bkeagent/utils/log"
+	bkenode "gitcode.com/openfuyao/bkecommon/cluster/node"
 	"github.com/pkg/errors"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -19,9 +19,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils/constant"
-	l "gitee.com/openfuyao/cluster-api-provider-bke/utils/log"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/utils"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/constant"
+	l "gitcode.com/openfuyao/cluster-api-provider-bke/utils/log"
 )
 
 type BaseCommand struct {

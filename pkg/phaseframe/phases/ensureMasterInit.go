@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
-	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
+	confv1beta1 "gitcode.com/openfuyao/bkecommon/cluster/api/v1beta1"
+	bkenode "gitcode.com/openfuyao/bkecommon/cluster/node"
 	"github.com/pkg/errors"
 	"k8s.io/apimachinery/pkg/util/wait"
 	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
@@ -14,16 +14,16 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	bkev1beta1 "gitee.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
-	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/command"
-	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/mergecluster"
-	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/phaseframe"
-	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils/condition"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils/constant"
-	labelhelper "gitee.com/openfuyao/cluster-api-provider-bke/utils/label"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils/log"
+	bkev1beta1 "gitcode.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/pkg/command"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/pkg/mergecluster"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/pkg/phaseframe"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/utils"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/condition"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/constant"
+	labelhelper "gitcode.com/openfuyao/cluster-api-provider-bke/utils/label"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/log"
 )
 
 const (

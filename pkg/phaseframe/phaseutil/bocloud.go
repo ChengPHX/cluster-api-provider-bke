@@ -17,14 +17,14 @@ import (
 	"fmt"
 	"time"
 
-	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
-	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
+	agentv1beta1 "gitcode.com/openfuyao/bkeagent/api/v1beta1"
+	bkenode "gitcode.com/openfuyao/bkecommon/cluster/node"
 	"github.com/pkg/errors"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	bkev1beta1 "gitee.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
-	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/command"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils/constant"
+	bkev1beta1 "gitcode.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/pkg/command"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/constant"
 )
 
 // DistributeKubeProxyKubeConfig distribute kube-proxy kubeconfig to node

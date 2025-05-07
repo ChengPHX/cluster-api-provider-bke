@@ -1,10 +1,10 @@
-module gitee.com/openfuyao/cluster-api-provider-bke
+module gitcode.com/openfuyao/cluster-api-provider-bke
 
 go 1.21
 
 require (
-	gitee.com/openfuyao/bkeagent v0.0.1
-	gitee.com/openfuyao/bkecommon v0.0.7
+	gitcode.com/openfuyao/bkeagent v0.0.1
+	gitcode.com/openfuyao/bkecommon v0.0.7
 	github.com/blang/semver v3.5.1+incompatible
 	github.com/evanphx/json-patch v5.9.0+incompatible
 	github.com/google/uuid v1.4.0

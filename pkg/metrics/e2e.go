@@ -7,7 +7,7 @@ import (
 	"path"
 	"strings"
 
-	"gitee.com/openfuyao/bkecommon/utils"
+	"gitcode.com/openfuyao/bkecommon/utils"
 )
 
 const (

@@ -4,9 +4,9 @@ import (
 	"context"
 	"time"
 
-	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
-	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
-	bkevalidate "gitee.com/openfuyao/bkecommon/cluster/validation"
+	confv1beta1 "gitcode.com/openfuyao/bkecommon/cluster/api/v1beta1"
+	bkenode "gitcode.com/openfuyao/bkecommon/cluster/node"
+	bkevalidate "gitcode.com/openfuyao/bkecommon/cluster/validation"
 	"github.com/evanphx/json-patch"
 	"github.com/pkg/errors"
 	jsonpatchv2 "gomodules.xyz/jsonpatch/v2"
@@ -20,13 +20,13 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	"gitee.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
-	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/statusmanage"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils/annotation"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils/condition"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils/config"
-	l "gitee.com/openfuyao/cluster-api-provider-bke/utils/log"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/pkg/statusmanage"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/utils"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/annotation"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/condition"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/config"
+	l "gitcode.com/openfuyao/cluster-api-provider-bke/utils/log"
 )
 
 type bkeNodes struct {

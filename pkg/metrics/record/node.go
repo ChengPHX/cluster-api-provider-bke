@@ -3,14 +3,14 @@ package record
 import (
 	"time"
 
-	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
+	confv1beta1 "gitcode.com/openfuyao/bkecommon/cluster/api/v1beta1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	bkemetrics "gitee.com/openfuyao/cluster-api-provider-bke/pkg/metrics"
-	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils/config"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils/log"
+	bkemetrics "gitcode.com/openfuyao/cluster-api-provider-bke/pkg/metrics"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/utils"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/config"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/log"
 )
 
 func NodeBootstrapFailedCountRecord(obj client.Object) {

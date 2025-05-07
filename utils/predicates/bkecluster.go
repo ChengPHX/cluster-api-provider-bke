@@ -1,7 +1,7 @@
 package predicates
 
 import (
-	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
+	confv1beta1 "gitcode.com/openfuyao/bkecommon/cluster/api/v1beta1"
 	"github.com/evanphx/json-patch"
 	jsonpatchv2 "gomodules.xyz/jsonpatch/v2"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -9,12 +9,12 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
-	bkev1beta1 "gitee.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils/annotation"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils/condition"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils/config"
-	l "gitee.com/openfuyao/cluster-api-provider-bke/utils/log"
+	bkev1beta1 "gitcode.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/utils"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/annotation"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/condition"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/config"
+	l "gitcode.com/openfuyao/cluster-api-provider-bke/utils/log"
 )
 
 func BKEAgentReady() predicate.Funcs {

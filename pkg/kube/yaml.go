@@ -8,8 +8,8 @@ import (
 	"strings"
 	"text/template"
 
-	bkeaddon "gitee.com/openfuyao/bkecommon/cluster/addon"
-	templateutil "gitee.com/openfuyao/bkecommon/template"
+	bkeaddon "gitcode.com/openfuyao/bkecommon/cluster/addon"
+	templateutil "gitcode.com/openfuyao/bkecommon/template"
 	"github.com/pkg/errors"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
@@ -24,7 +24,7 @@ import (
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/restmapper"
 
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils/addonutil"
+	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/addonutil"
 )
 
 var trueVar = true
