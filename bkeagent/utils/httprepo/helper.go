@@ -1,12 +1,14 @@
 package httprepo
 
 import (
-	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
-	"gitee.com/openfuyao/bkeagent/utils/log"
 	"fmt"
+	"strings"
+
 	"github.com/pkg/errors"
 	"github.com/shirou/gopsutil/v3/host"
-	"strings"
+
+	"gopkg.openfuyao.cn/bkeagent/pkg/executor/exec"
+	"gopkg.openfuyao.cn/bkeagent/utils/log"
 )
 
 var (

@@ -1,8 +1,9 @@
 package version
 
 import (
-	"gitee.com/openfuyao/bkeagent/utils/log"
 	"fmt"
+
+	"gopkg.openfuyao.cn/bkeagent/utils/log"
 )
 
 var (

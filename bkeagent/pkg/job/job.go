@@ -1,13 +1,14 @@
 package job
 
 import (
-	"gitee.com/openfuyao/bkeagent/api/v1beta1"
-	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
-	"gitee.com/openfuyao/bkeagent/pkg/job/builtin"
-	"gitee.com/openfuyao/bkeagent/pkg/job/k8s"
-	"gitee.com/openfuyao/bkeagent/pkg/job/shell"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sync"
+
+	"gopkg.openfuyao.cn/bkeagent/api/v1beta1"
+	"gopkg.openfuyao.cn/bkeagent/pkg/executor/exec"
+	"gopkg.openfuyao.cn/bkeagent/pkg/job/builtin"
+	"gopkg.openfuyao.cn/bkeagent/pkg/job/k8s"
+	"gopkg.openfuyao.cn/bkeagent/pkg/job/shell"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 // Task Global tasks

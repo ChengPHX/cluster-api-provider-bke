@@ -1,17 +1,18 @@
 package main
 
 import (
-	"gitee.com/openfuyao/bkeagent/utils/log"
 	_ "embed"
 	"flag"
 	"fmt"
-	"k8s.io/client-go/tools/clientcmd"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"text/template"
+
+	"gopkg.openfuyao.cn/bkeagent/utils/log"
+	"k8s.io/client-go/tools/clientcmd"
 )
 
 const (

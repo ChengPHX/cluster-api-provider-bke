@@ -1,9 +1,10 @@
 package ha
 
 import (
-	"gitee.com/openfuyao/bkeagent/pkg/job/builtin/plugin"
-	"gitee.com/openfuyao/bkeagent/utils/mfutil"
 	"testing"
+
+	"gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/plugin"
+	"gopkg.openfuyao.cn/bkeagent/utils/mfutil"
 )
 
 var (

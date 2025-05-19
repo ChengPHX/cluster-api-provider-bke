@@ -1,7 +1,6 @@
 package env
 
 import (
-	"gitee.com/openfuyao/bkeagent/utils/log"
 	"bufio"
 	"io"
 	"net"
@@ -9,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/pkg/errors"
+
+	"gopkg.openfuyao.cn/bkeagent/utils/log"
 )
 
 // HostsFile Represents a hosts file. Records match a single line in the file.

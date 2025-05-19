@@ -1,15 +1,17 @@
 package reset
 
 import (
-	"gitee.com/openfuyao/bkeagent/pkg/job/builtin/plugin"
-	"gitee.com/openfuyao/bkeagent/utils"
-	"gitee.com/openfuyao/bkeagent/utils/log"
-	bkev1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
-	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
-	bkenet "gitee.com/openfuyao/bkecommon/utils/net"
 	"net"
 	"path"
 	"strings"
+
+	bkev1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
+	bkenet "gopkg.openfuyao.cn/bkecommon/utils/net"
+
+	"gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/plugin"
+	"gopkg.openfuyao.cn/bkeagent/utils"
+	"gopkg.openfuyao.cn/bkeagent/utils/log"
 )
 
 const (

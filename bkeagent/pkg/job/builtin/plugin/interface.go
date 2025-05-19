@@ -1,22 +1,24 @@
 package plugin
 
 import (
-	"gitee.com/openfuyao/bkeagent/utils"
-	"gitee.com/openfuyao/bkeagent/utils/clientutil"
-	"gitee.com/openfuyao/bkeagent/utils/log"
-	"gitee.com/openfuyao/bkecommon"
-	bkev1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
-	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
-	bkevalidte "gitee.com/openfuyao/bkecommon/cluster/validation"
 	"context"
 	"fmt"
+	"strings"
+
 	"github.com/pkg/errors"
+	"gopkg.openfuyao.cn/bkecommon"
+	bkev1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
+	bkevalidte "gopkg.openfuyao.cn/bkecommon/cluster/validation"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/util/json"
-	"strings"
+
+	"gopkg.openfuyao.cn/bkeagent/utils"
+	"gopkg.openfuyao.cn/bkeagent/utils/clientutil"
+	"gopkg.openfuyao.cn/bkeagent/utils/log"
 )
 
 var (

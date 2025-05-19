@@ -1,18 +1,19 @@
 package ha
 
 import (
-	envPlugin "gitee.com/openfuyao/bkeagent/pkg/job/builtin/kubeadm/env"
-	"gitee.com/openfuyao/bkeagent/utils"
-	"gitee.com/openfuyao/bkeagent/utils/log"
-	bkenet "gitee.com/openfuyao/bkecommon/utils/net"
-	"github.com/pkg/errors"
-	"k8s.io/apimachinery/pkg/util/wait"
 	"strings"
 	"time"
 
-	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
-	"gitee.com/openfuyao/bkeagent/pkg/job/builtin/plugin"
-	"gitee.com/openfuyao/bkeagent/utils/mfutil"
+	"github.com/pkg/errors"
+	bkenet "gopkg.openfuyao.cn/bkecommon/utils/net"
+	"k8s.io/apimachinery/pkg/util/wait"
+
+	"gopkg.openfuyao.cn/bkeagent/pkg/executor/exec"
+	envPlugin "gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/kubeadm/env"
+	"gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/plugin"
+	"gopkg.openfuyao.cn/bkeagent/utils"
+	"gopkg.openfuyao.cn/bkeagent/utils/log"
+	"gopkg.openfuyao.cn/bkeagent/utils/mfutil"
 )
 
 const (

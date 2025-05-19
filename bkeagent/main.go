@@ -17,26 +17,26 @@ limitations under the License.
 package main
 
 import (
-	"gitee.com/openfuyao/bkeagent/pkg/job"
-	"gitee.com/openfuyao/bkeagent/utils"
-	"gitee.com/openfuyao/bkeagent/utils/log"
-	"gitee.com/openfuyao/bkeagent/utils/option"
-	v "gitee.com/openfuyao/bkeagent/version"
 	"flag"
 	"os"
 	_ "time/tzdata"
+
 	// Import all Kubernetes client auth plugins (e.g. Azure, GCP, OIDC, etc.)
 	// to ensure that exec-entrypoint and run can make use of them.
-	_ "k8s.io/client-go/plugin/pkg/client/auth"
-
 	"k8s.io/apimachinery/pkg/runtime"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
+	_ "k8s.io/client-go/plugin/pkg/client/auth"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 
-	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
-	"gitee.com/openfuyao/bkeagent/controllers"
+	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
+	"gopkg.openfuyao.cn/bkeagent/controllers"
+	"gopkg.openfuyao.cn/bkeagent/pkg/job"
+	"gopkg.openfuyao.cn/bkeagent/utils"
+	"gopkg.openfuyao.cn/bkeagent/utils/log"
+	"gopkg.openfuyao.cn/bkeagent/utils/option"
+	v "gopkg.openfuyao.cn/bkeagent/version"
 	//+kubebuilder:scaffold:imports
 )
 

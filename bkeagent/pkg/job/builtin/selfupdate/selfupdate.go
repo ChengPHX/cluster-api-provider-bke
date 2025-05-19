@@ -1,18 +1,19 @@
 package selfupdate
 
 import (
-	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
-	downloadplugin "gitee.com/openfuyao/bkeagent/pkg/job/builtin/downloader"
-	"gitee.com/openfuyao/bkeagent/pkg/job/builtin/plugin"
-	"gitee.com/openfuyao/bkeagent/utils"
-	"gitee.com/openfuyao/bkeagent/utils/log"
-	"gitee.com/openfuyao/bkeagent/version"
 	_ "embed"
 	"fmt"
 	"os"
 	"path"
 	goruntime "runtime"
 	"strings"
+
+	"gopkg.openfuyao.cn/bkeagent/pkg/executor/exec"
+	downloadplugin "gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/downloader"
+	"gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/plugin"
+	"gopkg.openfuyao.cn/bkeagent/utils"
+	"gopkg.openfuyao.cn/bkeagent/utils/log"
+	"gopkg.openfuyao.cn/bkeagent/version"
 )
 
 const (

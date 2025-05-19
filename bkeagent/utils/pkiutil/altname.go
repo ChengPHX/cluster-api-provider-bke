@@ -1,16 +1,17 @@
 package pkiutil
 
 import (
-	bkev1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
-	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
 	"fmt"
 	"math/big"
 	"net"
 
-	netutil "gitee.com/openfuyao/bkeagent/utils/net"
 	"github.com/pkg/errors"
+	bkev1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	"k8s.io/apimachinery/pkg/util/validation"
 	certutil "k8s.io/client-go/util/cert"
+
+	netutil "gopkg.openfuyao.cn/bkeagent/utils/net"
 )
 
 // GetAPIServerCertAltNamesFromBkeConfig returns the AltNames object for the API server certificate

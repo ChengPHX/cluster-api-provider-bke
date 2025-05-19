@@ -1,7 +1,6 @@
 package containerd
 
 import (
-	"github.com/opencontainers/runtime-spec/specs-go"
 	"testing"
 )
 

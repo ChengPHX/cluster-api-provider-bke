@@ -1,18 +1,20 @@
 package kubelet
 
 import (
-	"gitee.com/openfuyao/bkeagent/utils"
-	"gitee.com/openfuyao/bkeagent/utils/log"
-	"gitee.com/openfuyao/bkecommon/cluster/imagehelper"
-	bkenet "gitee.com/openfuyao/bkecommon/utils/net"
 	"bytes"
 	"context"
 	_ "embed"
 	"fmt"
-	"github.com/containerd/containerd/namespaces"
-	"github.com/pkg/errors"
 	"strings"
 	"text/template"
+
+	"github.com/containerd/containerd/namespaces"
+	"github.com/pkg/errors"
+	"gopkg.openfuyao.cn/bkecommon/cluster/imagehelper"
+	bkenet "gopkg.openfuyao.cn/bkecommon/utils/net"
+
+	"gopkg.openfuyao.cn/bkeagent/utils"
+	"gopkg.openfuyao.cn/bkeagent/utils/log"
 )
 
 //go:embed tmpl/nerdctl.tmpl

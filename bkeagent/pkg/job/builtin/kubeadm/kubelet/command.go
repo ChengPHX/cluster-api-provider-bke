@@ -10,9 +10,9 @@ import (
 	"github.com/blang/semver/v4"
 	"github.com/pkg/errors"
 	"github.com/shirou/gopsutil/v3/host"
+	bkeinit "gopkg.openfuyao.cn/bkecommon/cluster/initialize"
 
-	"gitee.com/openfuyao/bkeagent/utils"
-	bkeinit "gitee.com/openfuyao/bkecommon/cluster/initialize"
+	"gopkg.openfuyao.cn/bkeagent/utils"
 )
 
 type RunKubeletCommand struct {

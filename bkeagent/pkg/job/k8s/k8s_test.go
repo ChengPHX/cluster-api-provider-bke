@@ -1,15 +1,16 @@
 package k8s
 
 import (
-	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
 	"context"
 	"fmt"
 	"io/ioutil"
+	"os"
+	"testing"
+
+	"gopkg.openfuyao.cn/bkeagent/pkg/executor/exec"
 	_ "k8s.io/apimachinery/pkg/util/runtime"
 	_ "k8s.io/client-go/kubernetes/scheme"
-	"os"
 	ctrl "sigs.k8s.io/controller-runtime"
-	"testing"
 )
 
 func TestExecute(t *testing.T) {

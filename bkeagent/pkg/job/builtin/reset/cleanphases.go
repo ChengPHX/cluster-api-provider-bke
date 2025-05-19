@@ -3,15 +3,16 @@ package reset
 import (
 	"fmt"
 
-	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
-	"gitee.com/openfuyao/bkeagent/utils"
-	"gitee.com/openfuyao/bkeagent/utils/log"
-	"gitee.com/openfuyao/bkeagent/utils/mfutil"
-	"gitee.com/openfuyao/bkeagent/utils/net"
-	"gitee.com/openfuyao/bkeagent/utils/pkiutil"
-	"gitee.com/openfuyao/bkeagent/utils/resetutil"
-	bkev1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
-	bkenet "gitee.com/openfuyao/bkecommon/utils/net"
+	bkev1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+	bkenet "gopkg.openfuyao.cn/bkecommon/utils/net"
+
+	"gopkg.openfuyao.cn/bkeagent/pkg/executor/exec"
+	"gopkg.openfuyao.cn/bkeagent/utils"
+	"gopkg.openfuyao.cn/bkeagent/utils/log"
+	"gopkg.openfuyao.cn/bkeagent/utils/mfutil"
+	"gopkg.openfuyao.cn/bkeagent/utils/net"
+	"gopkg.openfuyao.cn/bkeagent/utils/pkiutil"
+	"gopkg.openfuyao.cn/bkeagent/utils/resetutil"
 )
 
 // CleanInterface is the interface for clean phase

@@ -1,9 +1,10 @@
 package reset
 
 import (
-	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
 	"strings"
 	"testing"
+
+	"gopkg.openfuyao.cn/bkeagent/pkg/executor/exec"
 )
 
 func TestReset(t *testing.T) {

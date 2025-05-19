@@ -1,17 +1,19 @@
 package cri_docker
 
 import (
-	"gitee.com/openfuyao/bkeagent/pkg/executor/exec"
-	"gitee.com/openfuyao/bkeagent/pkg/job/builtin/downloader"
-	"gitee.com/openfuyao/bkeagent/pkg/job/builtin/plugin"
-	"gitee.com/openfuyao/bkeagent/utils"
-	"gitee.com/openfuyao/bkeagent/utils/httprepo"
-	"gitee.com/openfuyao/bkeagent/utils/log"
 	_ "embed"
 	"fmt"
-	"github.com/pkg/errors"
 	"os"
 	"text/template"
+
+	"github.com/pkg/errors"
+
+	"gopkg.openfuyao.cn/bkeagent/pkg/executor/exec"
+	"gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/downloader"
+	"gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/plugin"
+	"gopkg.openfuyao.cn/bkeagent/utils"
+	"gopkg.openfuyao.cn/bkeagent/utils/httprepo"
+	"gopkg.openfuyao.cn/bkeagent/utils/log"
 )
 
 const Name = "InstallCRIDocker"
