@@ -1,7 +1,7 @@
 package annotation
 
 import (
-	"gitcode.com/openfuyao/bkecommon"
+	"gopkg.openfuyao.cn/bkecommon"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 

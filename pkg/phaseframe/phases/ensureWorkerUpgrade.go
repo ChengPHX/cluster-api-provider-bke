@@ -4,9 +4,9 @@ import (
 	"context"
 	"time"
 
-	confv1beta1 "gitcode.com/openfuyao/bkecommon/cluster/api/v1beta1"
-	bkenode "gitcode.com/openfuyao/bkecommon/cluster/node"
 	"github.com/pkg/errors"
+	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/wait"
@@ -15,16 +15,16 @@ import (
 	"sigs.k8s.io/cluster-api/util/conditions"
 	ctrl "sigs.k8s.io/controller-runtime"
 
-	bkev1beta1 "gitcode.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
-	"gitcode.com/openfuyao/cluster-api-provider-bke/pkg/command"
-	"gitcode.com/openfuyao/cluster-api-provider-bke/pkg/kube"
-	"gitcode.com/openfuyao/cluster-api-provider-bke/pkg/mergecluster"
-	"gitcode.com/openfuyao/cluster-api-provider-bke/pkg/phaseframe"
-	"gitcode.com/openfuyao/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
-	"gitcode.com/openfuyao/cluster-api-provider-bke/utils"
-	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/annotation"
-	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/constant"
-	l "gitcode.com/openfuyao/cluster-api-provider-bke/utils/log"
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/command"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/kube"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/mergecluster"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/phaseframe"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/annotation"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
+	l "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
 )
 
 const (

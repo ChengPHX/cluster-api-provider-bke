@@ -28,10 +28,10 @@ import (
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
 
-	bkev1beta1 "gitcode.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
-	"gitcode.com/openfuyao/cluster-api-provider-bke/utils"
-	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/deploymentutil"
-	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/log"
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/deploymentutil"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
 )
 
 const (

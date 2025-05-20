@@ -12,7 +12,7 @@ import (
 	"k8s.io/client-go/kubernetes"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"gitcode.com/openfuyao/cluster-api-provider-bke/utils"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils"
 )
 
 type Token struct {

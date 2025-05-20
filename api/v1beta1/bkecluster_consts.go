@@ -4,15 +4,15 @@ import (
 	"fmt"
 	"time"
 
-	confv1beta1 "gitcode.com/openfuyao/bkecommon/cluster/api/v1beta1"
 	"go.uber.org/zap"
+	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/tools/record"
 	"sigs.k8s.io/cluster-api/util/version"
 
-	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/annotation"
-	log "gitcode.com/openfuyao/cluster-api-provider-bke/utils/log"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/annotation"
+	log "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
 )
 
 const (

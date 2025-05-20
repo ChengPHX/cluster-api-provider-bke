@@ -6,16 +6,16 @@ import (
 	"sort"
 	"time"
 
-	agentv1beta1 "gitcode.com/openfuyao/bkeagent/api/v1beta1"
 	"github.com/pkg/errors"
+	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
 	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
 	"sigs.k8s.io/cluster-api/util"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	bkev1beta1 "gitcode.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
-	"gitcode.com/openfuyao/cluster-api-provider-bke/pkg/command"
-	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/annotation"
-	l "gitcode.com/openfuyao/cluster-api-provider-bke/utils/log"
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/command"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/annotation"
+	l "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
 )
 
 // IsPaused 判断bkecluster是否暂停

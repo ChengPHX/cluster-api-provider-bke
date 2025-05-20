@@ -10,22 +10,22 @@ import (
 	"strings"
 	"time"
 
-	bkeaddon "gitcode.com/openfuyao/bkecommon/cluster/addon"
-	confv1beta1 "gitcode.com/openfuyao/bkecommon/cluster/api/v1beta1"
-	bkeinit "gitcode.com/openfuyao/bkecommon/cluster/initialize"
-	bkenode "gitcode.com/openfuyao/bkecommon/cluster/node"
-	bkenet "gitcode.com/openfuyao/bkecommon/utils/net"
 	"github.com/pkg/errors"
+	bkeaddon "gopkg.openfuyao.cn/bkecommon/cluster/addon"
+	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+	bkeinit "gopkg.openfuyao.cn/bkecommon/cluster/initialize"
+	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
+	bkenet "gopkg.openfuyao.cn/bkecommon/utils/net"
 	apierrors2 "k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/util/json"
 
-	bkev1beta1 "gitcode.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
-	metricrecord "gitcode.com/openfuyao/cluster-api-provider-bke/pkg/metrics/record"
-	"gitcode.com/openfuyao/cluster-api-provider-bke/utils"
-	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/constant"
-	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/log"
-	v "gitcode.com/openfuyao/cluster-api-provider-bke/version"
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	metricrecord "gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/metrics/record"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
+	v "gopkg.openfuyao.cn/cluster-api-provider-bke/version"
 )
 
 type Task struct {

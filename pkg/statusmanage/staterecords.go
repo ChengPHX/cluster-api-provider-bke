@@ -1,6 +1,6 @@
 package statusmanage
 
-import confv1beta1 "gitcode.com/openfuyao/bkecommon/cluster/api/v1beta1"
+import confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 
 type StatusRecord struct {
 	CurrentClusterState confv1beta1.ClusterHealthState

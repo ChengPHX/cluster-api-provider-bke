@@ -1,13 +1,13 @@
 package phases
 
 import (
-	confv1beta1 "gitcode.com/openfuyao/bkecommon/cluster/api/v1beta1"
 	"github.com/pkg/errors"
+	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	ctrl "sigs.k8s.io/controller-runtime"
 
-	bkev1beta1 "gitcode.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
-	"gitcode.com/openfuyao/cluster-api-provider-bke/pkg/certs"
-	"gitcode.com/openfuyao/cluster-api-provider-bke/pkg/phaseframe"
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/certs"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/phaseframe"
 )
 
 const (

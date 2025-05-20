@@ -4,17 +4,17 @@ import (
 	"strings"
 	"time"
 
-	confv1beta1 "gitcode.com/openfuyao/bkecommon/cluster/api/v1beta1"
+	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/cluster-api/util/annotations"
 	ctrl "sigs.k8s.io/controller-runtime"
 
-	bkev1beta1 "gitcode.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
-	"gitcode.com/openfuyao/cluster-api-provider-bke/pkg/mergecluster"
-	metricrecord "gitcode.com/openfuyao/cluster-api-provider-bke/pkg/metrics/record"
-	"gitcode.com/openfuyao/cluster-api-provider-bke/utils"
-	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/clusterutil"
-	l "gitcode.com/openfuyao/cluster-api-provider-bke/utils/log"
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/mergecluster"
+	metricrecord "gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/metrics/record"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/clusterutil"
+	l "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
 )
 
 // BasePhase is the base implementation of Phase, you can use it to implement your own phase

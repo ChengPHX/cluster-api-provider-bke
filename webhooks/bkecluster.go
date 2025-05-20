@@ -20,13 +20,13 @@ import (
 	"strconv"
 	"strings"
 
-	confv1beta1 "gitcode.com/openfuyao/bkecommon/cluster/api/v1beta1"
-	bkeinit "gitcode.com/openfuyao/bkecommon/cluster/initialize"
-	bkenode "gitcode.com/openfuyao/bkecommon/cluster/node"
-	bkevalidate "gitcode.com/openfuyao/bkecommon/cluster/validation"
-	"gitcode.com/openfuyao/bkecommon/security"
 	jsonpatch "github.com/evanphx/json-patch"
 	"github.com/pkg/errors"
+	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+	bkeinit "gopkg.openfuyao.cn/bkecommon/cluster/initialize"
+	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
+	bkevalidate "gopkg.openfuyao.cn/bkecommon/cluster/validation"
+	"gopkg.openfuyao.cn/bkecommon/security"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -38,12 +38,12 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 
-	bkev1beta1 "gitcode.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
-	"gitcode.com/openfuyao/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
-	"gitcode.com/openfuyao/cluster-api-provider-bke/utils"
-	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/annotation"
-	"gitcode.com/openfuyao/cluster-api-provider-bke/utils/clusterutil"
-	l "gitcode.com/openfuyao/cluster-api-provider-bke/utils/log"
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/annotation"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/clusterutil"
+	l "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
 )
 
 var (

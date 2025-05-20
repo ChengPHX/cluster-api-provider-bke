@@ -29,7 +29,7 @@ BUILD_TIME=$(shell date +'%Y-%m-%dT%H:%M')
 HOST_ARCH=$(shell go env GOHOSTARCH)
 HOST_OS=$(shell go env GOHOSTOS)
 
-PKG = gitcode.com/openfuyao/cluster-api-provider-bke
+PKG = gopkg.openfuyao.cn/cluster-api-provider-bke
 
 .PHONY: all
 all: build
