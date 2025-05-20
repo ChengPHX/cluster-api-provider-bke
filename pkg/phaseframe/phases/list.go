@@ -1,9 +1,9 @@
 package phases
 
 import (
-	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
+	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 
-	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/phaseframe"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/phaseframe"
 )
 
 // phaseFlow register all phases

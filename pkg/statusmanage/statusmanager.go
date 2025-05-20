@@ -6,16 +6,16 @@ import (
 	"strings"
 	"sync"
 
-	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
 	"go.uber.org/zap"
+	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	ctrl "sigs.k8s.io/controller-runtime"
 
-	bkev1beta1 "gitee.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
-	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils/annotation"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils/condition"
-	l "gitee.com/openfuyao/cluster-api-provider-bke/utils/log"
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/annotation"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/condition"
+	l "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
 )
 
 const DefaultAllowedFailedCount = 10

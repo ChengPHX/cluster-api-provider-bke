@@ -5,16 +5,16 @@ import (
 	"fmt"
 	"strings"
 
-	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
 	"github.com/pkg/errors"
+	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	kerrors "k8s.io/apimachinery/pkg/util/errors"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	bkev1beta1 "gitee.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
-	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/command"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils"
-	labelhelper "gitee.com/openfuyao/cluster-api-provider-bke/utils/label"
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/command"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils"
+	labelhelper "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
 )
 
 func LogCommandFailed(cmd agentv1beta1.Command, failedNods []string, log *bkev1beta1.BKELogger, reason string) (commandErrs map[string][]string, err error) {

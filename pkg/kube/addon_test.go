@@ -4,14 +4,14 @@ import (
 	"context"
 	"testing"
 
-	bkeaddon "gitee.com/openfuyao/bkecommon/cluster/addon"
-	"gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
-	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
-	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
+	bkeaddon "gopkg.openfuyao.cn/bkecommon/cluster/addon"
+	"gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	bkev1beta1 "gitee.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils/config"
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/config"
 )
 
 const (

@@ -3,10 +3,10 @@ package record
 import (
 	"time"
 
-	bkemetrics "gitee.com/openfuyao/cluster-api-provider-bke/pkg/metrics"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils/config"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils/log"
+	bkemetrics "gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/metrics"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/config"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
