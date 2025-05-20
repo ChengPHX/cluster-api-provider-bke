@@ -3,8 +3,8 @@ package phaseutil
 import (
 	"context"
 
-	confv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
 	"github.com/pkg/errors"
+	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	clusterv1beta1 "sigs.k8s.io/cluster-api/api/v1beta1"
 	bootstrapv1 "sigs.k8s.io/cluster-api/bootstrap/kubeadm/api/v1beta1"
@@ -13,9 +13,9 @@ import (
 	"sigs.k8s.io/cluster-api/util/conditions"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	bkev1beta1 "gitee.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils/annotation"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils/clusterutil"
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/annotation"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/clusterutil"
 )
 
 type ClusterAPIObjs struct {

@@ -18,7 +18,7 @@
 package v1beta1
 
 import (
-	clusterapiv1beta1 "gitee.com/openfuyao/bkecommon/cluster/api/v1beta1"
+	clusterapiv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	"k8s.io/apimachinery/pkg/runtime"
 	apiv1beta1 "sigs.k8s.io/cluster-api/api/v1beta1"
 )

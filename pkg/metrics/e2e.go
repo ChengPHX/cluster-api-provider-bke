@@ -7,7 +7,7 @@ import (
 	"path"
 	"strings"
 
-	"gitee.com/openfuyao/bkecommon/utils"
+	"gopkg.openfuyao.cn/bkecommon/utils"
 )
 
 const (

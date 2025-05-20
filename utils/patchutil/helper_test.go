@@ -7,7 +7,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/json"
 
-	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/kube"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/kube"
 )
 
 func TestDiff(t *testing.T) {

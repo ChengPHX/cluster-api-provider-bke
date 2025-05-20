@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"time"
 
-	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
-	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
 	"github.com/google/uuid"
+	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
+	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 )
 
 type Switch struct {

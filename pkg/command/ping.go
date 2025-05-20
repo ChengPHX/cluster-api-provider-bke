@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"time"
 
-	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
-	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
+	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
+	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils"
 )
 
 type Ping struct {

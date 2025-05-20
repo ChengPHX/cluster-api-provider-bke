@@ -7,17 +7,17 @@ import (
 	"strings"
 	"time"
 
-	agentv1beta1 "gitee.com/openfuyao/bkeagent/api/v1beta1"
-	bkenode "gitee.com/openfuyao/bkecommon/cluster/node"
 	"github.com/pkg/errors"
+	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
+	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/wait"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	bkev1beta1 "gitee.com/openfuyao/cluster-api-provider-bke/api/v1beta1"
-	"gitee.com/openfuyao/cluster-api-provider-bke/pkg/command"
-	bkessh "gitee.com/openfuyao/cluster-api-provider-bke/pkg/remote"
-	"gitee.com/openfuyao/cluster-api-provider-bke/utils"
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/command"
+	bkessh "gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/remote"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils"
 )
 
 // PingBKEAgent ping bkeagent(send ping command) to check if it's ready
