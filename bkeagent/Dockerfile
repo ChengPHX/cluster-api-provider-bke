@@ -21,7 +21,7 @@ ARG COMMIT
 ARG VERSION
 ARG TARGETPLATFORM
 ARG SOURCE_DATE_EPOCH
-ARG GOLDFLAGS="-X gitcode.com/bkeagent/version.GitCommitID=$COMMIT -X gitcode.com/bkeagent/version.Version=$VERSION -X gitcode.com/bkeagent/version.Architecture=$TARGETPLATFORM -X gitcode.com/bkeagent/version.BuildTime=$SOURCE_DATE_EPOCH"
+ARG GOLDFLAGS="-X gopkg.openfuyao.cn/bkeagent/version.GitCommitID=$COMMIT -X gopkg.openfuyao.cn/bkeagent/version.Version=$VERSION -X gopkg.openfuyao.cn/bkeagent/version.Architecture=$TARGETPLATFORM -X gopkg.openfuyao.cn/bkeagent/version.BuildTime=$SOURCE_DATE_EPOCH"
 
 FROM $BUILDER_IMAGE AS build
 
