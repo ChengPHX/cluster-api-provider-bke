@@ -23,7 +23,6 @@ import (
 	bkewarehouse "gopkg.openfuyao.cn/bkecommon/warehouse"
 	kerrors "k8s.io/apimachinery/pkg/util/errors"
 
-	"gopkg.openfuyao.cn/bkeagent/pkg/crontab"
 	"gopkg.openfuyao.cn/bkeagent/pkg/executor/containerd"
 	"gopkg.openfuyao.cn/bkeagent/pkg/executor/docker"
 	edocker "gopkg.openfuyao.cn/bkeagent/pkg/executor/docker"
@@ -417,14 +416,6 @@ func (ep *EnvPlugin) initTime() error {
 		log.Warnf("no ntp server configured, skip")
 		return nil
 	}
-	cr := "0 */1 * * *"
-	if !crontab.FindSyncTimeJob() {
-		if err := crontab.CronSyncTime(server, cr); err != nil {
-			log.Warnf("cron sync time start failed, err: %s", err)
-			return err
-		}
-	}
-	log.Infof("cron sync time start success")
 
 	//设置时区软链接
 	if out, err := ep.exec.ExecuteCommandWithOutput("/bin/sh", "-c", "sudo ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime"); err != nil {
