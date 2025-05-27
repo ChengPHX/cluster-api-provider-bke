@@ -79,9 +79,6 @@ func main() {
 
 	ctrl.SetLogger(zap.New(zap.UseFlagOptions(&opts)))
 
-	// sync time now
-	syncTime(ntpServer)
-
 	//	In the target cluster, check and install the CRD
 	if err := enableCrdHasInstalled(); err != nil {
 		log.Errorf("The CRD cannot be installed in the target cluster, %s", err.Error())
