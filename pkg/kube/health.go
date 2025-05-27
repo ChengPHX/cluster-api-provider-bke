@@ -2,6 +2,8 @@ package kube
 
 import (
 	"fmt"
+	labelhelper "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
+	"strings"
 
 	"github.com/pkg/errors"
 	"go.uber.org/zap"
@@ -11,7 +13,6 @@ import (
 	kerrors "k8s.io/apimachinery/pkg/util/errors"
 
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
-	labelhelper "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
 )
 
 func (c *Client) CheckClusterHealth(cluster *bkev1beta1.BKECluster, currentVersion string) error {
@@ -30,7 +31,7 @@ func (c *Client) CheckClusterHealth(cluster *bkev1beta1.BKECluster, currentVersi
 			cluster.SetNodeStateWithMessage(GetNodeIP(&node), bkev1beta1.NodeReady, "")
 		}
 
-		if err := c.NodeHealthCheck(&node, currentVersion, log); err != nil {
+		if err := c.NodeHealthCheckAll(&node, currentVersion, log); err != nil {
 			cluster.SetNodeStateWithMessage(GetNodeIP(&node), bkev1beta1.NodeNotReady, err.Error())
 			log.Debugf("node %q health check failed: %v", node.Name, err)
 			errs = append(errs, errors.Errorf("node %q health check failed: %v", node.Name, err))
@@ -59,27 +60,162 @@ func (c *Client) CheckComponentHealth(node *corev1.Node) error {
 	return kerrors.NewAggregate(errs)
 }
 
+// ComponentCheck 定义需要检查的命名空间和对应的 Pod 前缀
+type ComponentCheck struct {
+	Namespace string
+	Prefixes  []string
+}
+
+// 全局配置：定义需要检查的组件及其命名空间和前缀
+var componentChecks = []ComponentCheck{
+	{
+		Namespace: "ingress-nginx",
+		Prefixes:  []string{"ingress-nginx-controller"},
+	},
+	{
+		Namespace: "kube-system",
+		Prefixes: []string{
+			"calico-kube-controllers",
+			"calico-node",
+			"coredns",
+			"etcd-",
+			"kube-apiserver-",
+			"kube-controller-manager-",
+			"kube-proxy-",
+			"kube-scheduler-",
+			"metrics-server-",
+		},
+	},
+	{
+		Namespace: "monitoring",
+		Prefixes: []string{
+			"alertmanager-main-",
+			"blackbox-exporter-",
+			"kube-state-metrics-",
+			"node-exporter-",
+			"prometheus-k8s-",
+			"prometheus-operator-",
+		},
+	},
+	{
+		Namespace: "openfuyao-system",
+		Prefixes: []string{
+			"application-management-service-",
+			"console-service-",
+			"console-website-",
+			"installer-service-",
+			"installer-website-",
+			"local-harbor-", // 匹配所有 local-harbor- 开头的 Pod
+			"marketplace-service-",
+			"monitoring-service-",
+			"oauth-server-",
+			"oauth-webhook-",
+			"plugin-management-service-",
+			"user-management-operator-",
+			"web-terminal-service-",
+		},
+	},
+	{
+		Namespace: "openfuyao-system-controller",
+		Prefixes:  []string{"openfuyao-system-controller-"},
+	},
+}
+
+func (c *Client) CheckAllComponentsHealth(node *corev1.Node) error {
+	var errs []error
+
+	for _, check := range componentChecks {
+		// 获取命名空间下所有 Pod
+		pods, err := c.ClientSet.CoreV1().Pods(check.Namespace).List(c.Ctx, metav1.ListOptions{})
+		if err != nil {
+			errs = append(errs, fmt.Errorf("failed to list pods in namespace %s: %v in node %s",
+				check.Namespace, err, node.Name))
+			continue
+		}
+
+		// 遍历所有前缀进行检查
+		for _, prefix := range check.Prefixes {
+			var matchedPods []corev1.Pod
+			for _, pod := range pods.Items {
+				if strings.HasPrefix(pod.Name, prefix) {
+					matchedPods = append(matchedPods, pod)
+				}
+			}
+
+			// 检查是否有匹配的 Pod
+			if len(matchedPods) == 0 {
+				errs = append(errs, fmt.Errorf("no pods found with prefix '%s' in namespace '%s' in node %s",
+					prefix, check.Namespace, node.Name))
+				continue
+			}
+
+			// 检查所有匹配 Pod 的状态
+			for _, pod := range matchedPods {
+				if pod.Status.Phase != corev1.PodRunning {
+					errs = append(errs, fmt.Errorf("pod %s/%s is not running (phase: %s)",
+						pod.Namespace, pod.Name, pod.Status.Phase))
+				}
+			}
+		}
+	}
+	return kerrors.NewAggregate(errs)
+}
+
 func (c *Client) NodeHealthCheck(node *corev1.Node, expectVersion string, log *zap.SugaredLogger) error {
-	// step 1 check node Status
+	return c.nodeHealthCheck(node, expectVersion, log, c.CheckComponentHealth)
+}
+
+func (c *Client) NodeHealthCheckAll(node *corev1.Node, expectVersion string, log *zap.SugaredLogger) error {
+	return c.nodeHealthCheck(node, expectVersion, log, c.CheckAllComponentsHealth)
+}
+
+// 统一的健康检查基础函数
+func (c *Client) nodeHealthCheck(
+	node *corev1.Node,
+	expectVersion string,
+	log *zap.SugaredLogger,
+	componentCheckFunc func(*corev1.Node) error,
+) error {
+	// Step 1: 检查节点就绪状态
+	if err := checkNodeReady(node); err != nil {
+		return err
+	}
+
+	// Step 2: 检查节点版本
+	if err := checkNodeVersion(node, expectVersion); err != nil {
+		return err
+	}
+
+	// Step 3: 主节点组件检查
+	if labelhelper.IsMasterNode(node) {
+		if err := componentCheckFunc(node); err != nil {
+			return err
+		}
+	}
+
+	log.Debugf("node %q health status pass check", node.Name)
+	return nil
+}
+
+// 检查节点就绪状态
+func checkNodeReady(node *corev1.Node) error {
 	for _, condition := range node.Status.Conditions {
 		if condition.Type == corev1.NodeReady && condition.Status != corev1.ConditionTrue {
 			return fmt.Errorf("node %s is not ready", node.Name)
 		}
 	}
-	// step 2 check node version
-	if expectVersion != "" {
-		if node.Status.NodeInfo.KubeletVersion != expectVersion {
-			return fmt.Errorf("node %q version %q is not match bkeCluster KubernetesVersion %q", node.Name, node.Status.NodeInfo.KubeletVersion, expectVersion)
-		}
-	}
+	return nil
+}
 
-	// step 3 get k8s component static pod Status (need in running Status)
-	if labelhelper.IsMasterNode(node) {
-		if err := c.CheckComponentHealth(node); err != nil {
-			return err
-		}
+// 检查节点版本
+func checkNodeVersion(node *corev1.Node, expectVersion string) error {
+	if expectVersion == "" {
+		return nil
 	}
-	log.Debugf("node %q health Status pass check", node.Name)
+	if node.Status.NodeInfo.KubeletVersion != expectVersion {
+		return fmt.Errorf("node %q version %q is not match bkeCluster KubernetesVersion %q",
+			node.Name, node.Status.NodeInfo.KubeletVersion, expectVersion)
+	}
 	return nil
 }
 
