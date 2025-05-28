@@ -2,14 +2,15 @@ package kube
 
 import (
 	"fmt"
+	"strings"
+
 	"github.com/pkg/errors"
 	"go.uber.org/zap"
-	"gopkg.openfuyao.cn/bkeagent/utils/mfutil"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	kerrors "k8s.io/apimachinery/pkg/util/errors"
-	"strings"
 
+	"gopkg.openfuyao.cn/bkeagent/utils/mfutil"
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	labelhelper "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
 )
@@ -183,7 +184,7 @@ func (c *Client) NodeHealthCheck(node *corev1.Node, expectVersion string, log *z
 	return c.nodeHealthCheck(node, expectVersion, log, c.CheckComponentHealth)
 }
 
-// // NodeHealthCheckAll check single node health all components
+// NodeHealthCheckAll check single node health all components
 func (c *Client) NodeHealthCheckAll(node *corev1.Node, expectVersion string, log *zap.SugaredLogger) error {
 	return c.nodeHealthCheck(node, expectVersion, log, c.CheckAllComponentsHealth)
 }
