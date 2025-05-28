@@ -2,17 +2,16 @@ package kube
 
 import (
 	"fmt"
-	labelhelper "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
-	"strings"
-
 	"github.com/pkg/errors"
 	"go.uber.org/zap"
 	"gopkg.openfuyao.cn/bkeagent/utils/mfutil"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	kerrors "k8s.io/apimachinery/pkg/util/errors"
+	"strings"
 
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	labelhelper "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
 )
 
 func (c *Client) CheckClusterHealth(cluster *bkev1beta1.BKECluster, currentVersion string) error {
@@ -121,50 +120,70 @@ var componentChecks = []ComponentCheck{
 	},
 }
 
+// CheckAllComponentsHealth check all components health
 func (c *Client) CheckAllComponentsHealth(node *corev1.Node) error {
 	var errs []error
-
 	for _, check := range componentChecks {
-		// 获取命名空间下所有 Pod
-		pods, err := c.ClientSet.CoreV1().Pods(check.Namespace).List(c.Ctx, metav1.ListOptions{})
-		if err != nil {
-			errs = append(errs, fmt.Errorf("failed to list pods in namespace %s: %v in node %s",
-				check.Namespace, err, node.Name))
-			continue
-		}
-
-		// 遍历所有前缀进行检查
-		for _, prefix := range check.Prefixes {
-			var matchedPods []corev1.Pod
-			for _, pod := range pods.Items {
-				if strings.HasPrefix(pod.Name, prefix) {
-					matchedPods = append(matchedPods, pod)
-				}
-			}
-
-			// 检查是否有匹配的 Pod
-			if len(matchedPods) == 0 {
-				errs = append(errs, fmt.Errorf("no pods found with prefix '%s' in namespace '%s' in node %s",
-					prefix, check.Namespace, node.Name))
-				continue
-			}
-
-			// 检查所有匹配 Pod 的状态
-			for _, pod := range matchedPods {
-				if pod.Status.Phase != corev1.PodRunning {
-					errs = append(errs, fmt.Errorf("pod %s/%s is not running (phase: %s)",
-						pod.Namespace, pod.Name, pod.Status.Phase))
-				}
-			}
+		if err := c.processComponentCheck(check, node); err != nil {
+			errs = append(errs, err)
 		}
 	}
 	return kerrors.NewAggregate(errs)
+}
+
+func (c *Client) processComponentCheck(check ComponentCheck, node *corev1.Node) error {
+	pods, err := c.getPods(check.Namespace)
+	if err != nil {
+		return fmt.Errorf("list pods in %s failed: %v (node %s)", check.Namespace, err, node.Name)
+	}
+
+	var errs []error
+	for _, prefix := range check.Prefixes {
+		if err := c.verifyComponentPods(pods, prefix, check.Namespace, node); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return kerrors.NewAggregate(errs)
+}
+
+func (c *Client) getPods(namespace string) ([]corev1.Pod, error) {
+	list, err := c.ClientSet.CoreV1().Pods(namespace).List(c.Ctx, metav1.ListOptions{})
+	if err != nil {
+		return nil, err
+	}
+	return list.Items, nil
+}
+
+func (c *Client) verifyComponentPods(pods []corev1.Pod, prefix string, namespace string, node *corev1.Node) error {
+	matched := filterPodsWithPrefix(pods, prefix)
+	if len(matched) == 0 {
+		return fmt.Errorf("no pods with prefix '%s' in %s (node %s)", prefix, namespace, node.Name)
+	}
+
+	var errs []error
+	for _, pod := range matched {
+		if pod.Status.Phase != corev1.PodRunning {
+			errs = append(errs, fmt.Errorf("pod %s/%s status: %s", pod.Namespace, pod.Name, pod.Status.Phase))
+		}
+	}
+	return kerrors.NewAggregate(errs)
+}
+
+func filterPodsWithPrefix(pods []corev1.Pod, prefix string) []corev1.Pod {
+	filtered := make([]corev1.Pod, 0)
+	for _, pod := range pods {
+		if strings.HasPrefix(pod.Name, prefix) {
+			filtered = append(filtered, pod)
+		}
+	}
+	return filtered
 }
 
 func (c *Client) NodeHealthCheck(node *corev1.Node, expectVersion string, log *zap.SugaredLogger) error {
 	return c.nodeHealthCheck(node, expectVersion, log, c.CheckComponentHealth)
 }
 
+// // NodeHealthCheckAll check single node health all components
 func (c *Client) NodeHealthCheckAll(node *corev1.Node, expectVersion string, log *zap.SugaredLogger) error {
 	return c.nodeHealthCheck(node, expectVersion, log, c.CheckAllComponentsHealth)
 }
