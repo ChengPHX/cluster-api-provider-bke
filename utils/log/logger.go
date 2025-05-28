@@ -3,10 +3,10 @@ package log
 import (
 	"os"
 
+	"gopkg.in/natefinch/lumberjack.v2"
 	"github.com/onsi/ginkgo/v2"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
-	"gopkg.in/natefinch/lumberjack.v2"
 )
 
 const logPath = "/var/log/bke.log"
