@@ -103,8 +103,6 @@ var componentChecks = []ComponentCheck{
 			"application-management-service-",
 			"console-service-",
 			"console-website-",
-			"installer-service-",
-			"installer-website-",
 			"local-harbor-", // 匹配所有 local-harbor- 开头的 Pod
 			"marketplace-service-",
 			"monitoring-service-",
