@@ -39,7 +39,7 @@ const (
 
 const (
 	quickRequeueInterval  = 10 * time.Second
-	periodicCheckInterval = 1 * time.Minute
+	periodicCheckInterval = 5 * time.Minute
 )
 
 type EnsureCluster struct {
@@ -277,7 +277,6 @@ func (e *EnsureCluster) ensureClusterReady() (u ctrl.Result, err error) {
 			bkeCluster.Status.ClusterStatus = bkev1beta1.ClusterUnhealthy
 			bkeCluster.Status.ClusterHealthState = bkev1beta1.Unhealthy
 			log.Warn(constant.ClusterUnhealthyReason, err.Error())
-			log.Error("ensureCluster 279行 CheckClusterHealth func err is %s", err.Error())
 			return ctrl.Result{RequeueAfter: quickRequeueInterval}, err
 		}
 
@@ -288,13 +287,12 @@ func (e *EnsureCluster) ensureClusterReady() (u ctrl.Result, err error) {
 		bkeCluster.Status.ClusterHealthState = bkev1beta1.Healthy
 
 		if err := e.Report("", false); err != nil {
-			log.Error("ensureCluster 290行  err is %s", err.Error())
 			return ctrl.Result{}, err
 		}
 
 		log.Finish(constant.ClusterReadyReason, "cluster is ready")
 
-		// 检查通过后，1分钟后再次检查
+		// 检查通过后，5分钟后再次检查
 		return ctrl.Result{RequeueAfter: periodicCheckInterval}, nil
 	}
 
