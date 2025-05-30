@@ -45,8 +45,12 @@ type RemoteKubeClient interface {
 	CheckClusterHealth(cluster *bkev1beta1.BKECluster, version string) error
 	// NodeHealthCheck check single node health
 	NodeHealthCheck(node *corev1.Node, expectVersion string, log *zap.SugaredLogger) error
+	// NodeHealthCheckAll check single node health all components
+	NodeHealthCheckAll(node *corev1.Node, expectVersion string, log *zap.SugaredLogger) error
 	// CheckComponentHealth check components health
 	CheckComponentHealth(node *corev1.Node) error
+	// CheckAllComponentsHealth check all components health
+	CheckAllComponentsHealth(node *corev1.Node) error
 	// ListNodes list nodes
 	ListNodes(option *metav1.ListOptions) (*corev1.NodeList, error)
 	// GetPod get pod
