@@ -239,6 +239,11 @@ func (e *EnsureCluster) ensureRemoteBKEConfigCM() error {
 	return nil
 }
 
+const (
+	quickRequeueInterval  = 10 * time.Second
+	periodicCheckInterval = 1 * time.Minute
+)
+
 // ensureClusterReady check cluster health status
 func (e *EnsureCluster) ensureClusterReady() (u ctrl.Result, err error) {
 	ctx, c, bkeCluster, _, log := e.Ctx.Untie()
@@ -271,7 +276,7 @@ func (e *EnsureCluster) ensureClusterReady() (u ctrl.Result, err error) {
 			bkeCluster.Status.ClusterStatus = bkev1beta1.ClusterUnhealthy
 			bkeCluster.Status.ClusterHealthState = bkev1beta1.Unhealthy
 			log.Warn(constant.ClusterUnhealthyReason, err.Error())
-			return ctrl.Result{RequeueAfter: 10 * time.Second}, err
+			return ctrl.Result{RequeueAfter: quickRequeueInterval}, err
 		}
 
 		if bkeCluster.Status.KubernetesVersion == "" {
@@ -286,8 +291,8 @@ func (e *EnsureCluster) ensureClusterReady() (u ctrl.Result, err error) {
 
 		log.Finish(constant.ClusterReadyReason, "cluster is ready")
 
-		// 检查通过后，5分钟后再次检查
-		return ctrl.Result{RequeueAfter: 1 * time.Minute}, nil
+		// 检查通过后，1分钟后再次检查
+		return ctrl.Result{RequeueAfter: periodicCheckInterval}, nil
 	}
 
 	//// use status.ClusterConfig.Cluster.KubernetesVersion to check cluster health
@@ -304,7 +309,7 @@ func (e *EnsureCluster) ensureClusterReady() (u ctrl.Result, err error) {
 	//bkeCluster.Status.ClusterStatus = bkev1beta1.ClusterReady
 	//bkeCluster.Status.ClusterHealthState = bkev1beta1.Healthy
 	// 如果3次尝试都失败，10秒后重试
-	return ctrl.Result{RequeueAfter: 10 * time.Second}, errors.Errorf("cluster health check failed after 3 attempts")
+	return ctrl.Result{RequeueAfter: quickRequeueInterval}, errors.Errorf("cluster health check failed after 3 attempts")
 }
 
 // ensureAgentStatus check bkeagent status
