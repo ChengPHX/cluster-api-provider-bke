@@ -37,6 +37,11 @@ const (
 	LabelReadyTimeout                             = 10 * time.Second
 )
 
+const (
+	quickRequeueInterval  = 10 * time.Second
+	periodicCheckInterval = 1 * time.Minute
+)
+
 type EnsureCluster struct {
 	phaseframe.BasePhase
 	remoteClient kube.RemoteKubeClient
@@ -94,7 +99,8 @@ func (e *EnsureCluster) Execute() (_ ctrl.Result, err error) {
 		return healthResult, kerrors.NewAggregate(errs)
 	}
 
-	return ctrl.Result{}, kerrors.NewAggregate(errs)
+	// 定时1min 来检查重新调谐  无论什么状态
+	return ctrl.Result{RequeueAfter: periodicCheckInterval}, kerrors.NewAggregate(errs)
 }
 
 func (e *EnsureCluster) NeedExecute(old *bkev1beta1.BKECluster, new *bkev1beta1.BKECluster) (needExecute bool) {
@@ -239,11 +245,6 @@ func (e *EnsureCluster) ensureRemoteBKEConfigCM() error {
 	return nil
 }
 
-const (
-	quickRequeueInterval  = 10 * time.Second
-	periodicCheckInterval = 1 * time.Minute
-)
-
 // ensureClusterReady check cluster health status
 func (e *EnsureCluster) ensureClusterReady() (u ctrl.Result, err error) {
 	ctx, c, bkeCluster, _, log := e.Ctx.Untie()
@@ -276,6 +277,7 @@ func (e *EnsureCluster) ensureClusterReady() (u ctrl.Result, err error) {
 			bkeCluster.Status.ClusterStatus = bkev1beta1.ClusterUnhealthy
 			bkeCluster.Status.ClusterHealthState = bkev1beta1.Unhealthy
 			log.Warn(constant.ClusterUnhealthyReason, err.Error())
+			log.Error("ensureCluster 279行 CheckClusterHealth func err is %s", err.Error())
 			return ctrl.Result{RequeueAfter: quickRequeueInterval}, err
 		}
 
@@ -286,6 +288,7 @@ func (e *EnsureCluster) ensureClusterReady() (u ctrl.Result, err error) {
 		bkeCluster.Status.ClusterHealthState = bkev1beta1.Healthy
 
 		if err := e.Report("", false); err != nil {
+			log.Error("ensureCluster 290行  err is %s", err.Error())
 			return ctrl.Result{}, err
 		}
 
