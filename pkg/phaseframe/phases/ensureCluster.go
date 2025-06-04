@@ -99,7 +99,7 @@ func (e *EnsureCluster) Execute() (_ ctrl.Result, err error) {
 		return healthResult, kerrors.NewAggregate(errs)
 	}
 
-	// 定时1min 来检查重新调谐  无论什么状态
+	// 定时5min 来检查重新调谐  无论什么状态
 	return ctrl.Result{RequeueAfter: periodicCheckInterval}, kerrors.NewAggregate(errs)
 }
 
