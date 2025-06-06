@@ -58,16 +58,16 @@ func (s *Sftp) UploadFile(localFilePath string, remoteDirPath string) error {
 		return errors.Wrap(err, "Failed to copy local file to remote file")
 	}
 
-	remoteFileStat, err := remoteFile.Stat()
+	statRemoteFile, err := remoteFile.Stat()
 	if err != nil {
 		return err
 	}
-	localFileStat, err := localFile.Stat()
+	statLocalFile, err := localFile.Stat()
 	if err != nil {
 		return err
 	}
 
-	if remoteFileStat.Size() != localFileStat.Size() {
+	if statRemoteFile.Size() != statLocalFile.Size() {
 		if err := s.sftpClient.Remove(path.Join(remoteDirPath, remoteFileName)); err != nil {
 			return errors.Wrap(err, "Failed to remove damaged file")
 		}
