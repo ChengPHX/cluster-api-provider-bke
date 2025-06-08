@@ -99,7 +99,19 @@ func (e *EnsureCluster) Execute() (_ ctrl.Result, err error) {
 		return healthResult, kerrors.NewAggregate(errs)
 	}
 
-	// 定时5min 来检查重新调谐  无论什么状态
+	// 定时检查时，遇到非稳定状态，不进行定时检查
+	_, _, bkeCluster, _, _ := e.Ctx.Untie()
+	if bkeCluster.Status.ClusterStatus == bkev1beta1.ClusterMasterScalingUp ||
+		bkeCluster.Status.ClusterStatus == bkev1beta1.ClusterMasterScalingDown ||
+		bkeCluster.Status.ClusterStatus == bkev1beta1.ClusterWorkerScalingUp ||
+		bkeCluster.Status.ClusterStatus == bkev1beta1.ClusterWorkerScalingDown ||
+		bkeCluster.Status.ClusterStatus == bkev1beta1.ClusterInitializing ||
+		bkeCluster.Status.ClusterStatus == bkev1beta1.ClusterPaused ||
+		bkeCluster.Status.ClusterStatus == bkev1beta1.ClusterUpgrading {
+		return ctrl.Result{}, kerrors.NewAggregate(errs)
+	}
+
+	// 定时5min 来检查重新调谐
 	return ctrl.Result{RequeueAfter: periodicCheckInterval}, kerrors.NewAggregate(errs)
 }
 
