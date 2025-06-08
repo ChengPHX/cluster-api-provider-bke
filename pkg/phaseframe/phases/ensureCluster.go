@@ -115,6 +115,9 @@ func (e *EnsureCluster) Execute() (_ ctrl.Result, err error) {
 
 	case bkev1beta1.ClusterUpgrading:
 		return ctrl.Result{}, kerrors.NewAggregate(errs)
+
+	default:
+
 	}
 
 	// 定时5min 来检查重新调谐  无论什么状态
