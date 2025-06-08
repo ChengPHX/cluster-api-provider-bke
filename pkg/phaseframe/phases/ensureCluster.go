@@ -39,7 +39,7 @@ const (
 
 const (
 	quickRequeueInterval  = 10 * time.Second
-	periodicCheckInterval = 1 * time.Minute
+	periodicCheckInterval = 5 * time.Minute
 )
 
 type EnsureCluster struct {
@@ -99,7 +99,25 @@ func (e *EnsureCluster) Execute() (_ ctrl.Result, err error) {
 		return healthResult, kerrors.NewAggregate(errs)
 	}
 
-	// 定时1min 来检查重新调谐  无论什么状态
+	_, _, bkeCluster, _, _ := e.Ctx.Untie()
+
+	// 将状态分成三类来判断
+	switch bkeCluster.Status.ClusterStatus {
+	case bkev1beta1.ClusterMasterScalingUp,
+		bkev1beta1.ClusterMasterScalingDown,
+		bkev1beta1.ClusterWorkerScalingUp,
+		bkev1beta1.ClusterWorkerScalingDown:
+		return ctrl.Result{}, kerrors.NewAggregate(errs)
+
+	case bkev1beta1.ClusterInitializing,
+		bkev1beta1.ClusterPaused:
+		return ctrl.Result{}, kerrors.NewAggregate(errs)
+
+	case bkev1beta1.ClusterUpgrading:
+		return ctrl.Result{}, kerrors.NewAggregate(errs)
+	}
+
+	// 定时5min 来检查重新调谐  无论什么状态
 	return ctrl.Result{RequeueAfter: periodicCheckInterval}, kerrors.NewAggregate(errs)
 }
 
