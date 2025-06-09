@@ -39,7 +39,7 @@ const (
 
 const (
 	quickRequeueInterval  = 10 * time.Second
-	periodicCheckInterval = 1 * time.Minute
+	periodicCheckInterval = 5 * time.Minute
 )
 
 type EnsureCluster struct {
@@ -99,8 +99,40 @@ func (e *EnsureCluster) Execute() (_ ctrl.Result, err error) {
 		return healthResult, kerrors.NewAggregate(errs)
 	}
 
-	// 定时1min 来检查重新调谐  无论什么状态
+	_, _, bkeCluster, _, _ := e.Ctx.Untie()
+
+	// 如果集群处于特殊状态，则暂不执行定时检查
+	if isClusterInSpecialState(bkeCluster) {
+		return ctrl.Result{}, kerrors.NewAggregate(errs) // 返回聚合错误
+	}
+
+	// 定时5min 来检查重新调谐
 	return ctrl.Result{RequeueAfter: periodicCheckInterval}, kerrors.NewAggregate(errs)
+}
+
+// 校验函数：判断集群是否处于特殊状态
+func isClusterInSpecialState(bkeCluster *bkev1beta1.BKECluster) bool {
+	// 将相关状态集中在一个数组中进行判断
+	specialStates := []confv1beta1.ClusterStatus{
+		bkev1beta1.ClusterMasterScalingUp,
+		bkev1beta1.ClusterMasterScalingDown,
+		bkev1beta1.ClusterWorkerScalingUp,
+		bkev1beta1.ClusterWorkerScalingDown,
+		bkev1beta1.ClusterInitializing,
+		bkev1beta1.ClusterPaused,
+		bkev1beta1.ClusterUpgrading,
+	}
+
+	// 获取集群的当前状态
+	clusterStatus := bkeCluster.Status.ClusterStatus
+
+	// 判断当前状态是否在特殊状态数组中
+	for _, status := range specialStates {
+		if clusterStatus == status {
+			return true
+		}
+	}
+	return false
 }
 
 func (e *EnsureCluster) NeedExecute(old *bkev1beta1.BKECluster, new *bkev1beta1.BKECluster) (needExecute bool) {
