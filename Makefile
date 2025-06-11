@@ -220,16 +220,16 @@ ENVTEST = $(shell pwd)/bin/setup-envtest
 envtest: ## Download envtest-setup locally if necessary.
 	$(call go-get-tool,$(ENVTEST),sigs.k8s.io/controller-runtime/tools/setup-envtest@latest)
 
-# Get the currently used golang install path (in GOPATH/bin, unless GOBIN is set)
-ifeq (,$(shell go env GOBIN))
+# Determine the Go binary installation path
+ifeq (,$(shell go env GOBIN)) #defaults to GOPATH/bin if GOBIN is not set
 GOBIN=$(shell go env GOPATH)/bin
 else
 GOBIN=$(shell go env GOBIN)
 endif
 
-# go-get-tool will 'go get' any package $2 and install it to $1.
+# Define a function to download and install a Go tool if it does not already exist at the specified path.
 PROJECT_DIR := $(shell dirname $(abspath $(lastword $(MAKEFILE_LIST))))
-define go-get-tool
+define go-get-tool # go-get-tool will 'go get' any package $2 and install it to $1.
 @[ -f $(1) ] || { \
 set -e ;\
 TMP_DIR=$$(mktemp -d) ;\

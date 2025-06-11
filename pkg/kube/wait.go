@@ -437,15 +437,14 @@ func (c *readyChecker) daemonSetReady(ds *appsv1.DaemonSet) bool {
 		c.log.Infof("DaemonSet is not ready: %s/%s. %d out of %d expected pods have been scheduled", ds.Namespace, ds.Name, ds.Status.UpdatedNumberScheduled, ds.Status.DesiredNumberScheduled)
 		return false
 	}
-
+	// Make sure the status is up-to-date with the DaemonSet changes
 	maxUnavailable, err := intstr.GetValueFromIntOrPercent(ds.Spec.UpdateStrategy.RollingUpdate.MaxUnavailable, int(ds.Status.DesiredNumberScheduled), true)
 	if err != nil {
-		// If for some reason the value is invalid, set max unavailable to the
-		// number of desired replicas. This is the same behavior as the
-		// `MaxUnavailable` function in deploymentutil
+		// If the value is invalid for any reason, set maxUnavailable to the number of desired replicas.
+		// This matches the behavior of the `MaxUnavailable` function in deploymentutil.
 		maxUnavailable = int(ds.Status.DesiredNumberScheduled)
 	}
-
+	// Calculate the expected number of ready pods for the DaemonSet
 	expectedReady := int(ds.Status.DesiredNumberScheduled) - maxUnavailable
 	if !(int(ds.Status.NumberReady) >= expectedReady) {
 		c.log.Infof("DaemonSet is not ready: %s/%s. %d out of %d expected pods are ready", ds.Namespace, ds.Name, ds.Status.NumberReady, expectedReady)
@@ -460,16 +459,14 @@ func (c *readyChecker) daemonSetReady(ds *appsv1.DaemonSet) bool {
 func (c *readyChecker) crdBetaReady(crd apiextv1beta1.CustomResourceDefinition) bool {
 	for _, cond := range crd.Status.Conditions {
 		switch cond.Type {
-		case apiextv1beta1.Established:
-			if cond.Status == apiextv1beta1.ConditionTrue {
-				return true
-			}
 		case apiextv1beta1.NamesAccepted:
 			if cond.Status == apiextv1beta1.ConditionFalse {
-				// This indicates a naming conflict, but it's probably not the
-				// job of this function to fail because of that. Instead,
-				// we treat it as a success, since the process should be able to
-				// continue.
+				// This means there is a naming conflict, but this function does not need to handle it as a failure.
+				// Instead, we treat it as successful so the process can continue.
+				return true
+			}
+		case apiextv1beta1.Established:
+			if cond.Status == apiextv1beta1.ConditionTrue {
 				return true
 			}
 		}
@@ -480,16 +477,12 @@ func (c *readyChecker) crdBetaReady(crd apiextv1beta1.CustomResourceDefinition) 
 func (c *readyChecker) crdReady(crd apiextv1.CustomResourceDefinition) bool {
 	for _, cond := range crd.Status.Conditions {
 		switch cond.Type {
-		case apiextv1.Established:
-			if cond.Status == apiextv1.ConditionTrue {
-				return true
-			}
 		case apiextv1.NamesAccepted:
 			if cond.Status == apiextv1.ConditionFalse {
-				// This indicates a naming conflict, but it's probably not the
-				// job of this function to fail because of that. Instead,
-				// we treat it as a success, since the process should be able to
-				// continue.
+				return true
+			}
+		case apiextv1.Established:
+			if cond.Status == apiextv1.ConditionTrue {
 				return true
 			}
 		}
@@ -510,27 +503,16 @@ func (c *readyChecker) statefulSetReady(sts *appsv1.StatefulSet) bool {
 		return false
 	}
 
-	// Dereference all the pointers because StatefulSets like them
 	var partition int
-	// 1 is the default for replicas if not set
 	var replicas = 1
-	// For some reason, even if the update strategy is a rolling update, the
-	// actual rollingUpdate field can be nil. If it is, we can safely assume
-	// there is no partition value
 	if sts.Spec.UpdateStrategy.RollingUpdate != nil && sts.Spec.UpdateStrategy.RollingUpdate.Partition != nil {
 		partition = int(*sts.Spec.UpdateStrategy.RollingUpdate.Partition)
 	}
+	// If Replicas is set, use its value; otherwise, keep the default value
 	if sts.Spec.Replicas != nil {
 		replicas = int(*sts.Spec.Replicas)
 	}
-
-	// Because an update strategy can use partitioning, we need to calculate the
-	// number of updated replicas we should have. For example, if the replicas
-	// is set to 3 and the partition is 2, we'd expect only one pod to be
-	// updated
 	expectedReplicas := replicas - partition
-
-	// Make sure all the updated pods have been scheduled
 	if int(sts.Status.UpdatedReplicas) < expectedReplicas {
 		c.log.Infof("StatefulSet is not ready: %s/%s. %d out of %d expected pods have been scheduled", sts.Namespace, sts.Name, sts.Status.UpdatedReplicas, expectedReplicas)
 		return false
@@ -557,8 +539,6 @@ func getPods(ctx context.Context, client kubernetes.Interface, namespace, select
 	return list.Items, err
 }
 
-// SelectorsForObject returns the pod label selector for a given object
-//
 // Modified version of https://github.com/kubernetes/kubernetes/blob/v1.14.1/pkg/kubectl/polymorphichelpers/helpers.go#L84
 func SelectorsForObject(object runtime.Object) (selector labels.Selector, err error) {
 	switch t := object.(type) {
@@ -566,33 +546,34 @@ func SelectorsForObject(object runtime.Object) (selector labels.Selector, err er
 		selector, err = metav1.LabelSelectorAsSelector(t.Spec.Selector)
 	case *appsv1.ReplicaSet:
 		selector, err = metav1.LabelSelectorAsSelector(t.Spec.Selector)
+	case *appsv1.StatefulSet:
+		selector, err = metav1.LabelSelectorAsSelector(t.Spec.Selector)
+	case *appsv1.DaemonSet:
+		selector, err = metav1.LabelSelectorAsSelector(t.Spec.Selector)
+	case *appsv1.Deployment:
+		selector, err = metav1.LabelSelectorAsSelector(t.Spec.Selector)
 	case *appsv1beta2.ReplicaSet:
 		selector, err = metav1.LabelSelectorAsSelector(t.Spec.Selector)
 	case *corev1.ReplicationController:
 		selector = labels.SelectorFromSet(t.Spec.Selector)
-	case *appsv1.StatefulSet:
+	case *batchv1.Job:
 		selector, err = metav1.LabelSelectorAsSelector(t.Spec.Selector)
 	case *appsv1beta1.StatefulSet:
 		selector, err = metav1.LabelSelectorAsSelector(t.Spec.Selector)
+	case *appsv1beta1.Deployment:
+		selector, err = metav1.LabelSelectorAsSelector(t.Spec.Selector)
 	case *appsv1beta2.StatefulSet:
-		selector, err = metav1.LabelSelectorAsSelector(t.Spec.Selector)
-	case *extensionsv1beta1.DaemonSet:
-		selector, err = metav1.LabelSelectorAsSelector(t.Spec.Selector)
-	case *appsv1.DaemonSet:
 		selector, err = metav1.LabelSelectorAsSelector(t.Spec.Selector)
 	case *appsv1beta2.DaemonSet:
 		selector, err = metav1.LabelSelectorAsSelector(t.Spec.Selector)
+	case *extensionsv1beta1.DaemonSet:
+		selector, err = metav1.LabelSelectorAsSelector(t.Spec.Selector)
 	case *extensionsv1beta1.Deployment:
-		selector, err = metav1.LabelSelectorAsSelector(t.Spec.Selector)
-	case *appsv1.Deployment:
-		selector, err = metav1.LabelSelectorAsSelector(t.Spec.Selector)
-	case *appsv1beta1.Deployment:
 		selector, err = metav1.LabelSelectorAsSelector(t.Spec.Selector)
 	case *appsv1beta2.Deployment:
 		selector, err = metav1.LabelSelectorAsSelector(t.Spec.Selector)
-	case *batchv1.Job:
-		selector, err = metav1.LabelSelectorAsSelector(t.Spec.Selector)
 	case *corev1.Service:
+		// Check if the Service has a valid selector and create a label selector from it.
 		if t.Spec.Selector == nil || len(t.Spec.Selector) == 0 {
 			return nil, fmt.Errorf("invalid service '%s': Service is defined without a selector", t.Name)
 		}

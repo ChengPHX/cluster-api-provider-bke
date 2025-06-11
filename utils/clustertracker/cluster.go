@@ -24,6 +24,7 @@ import (
 )
 
 const (
+	// Default timeout for the client
 	defaultClientTimeout = 10 * time.Second
 )
 
@@ -32,16 +33,17 @@ type ClusterClientGetter func(ctx context.Context, sourceName string, c client.C
 
 // RESTConfig returns a configuration instance to be used with a Kubernetes client.
 func RESTConfig(ctx context.Context, sourceName string, c client.Reader, cluster client.ObjectKey) (*restclient.Config, error) {
+	// Retrieve kubeconfig from the cluster's secret
 	kubeConfig, err := kcfg.FromSecret(ctx, c, cluster)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed to retrieve kubeconfig secret for Cluster %s/%s", cluster.Namespace, cluster.Name)
 	}
-
+	// Create REST config from kubeconfig
 	restConfig, err := clientcmd.RESTConfigFromKubeConfig(kubeConfig)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed to create REST configuration for Cluster %s/%s", cluster.Namespace, cluster.Name)
 	}
-
+	// Set the UserAgent And Timeout for the REST config
 	restConfig.UserAgent = DefaultClusterAPIUserAgent(sourceName)
 	restConfig.Timeout = defaultClientTimeout
 
