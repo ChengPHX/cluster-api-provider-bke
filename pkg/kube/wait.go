@@ -438,7 +438,8 @@ func (c *readyChecker) daemonSetReady(ds *appsv1.DaemonSet) bool {
 		return false
 	}
 	// Make sure the status is up-to-date with the DaemonSet changes
-	var maxUnavailable, err = intstr.GetValueFromIntOrPercent(ds.Spec.UpdateStrategy.RollingUpdate.MaxUnavailable, int(ds.Status.DesiredNumberScheduled), true)
+	var maxUnavailable, err = intstr.GetValueFromIntOrPercent(
+		ds.Spec.UpdateStrategy.RollingUpdate.MaxUnavailable, int(ds.Status.DesiredNumberScheduled), true)
 	if err != nil {
 		// If the value is invalid for any reason, set maxUnavailable to the number of desired replicas.
 		// This matches the behavior of the `MaxUnavailable` function in deploymentutil.
@@ -514,21 +515,43 @@ func (c *readyChecker) statefulSetReady(sts *appsv1.StatefulSet) bool {
 	}
 	expectedReplicas := rep - part
 	if int(sts.Status.UpdatedReplicas) < expectedReplicas {
-		c.log.Infof("StatefulSet is not ready: %s/%s. %d out of %d expected pods have been scheduled", sts.Namespace, sts.Name, sts.Status.UpdatedReplicas, expectedReplicas)
+		c.log.Infof(
+			"StatefulSet is not ready: %s/%s. %d out of %d expected pods have been scheduled",
+			sts.Namespace,
+			sts.Name,
+			sts.Status.UpdatedReplicas,
+			expectedReplicas,
+		)
 		return false
 	}
 
 	if int(sts.Status.ReadyReplicas) != rep {
-		c.log.Infof("StatefulSet is not ready: %s/%s. %d out of %d expected pods are ready", sts.Namespace, sts.Name, sts.Status.ReadyReplicas, rep)
+		c.log.Infof(
+			"StatefulSet is not ready: %s/%s. %d out of %d expected pods are ready",
+			sts.Namespace,
+			sts.Name,
+			sts.Status.ReadyReplicas,
+			rep,
+		)
 		return false
 	}
 
 	if sts.Status.CurrentRevision != sts.Status.UpdateRevision {
-		c.log.Infof("StatefulSet is not ready: %s/%s. currentRevision %s does not yet match updateRevision %s", sts.Namespace, sts.Name, sts.Status.CurrentRevision, sts.Status.UpdateRevision)
+		c.log.Infof("StatefulSet is not ready: %s/%s. currentRevision %s does not yet match updateRevision %s",
+			sts.Namespace,
+			sts.Name,
+			sts.Status.CurrentRevision,
+			sts.Status.UpdateRevision,
+		)
 		return false
 	}
 
-	c.log.Infof("StatefulSet is ready: %s/%s. %d out of %d expected pods are ready", sts.Namespace, sts.Name, sts.Status.ReadyReplicas, rep)
+	c.log.Infof("StatefulSet is ready: %s/%s. %d out of %d expected pods are ready",
+		sts.Namespace,
+		sts.Name,
+		sts.Status.ReadyReplicas,
+		rep,
+	)
 	return true
 }
 
@@ -539,7 +562,7 @@ func getPods(ctx context.Context, client kubernetes.Interface, namespace, select
 	return list.Items, err
 }
 
-// Modified version of https://github.com/kubernetes/kubernetes/blob/v1.14.1/pkg/kubectl/polymorphichelpers/helpers.go#L84
+// SelectorsForObject Modified version of https://github.com/kubernetes/kubernetes/blob/v1.14.1/pkg/kubectl/polymorphichelpers/helpers.go#L84
 func SelectorsForObject(object runtime.Object) (selector labels.Selector, err error) {
 	switch t := object.(type) {
 	case *extensionsv1beta1.ReplicaSet:

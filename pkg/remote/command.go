@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// This code defines three types of structures used to describe remote commands and file operations
+// Commands defines three types of structures used to describe remote commands and file operations
 type Commands []string
 
 type Command struct {
