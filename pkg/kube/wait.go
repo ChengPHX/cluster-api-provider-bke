@@ -128,85 +128,52 @@ func (c *readyChecker) isReady(ctx context.Context, w *waiter) (bool, error) {
 			return c.pausedAsReady, nil
 		}
 		// Find RS associated with deployment
-		newReplicaSet, err := deploymentutil.GetNewReplicaSet(currentDeployment, c.client.AppsV1())
-		if err != nil || newReplicaSet == nil {
+		newRepSet, err := deploymentutil.GetNewReplicaSet(currentDeployment, c.client.AppsV1())
+		if err != nil || newRepSet == nil {
 			return false, err
 		}
-		if !c.deploymentReady(newReplicaSet, currentDeployment) {
+		if !c.deploymentReady(newRepSet, currentDeployment) {
 			return false, nil
 		}
 	case "PersistentVolumeClaim":
-		claim, err := c.client.CoreV1().PersistentVolumeClaims(w.namespace).Get(ctx, w.name, metav1.GetOptions{})
+		clm, err := c.client.CoreV1().PersistentVolumeClaims(w.namespace).Get(ctx, w.name, metav1.GetOptions{})
 		if err != nil {
 			return false, err
 		}
-		if !c.volumeReady(claim) {
+		if !c.volumeReady(clm) {
 			return false, nil
 		}
 	case "Service":
-		svc, err := c.client.CoreV1().Services(w.namespace).Get(ctx, w.name, metav1.GetOptions{})
+		service, err := c.client.CoreV1().Services(w.namespace).Get(ctx, w.name, metav1.GetOptions{})
 		if err != nil {
 			return false, err
 		}
-		if !c.serviceReady(svc) {
+		if !c.serviceReady(service) {
 			return false, nil
 		}
 	case "DaemonSet":
-		ds, err := c.client.AppsV1().DaemonSets(w.namespace).Get(ctx, w.name, metav1.GetOptions{})
+		daemonSet, err := c.client.AppsV1().DaemonSets(w.namespace).Get(ctx, w.name, metav1.GetOptions{})
 		if err != nil {
 			return false, err
 		}
-		if !c.daemonSetReady(ds) {
+		if !c.daemonSetReady(daemonSet) {
 			return false, nil
 		}
-	// skip wait crd
-	//case "CustomResourceDefinition":
-	//	restMapperRes, err := restmapper.GetAPIGroupResources(c.client.Discovery())
-	//	if err != nil {
-	//		return false, err
-	//	}
-	//	restMapper := restmapper.NewDiscoveryRESTMapper(restMapperRes)
-	//	gvk := w.unstructuredObj.GetObjectKind().GroupVersionKind()
-	//	mapping, err := restMapper.RESTMapping(gvk.GroupKind(), gvk.Version)
-	//
-	//	obj, err := c.dynamicClient.Resource(mapping.Resource).Namespace(w.namespace).Get(ctx, w.name, metav1.GetOptions{})
-	//	if err != nil {
-	//		return false, err
-	//	}
-	//
-	//	switch obj.GetAPIVersion() {
-	//	case apiextv1beta1.SchemeGroupVersion.String():
-	//		crd := &apiextv1beta1.CustomResourceDefinition{}
-	//		if err := scheme.Scheme.Convert(obj, crd, nil); err != nil {
-	//			return false, err
-	//		}
-	//		if !c.crdBetaReady(*crd) {
-	//			return false, nil
-	//		}
-	//	case apiextv1.SchemeGroupVersion.String():
-	//		crd := &apiextv1.CustomResourceDefinition{}
-	//		if err := scheme.Scheme.Convert(obj, crd, nil); err != nil {
-	//			return false, err
-	//		}
-	//		if !c.crdReady(*crd) {
-	//			return false, nil
-	//		}
-	//	}
 	case "StatefulSet":
-		sts, err := c.client.AppsV1().StatefulSets(w.namespace).Get(ctx, w.name, metav1.GetOptions{})
+		state, err := c.client.AppsV1().StatefulSets(w.namespace).Get(ctx, w.name, metav1.GetOptions{})
 		if err != nil {
 			return false, err
 		}
-		if !c.statefulSetReady(sts) {
+		if !c.statefulSetReady(state) {
 			return false, nil
 		}
 	case "ReplicaSet":
-		ok, err := c.podsReadyForObject(ctx, w.namespace, w.unstructuredObj)
+		var ok, err = c.podsReadyForObject(ctx, w.namespace, w.unstructuredObj)
 		if !ok || err != nil {
 			return false, err
 		}
 	case "Paas":
-		ok, err := c.paasReady(ctx, w.unstructuredObj)
+		var ok, err = c.paasReady(ctx, w.unstructuredObj)
 		if !ok || err != nil {
 			return false, err
 		}
@@ -326,11 +293,11 @@ func (c *readyChecker) paasReady(ctx context.Context, unstructuredObj *unstructu
 }
 
 func (c *readyChecker) podsReadyForObject(ctx context.Context, namespace string, obj runtime.Object) (bool, error) {
-	pods, err := c.podsforObject(ctx, namespace, obj)
+	podsForOb, err := c.podsforObject(ctx, namespace, obj)
 	if err != nil {
 		return false, err
 	}
-	for _, pod := range pods {
+	for _, pod := range podsForOb {
 		if !c.isPodReady(&pod) {
 			return false, nil
 		}
@@ -339,30 +306,42 @@ func (c *readyChecker) podsReadyForObject(ctx context.Context, namespace string,
 }
 
 func (c *readyChecker) podsforObject(ctx context.Context, namespace string, obj runtime.Object) ([]corev1.Pod, error) {
-	selector, err := SelectorsForObject(obj)
+	selectors, err := SelectorsForObject(obj)
 	if err != nil {
 		return nil, err
 	}
-	list, err := getPods(ctx, c.client, namespace, selector.String())
+	list, err := getPods(ctx, c.client, namespace, selectors.String())
 	return list, err
 }
 
-// isPodReady returns true if a pod is ready; false otherwise.
-func (c *readyChecker) isPodReady(pod *corev1.Pod) bool {
-	for _, c := range pod.Status.Conditions {
-		if c.Type == corev1.PodReady && c.Status == corev1.ConditionTrue {
+func (c *readyChecker) isPodReady(p *corev1.Pod) bool {
+	for _, con := range p.Status.Conditions {
+		if con.Type == corev1.PodReady && con.Status == corev1.ConditionTrue {
 			return true
 		}
 	}
-	c.log.Infof("Pod is not ready: %s/%s", pod.GetNamespace(), pod.GetName())
+	c.log.Infof("Pod is not ready: %s/%s", p.GetNamespace(), p.GetName())
 	return false
+}
+
+func (c *readyChecker) deploymentReady(repSet *appsv1.ReplicaSet, dep *appsv1.Deployment) bool {
+	if c.fullComplete {
+
+		return *dep.Spec.Replicas == dep.Status.AvailableReplicas
+	}
+	expectedReady := *dep.Spec.Replicas - deploymentutil.MaxUnavailable(*dep)
+	if !(repSet.Status.ReadyReplicas >= expectedReady) {
+		c.log.Infof("Deployment is not ready: %s/%s. %d out of %d expected pods are ready", dep.Namespace, dep.Name, repSet.Status.ReadyReplicas, expectedReady)
+		return false
+	}
+	return true
 }
 
 func isServiceUnavailable(err error) bool {
 	if err != nil {
 		err = rpctypes.Error(err)
-		if ev, ok := err.(rpctypes.EtcdError); ok {
-			if ev.Code() == codes.Unavailable {
+		if e, ok := err.(rpctypes.EtcdError); ok {
+			if e.Code() == codes.Unavailable {
 				return true
 			}
 		}
@@ -370,49 +349,36 @@ func isServiceUnavailable(err error) bool {
 	return false
 }
 
-func (c *readyChecker) deploymentReady(rs *appsv1.ReplicaSet, dep *appsv1.Deployment) bool {
-	if c.fullComplete {
-
-		return *dep.Spec.Replicas == dep.Status.AvailableReplicas
-	}
-	expectedReady := *dep.Spec.Replicas - deploymentutil.MaxUnavailable(*dep)
-	if !(rs.Status.ReadyReplicas >= expectedReady) {
-		c.log.Infof("Deployment is not ready: %s/%s. %d out of %d expected pods are ready", dep.Namespace, dep.Name, rs.Status.ReadyReplicas, expectedReady)
+func (c *readyChecker) volumeReady(volume *corev1.PersistentVolumeClaim) bool {
+	if volume.Status.Phase != corev1.ClaimBound {
+		c.log.Infof("PersistentVolumeClaim is not bound: %s/%s", volume.GetNamespace(), volume.GetName())
 		return false
 	}
 	return true
 }
 
-func (c *readyChecker) volumeReady(v *corev1.PersistentVolumeClaim) bool {
-	if v.Status.Phase != corev1.ClaimBound {
-		c.log.Infof("PersistentVolumeClaim is not bound: %s/%s", v.GetNamespace(), v.GetName())
-		return false
-	}
-	return true
-}
-
-func (c *readyChecker) serviceReady(s *corev1.Service) bool {
+func (c *readyChecker) serviceReady(svc *corev1.Service) bool {
 	// ExternalName Services are external to cluster so helm shouldn't be checking to see if they're 'ready' (i.e. have an IP Set)
-	if s.Spec.Type == corev1.ServiceTypeExternalName {
+	if svc.Spec.Type == corev1.ServiceTypeExternalName {
 		return true
 	}
 
 	// Ensure that the service cluster IP is not empty
-	if s.Spec.ClusterIP == "" {
-		c.log.Infof("Service does not have cluster IP address: %s/%s", s.GetNamespace(), s.GetName())
+	if svc.Spec.ClusterIP == "" {
+		c.log.Infof("Service does not have cluster IP address: %s/%s", svc.GetNamespace(), svc.GetName())
 		return false
 	}
 
 	// This checks if the service has a LoadBalancer and that balancer has an Ingress defined
-	if s.Spec.Type == corev1.ServiceTypeLoadBalancer {
+	if svc.Spec.Type == corev1.ServiceTypeLoadBalancer {
 		// do not wait when at least 1 external IP is set
-		if len(s.Spec.ExternalIPs) > 0 {
-			c.log.Infof("Service %s/%s has external IP addresses (%v), marking as ready", s.GetNamespace(), s.GetName(), s.Spec.ExternalIPs)
+		if len(svc.Spec.ExternalIPs) > 0 {
+			c.log.Infof("Service %s/%s has external IP addresses (%v), marking as ready", svc.GetNamespace(), svc.GetName(), svc.Spec.ExternalIPs)
 			return true
 		}
 
-		if s.Status.LoadBalancer.Ingress == nil {
-			c.log.Infof("Service does not have load balancer ingress IP address: %s/%s", s.GetNamespace(), s.GetName())
+		if svc.Status.LoadBalancer.Ingress == nil {
+			c.log.Infof("Service does not have load balancer ingress IP address: %s/%s", svc.GetNamespace(), svc.GetName())
 			return false
 		}
 	}
@@ -420,35 +386,35 @@ func (c *readyChecker) serviceReady(s *corev1.Service) bool {
 	return true
 }
 
-func (c *readyChecker) daemonSetReady(ds *appsv1.DaemonSet) bool {
+func (c *readyChecker) daemonSetReady(daeSet *appsv1.DaemonSet) bool {
 	if c.fullComplete {
-		if ds.Status.DesiredNumberScheduled == 0 {
+		if daeSet.Status.DesiredNumberScheduled == 0 {
 			return false
 		}
-		c.log.Infof("DaemonSet is not available: %s/%s. %d out of %d expected pods are available", ds.Namespace, ds.Name, ds.Status.NumberAvailable, ds.Status.DesiredNumberScheduled)
-		return int(ds.Status.DesiredNumberScheduled) == int(ds.Status.NumberAvailable)
+		c.log.Infof("DaemonSet is not available: %s/%s. %d out of %d expected pods are available", daeSet.Namespace, daeSet.Name, daeSet.Status.NumberAvailable, daeSet.Status.DesiredNumberScheduled)
+		return int(daeSet.Status.DesiredNumberScheduled) == int(daeSet.Status.NumberAvailable)
 	}
 	// If the update strategy is not a rolling update, there will be nothing to wait for
-	if ds.Spec.UpdateStrategy.Type != appsv1.RollingUpdateDaemonSetStrategyType {
+	if daeSet.Spec.UpdateStrategy.Type != appsv1.RollingUpdateDaemonSetStrategyType {
 		return true
 	}
 	// Make sure all the updated pods have been scheduled
-	if ds.Status.UpdatedNumberScheduled != ds.Status.DesiredNumberScheduled {
-		c.log.Infof("DaemonSet is not ready: %s/%s. %d out of %d expected pods have been scheduled", ds.Namespace, ds.Name, ds.Status.UpdatedNumberScheduled, ds.Status.DesiredNumberScheduled)
+	if daeSet.Status.UpdatedNumberScheduled != daeSet.Status.DesiredNumberScheduled {
+		c.log.Infof("DaemonSet is not ready: %s/%s. %d out of %d expected pods have been scheduled", daeSet.Namespace, daeSet.Name, daeSet.Status.UpdatedNumberScheduled, daeSet.Status.DesiredNumberScheduled)
 		return false
 	}
 	// Make sure the status is up-to-date with the DaemonSet changes
 	var maxUnavailable, err = intstr.GetValueFromIntOrPercent(
-		ds.Spec.UpdateStrategy.RollingUpdate.MaxUnavailable, int(ds.Status.DesiredNumberScheduled), true)
+		daeSet.Spec.UpdateStrategy.RollingUpdate.MaxUnavailable, int(daeSet.Status.DesiredNumberScheduled), true)
 	if err != nil {
 		// If the value is invalid for any reason, set maxUnavailable to the number of desired replicas.
 		// This matches the behavior of the `MaxUnavailable` function in deploymentutil.
-		maxUnavailable = int(ds.Status.DesiredNumberScheduled)
+		maxUnavailable = int(daeSet.Status.DesiredNumberScheduled)
 	}
 	// Calculate the expected number of ready pods for the DaemonSet
-	var expectedReady = int(ds.Status.DesiredNumberScheduled) - maxUnavailable
-	if !(int(ds.Status.NumberReady) >= expectedReady) {
-		c.log.Infof("DaemonSet is not ready: %s/%s. %d out of %d expected pods are ready", ds.Namespace, ds.Name, ds.Status.NumberReady, expectedReady)
+	var expectedReady = int(daeSet.Status.DesiredNumberScheduled) - maxUnavailable
+	if !(int(daeSet.Status.NumberReady) >= expectedReady) {
+		c.log.Infof("DaemonSet is not ready: %s/%s. %d out of %d expected pods are ready", daeSet.Namespace, daeSet.Name, daeSet.Status.NumberReady, expectedReady)
 		return false
 	}
 	return true
@@ -458,16 +424,16 @@ func (c *readyChecker) daemonSetReady(ds *appsv1.DaemonSet) bool {
 // yet and because Go doesn't support generics, we need to have a duplicate
 // function to support the v1beta1 types
 func (c *readyChecker) crdBetaReady(crd apiextv1beta1.CustomResourceDefinition) bool {
-	for _, cond := range crd.Status.Conditions {
-		switch cond.Type {
+	for _, condition := range crd.Status.Conditions {
+		switch condition.Type {
 		case apiextv1beta1.NamesAccepted:
-			if cond.Status == apiextv1beta1.ConditionFalse {
+			if condition.Status == apiextv1beta1.ConditionFalse {
 				// This means there is a naming conflict, but this function does not need to handle it as a failure.
 				// Instead, we treat it as successful so the process can continue.
 				return true
 			}
 		case apiextv1beta1.Established:
-			if cond.Status == apiextv1beta1.ConditionTrue {
+			if condition.Status == apiextv1beta1.ConditionTrue {
 				return true
 			}
 		}
@@ -476,14 +442,14 @@ func (c *readyChecker) crdBetaReady(crd apiextv1beta1.CustomResourceDefinition) 
 }
 
 func (c *readyChecker) crdReady(crd apiextv1.CustomResourceDefinition) bool {
-	for _, cond := range crd.Status.Conditions {
-		switch cond.Type {
+	for _, condition := range crd.Status.Conditions {
+		switch condition.Type {
 		case apiextv1.NamesAccepted:
-			if cond.Status == apiextv1.ConditionFalse {
+			if condition.Status == apiextv1.ConditionFalse {
 				return true
 			}
 		case apiextv1.Established:
-			if cond.Status == apiextv1.ConditionTrue {
+			if condition.Status == apiextv1.ConditionTrue {
 				return true
 			}
 		}
@@ -491,51 +457,51 @@ func (c *readyChecker) crdReady(crd apiextv1.CustomResourceDefinition) bool {
 	return false
 }
 
-func (c *readyChecker) statefulSetReady(sts *appsv1.StatefulSet) bool {
+func (c *readyChecker) statefulSetReady(stSet *appsv1.StatefulSet) bool {
 	// If the update strategy is not a rolling update, there will be nothing to wait for
-	if sts.Spec.UpdateStrategy.Type != appsv1.RollingUpdateStatefulSetStrategyType {
-		c.log.Infof("StatefulSet skipped ready check: %s/%s. updateStrategy is %v", sts.Namespace, sts.Name, sts.Spec.UpdateStrategy.Type)
+	if stSet.Spec.UpdateStrategy.Type != appsv1.RollingUpdateStatefulSetStrategyType {
+		c.log.Infof("StatefulSet skipped ready check: %s/%s. updateStrategy is %v", stSet.Namespace, stSet.Name, stSet.Spec.UpdateStrategy.Type)
 		return true
 	}
 	// Make sure the status is up-to-date with the StatefulSet changes
-	if sts.Status.ObservedGeneration < sts.Generation {
-		c.log.Infof("StatefulSet is not ready: %s/%s. update has not yet been observed", sts.Namespace, sts.Name)
+	if stSet.Status.ObservedGeneration < stSet.Generation {
+		c.log.Infof("StatefulSet is not ready: %s/%s. update has not yet been observed", stSet.Namespace, stSet.Name)
 		return false
 	}
 	var part int
 	var rep = 1
-	if sts.Spec.UpdateStrategy.RollingUpdate != nil && sts.Spec.UpdateStrategy.RollingUpdate.Partition != nil {
-		part = int(*sts.Spec.UpdateStrategy.RollingUpdate.Partition)
+	if stSet.Spec.UpdateStrategy.RollingUpdate != nil && stSet.Spec.UpdateStrategy.RollingUpdate.Partition != nil {
+		part = int(*stSet.Spec.UpdateStrategy.RollingUpdate.Partition)
 	}
 	// If Replicas is set, use its value; otherwise, keep the default value
-	if sts.Spec.Replicas != nil {
-		rep = int(*sts.Spec.Replicas)
+	if stSet.Spec.Replicas != nil {
+		rep = int(*stSet.Spec.Replicas)
 	}
 	expectedReplicas := rep - part
-	if int(sts.Status.UpdatedReplicas) < expectedReplicas {
-		c.log.Infof("StatefulSet is not ready: %s/%s. %d out of %d expected pods have been scheduled", sts.Namespace, sts.Name, sts.Status.UpdatedReplicas, expectedReplicas)
+	if int(stSet.Status.UpdatedReplicas) < expectedReplicas {
+		c.log.Infof("StatefulSet is not ready: %s/%s. %d out of %d expected pods have been scheduled", stSet.Namespace, stSet.Name, stSet.Status.UpdatedReplicas, expectedReplicas)
 		return false
 	}
-	if int(sts.Status.ReadyReplicas) != rep {
+	if int(stSet.Status.ReadyReplicas) != rep {
 		c.log.Infof("StatefulSet is not ready: %s/%s. %d out of %d expected pods are ready",
-			sts.Namespace, sts.Name, sts.Status.ReadyReplicas, rep)
+			stSet.Namespace, stSet.Name, stSet.Status.ReadyReplicas, rep)
 		return false
 	}
-	if sts.Status.CurrentRevision != sts.Status.UpdateRevision {
+	if stSet.Status.CurrentRevision != stSet.Status.UpdateRevision {
 		c.log.Infof("StatefulSet is not ready: %s/%s. currentRevision %s does not yet match updateRevision %s",
-			sts.Namespace, sts.Name, sts.Status.CurrentRevision, sts.Status.UpdateRevision)
+			stSet.Namespace, stSet.Name, stSet.Status.CurrentRevision, stSet.Status.UpdateRevision)
 		return false
 	}
 	c.log.Infof("StatefulSet is ready: %s/%s. %d out of %d expected pods are ready",
-		sts.Namespace, sts.Name, sts.Status.ReadyReplicas, rep)
+		stSet.Namespace, stSet.Name, stSet.Status.ReadyReplicas, rep)
 	return true
 }
 
 func getPods(ctx context.Context, client kubernetes.Interface, namespace, selector string) ([]corev1.Pod, error) {
-	list, err := client.CoreV1().Pods(namespace).List(ctx, metav1.ListOptions{
+	lst, err := client.CoreV1().Pods(namespace).List(ctx, metav1.ListOptions{
 		LabelSelector: selector,
 	})
-	return list.Items, err
+	return lst.Items, err
 }
 
 // SelectorsForObject Modified version of https://github.com/kubernetes/kubernetes/blob/v1.14.1/pkg/kubectl/polymorphichelpers/helpers.go#L84
