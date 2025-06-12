@@ -441,8 +441,8 @@ func (c *readyChecker) crdBetaReady(crd apiextv1beta1.CustomResourceDefinition) 
 			if condition.Status == apiextv1beta1.ConditionTrue {
 				return true
 			}
+		// For other condition types, do nothing
 		default:
-			// For other condition types, do nothing
 		}
 
 	}
@@ -460,8 +460,8 @@ func (c *readyChecker) crdReady(crd apiextv1.CustomResourceDefinition) bool {
 			if condition.Status == apiextv1.ConditionTrue {
 				return true
 			}
+		// For other condition types, do nothing
 		default:
-			// For other condition types, do nothing
 		}
 	}
 	return false
