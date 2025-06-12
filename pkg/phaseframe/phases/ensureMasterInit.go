@@ -247,13 +247,6 @@ func (e *EnsureMasterInit) NeedExecute(old *bkev1beta1.BKECluster, new *bkev1bet
 		}
 	}
 
-	// cluster没有初始化的condition，不需要执行
-	if err := e.Ctx.RefreshCtxCluster(); err == nil {
-		if !conditions.IsTrue(e.Ctx.Cluster, clusterv1.ControlPlaneInitializedCondition) {
-			return false
-		}
-	}
-
 	//nodes := phaseutil.GetBKENodesFromNodesStatus(new.Status.NodesStatus)
 	//if old == nil && nodes.Master().Length() != 0 {
 	//	needExecute = false
