@@ -518,23 +518,16 @@ func (c *readyChecker) statefulSetReady(sts *appsv1.StatefulSet) bool {
 	}
 	if int(sts.Status.ReadyReplicas) != rep {
 		c.log.Infof("StatefulSet is not ready: %s/%s. %d out of %d expected pods are ready",
-			sts.Namespace,
-			sts.Name,
-			sts.Status.ReadyReplicas,
-			rep,
-		)
+			sts.Namespace, sts.Name, sts.Status.ReadyReplicas, rep)
 		return false
 	}
 	if sts.Status.CurrentRevision != sts.Status.UpdateRevision {
 		c.log.Infof("StatefulSet is not ready: %s/%s. currentRevision %s does not yet match updateRevision %s",
-			sts.Namespace,
-			sts.Name,
-			sts.Status.CurrentRevision,
-			sts.Status.UpdateRevision,
-		)
+			sts.Namespace, sts.Name, sts.Status.CurrentRevision, sts.Status.UpdateRevision)
 		return false
 	}
-	c.log.Infof("StatefulSet is ready: %s/%s. %d out of %d expected pods are ready", sts.Namespace, sts.Name, sts.Status.ReadyReplicas, rep)
+	c.log.Infof("StatefulSet is ready: %s/%s. %d out of %d expected pods are ready",
+		sts.Namespace, sts.Name, sts.Status.ReadyReplicas, rep)
 	return true
 }
 
