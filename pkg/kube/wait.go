@@ -497,13 +497,11 @@ func (c *readyChecker) statefulSetReady(sts *appsv1.StatefulSet) bool {
 		c.log.Infof("StatefulSet skipped ready check: %s/%s. updateStrategy is %v", sts.Namespace, sts.Name, sts.Spec.UpdateStrategy.Type)
 		return true
 	}
-
 	// Make sure the status is up-to-date with the StatefulSet changes
 	if sts.Status.ObservedGeneration < sts.Generation {
 		c.log.Infof("StatefulSet is not ready: %s/%s. update has not yet been observed", sts.Namespace, sts.Name)
 		return false
 	}
-
 	var part int
 	var rep = 1
 	if sts.Spec.UpdateStrategy.RollingUpdate != nil && sts.Spec.UpdateStrategy.RollingUpdate.Partition != nil {
@@ -515,27 +513,13 @@ func (c *readyChecker) statefulSetReady(sts *appsv1.StatefulSet) bool {
 	}
 	expectedReplicas := rep - part
 	if int(sts.Status.UpdatedReplicas) < expectedReplicas {
-		c.log.Infof(
-			"StatefulSet is not ready: %s/%s. %d out of %d expected pods have been scheduled",
-			sts.Namespace,
-			sts.Name,
-			sts.Status.UpdatedReplicas,
-			expectedReplicas,
-		)
+		c.log.Infof("StatefulSet is not ready: %s/%s. %d out of %d expected pods have been scheduled", sts.Namespace, sts.Name, sts.Status.UpdatedReplicas, expectedReplicas)
 		return false
 	}
-
 	if int(sts.Status.ReadyReplicas) != rep {
-		c.log.Infof(
-			"StatefulSet is not ready: %s/%s. %d out of %d expected pods are ready",
-			sts.Namespace,
-			sts.Name,
-			sts.Status.ReadyReplicas,
-			rep,
-		)
+		c.log.Infof("StatefulSet is not ready: %s/%s. %d out of %d expected pods are ready", sts.Namespace, sts.Name, sts.Status.ReadyReplicas, rep)
 		return false
 	}
-
 	if sts.Status.CurrentRevision != sts.Status.UpdateRevision {
 		c.log.Infof("StatefulSet is not ready: %s/%s. currentRevision %s does not yet match updateRevision %s",
 			sts.Namespace,
@@ -545,7 +529,6 @@ func (c *readyChecker) statefulSetReady(sts *appsv1.StatefulSet) bool {
 		)
 		return false
 	}
-
 	c.log.Infof("StatefulSet is ready: %s/%s. %d out of %d expected pods are ready",
 		sts.Namespace,
 		sts.Name,
