@@ -1,7 +1,6 @@
 package kube
 
 import (
-	"context"
 	"fmt"
 	"strings"
 	"time"
@@ -9,14 +8,11 @@ import (
 	"github.com/pkg/errors"
 	"go.uber.org/zap"
 	"gopkg.openfuyao.cn/bkeagent/utils/mfutil"
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	labelhelper "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	kerrors "k8s.io/apimachinery/pkg/util/errors"
-	"k8s.io/client-go/kubernetes"
-	"k8s.io/client-go/rest"
-
-	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
-	labelhelper "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
 )
 
 const DefaultAPICallTimeout = 30 * time.Second
@@ -44,20 +40,9 @@ func (c *Client) CheckClusterHealth(cluster *bkev1beta1.BKECluster, currentVersi
 		}
 	}
 
-	cfg, err := rest.InClusterConfig() // 集群内运行；如需本地调试用 clientcmd
-	if err != nil {
-		panic(err)
-	}
-	cli, err := kubernetes.NewForConfig(cfg)
-	if err != nil {
-		panic(err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), DefaultAPICallTimeout)
-
-	defer cancel()
-
-	if err := CheckClusterComponentsHealthy(ctx, cli, componentChecks); err != nil {
-		errs = append(errs, errors.Errorf("cluster %q health check failed: %v", cluster.Name, err))
+	if err = c.CheckAllComponentsHealth(); err != nil {
+		errs = append(errs, err)
+		return kerrors.NewAggregate(errs)
 	}
 
 	if len(errs) > 0 {
@@ -142,67 +127,70 @@ var componentChecks = []ComponentCheck{
 	},
 }
 
-// CheckClusterComponentsHealthy 严格要求：同一前缀的所有 Pod 均 Running+Ready
-func CheckClusterComponentsHealthy(ctx context.Context, cli kubernetes.Interface, cfgs []ComponentCheck) error {
-	for _, grp := range cfgs {
-		pods, err := cli.CoreV1().Pods(grp.Namespace).List(ctx, metav1.ListOptions{})
-		if err != nil {
-			return fmt.Errorf("list pods in ns %q failed: %w", grp.Namespace, err)
-		}
-
-		for _, prefix := range grp.Prefixes {
-			ok, reason := verifyAllPodsReady(prefix, pods.Items)
-			if !ok {
-				return fmt.Errorf("component %q in ns %q not ready: %s", prefix, grp.Namespace, reason)
-			}
+// CheckAllComponentsHealth check all components health
+func (c *Client) CheckAllComponentsHealth() error {
+	var errs []error
+	for _, check := range componentChecks {
+		if err := c.processComponentCheck(check); err != nil {
+			errs = append(errs, err)
 		}
 	}
-	return nil
+	return kerrors.NewAggregate(errs)
 }
 
-// verifyAllPodsReady 返回 false 表示：
-//  1. 该前缀下没有 Pod；或 2) 至少一个 Pod 未 Running+Ready
-func verifyAllPodsReady(prefix string, pods []corev1.Pod) (bool, string) {
-	var (
-		total    int
-		notReady []string
-	)
+func (c *Client) processComponentCheck(check ComponentCheck) error {
+	pods, err := c.getPods(check.Namespace)
+	if err != nil {
+		return fmt.Errorf("list pods in %s failed: %v", check.Namespace, err)
+	}
 
-	for _, p := range pods {
-		if !strings.HasPrefix(p.Name, prefix) {
-			continue
-		}
-		total++
-
-		if p.Status.Phase != corev1.PodRunning || !isPodReady(&p) {
-			notReady = append(notReady, p.Name)
+	var errs []error
+	for _, prefix := range check.Prefixes {
+		if err := c.verifyComponentPods(pods, prefix, check.Namespace); err != nil {
+			errs = append(errs, err)
 		}
 	}
-	switch {
-	case total == 0:
-		return false, "no pod found"
-	case len(notReady) > 0:
-		return false, fmt.Sprintf("pods not ready: %v", notReady)
-	default:
-		return true, ""
-	}
+	return kerrors.NewAggregate(errs)
 }
 
-// 判断 Pod Ready 条件
-func isPodReady(p *corev1.Pod) bool {
-	for _, c := range p.Status.Conditions {
-		if c.Type == corev1.PodReady && c.Status == corev1.ConditionTrue {
-			return true
+func (c *Client) getPods(namespace string) ([]corev1.Pod, error) {
+	list, err := c.ClientSet.CoreV1().Pods(namespace).List(c.Ctx, metav1.ListOptions{})
+	if err != nil {
+		return nil, err
+	}
+	return list.Items, nil
+}
+
+func (c *Client) verifyComponentPods(pods []corev1.Pod, prefix string, namespace string) error {
+	matched := filterPodsWithPrefix(pods, prefix)
+	if len(matched) == 0 {
+		return fmt.Errorf("no pods with prefix '%s' in %s", prefix, namespace)
+	}
+
+	var errs []error
+	for _, pod := range matched {
+		if pod.Status.Phase != corev1.PodRunning {
+			errs = append(errs, fmt.Errorf("pod %s/%s status: %s", pod.Namespace, pod.Name, pod.Status.Phase))
 		}
 	}
-	return false
+	return kerrors.NewAggregate(errs)
+}
+
+func filterPodsWithPrefix(pods []corev1.Pod, prefix string) []corev1.Pod {
+	filtered := make([]corev1.Pod, 0)
+	for _, pod := range pods {
+		if strings.HasPrefix(pod.Name, prefix) {
+			filtered = append(filtered, pod)
+		}
+	}
+	return filtered
 }
 
 func (c *Client) NodeHealthCheck(node *corev1.Node, expectVersion string, log *zap.SugaredLogger) error {
 	return c.nodeHealthCheck(node, expectVersion, log, c.CheckComponentHealth)
 }
 
-// 统一的健康检查基础函数
+// 统一的健康检查基础函数/
 func (c *Client) nodeHealthCheck(
 	node *corev1.Node,
 	expectVersion string,
