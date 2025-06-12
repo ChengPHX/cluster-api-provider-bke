@@ -96,10 +96,11 @@ func (e *EnsureCluster) Execute() (_ ctrl.Result, err error) {
 		return ctrl.Result{RequeueAfter: quickRequeueInterval}, kerrors.NewAggregate(errs)
 	}
 
-	_, _, bkeCluster, _, _ := e.Ctx.Untie()
+	_, _, bkeCluster, _, log := e.Ctx.Untie()
 
 	// 如果集群处于特殊状态，则暂不执行定时检查
 	if isClusterInSpecialState(bkeCluster) {
+		log.Error("isClusterInSpecialState func err is %s", err.Error())
 		return ctrl.Result{}, kerrors.NewAggregate(errs) // 返回聚合错误
 	}
 
