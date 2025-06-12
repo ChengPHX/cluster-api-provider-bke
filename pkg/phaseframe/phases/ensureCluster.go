@@ -91,18 +91,16 @@ func (e *EnsureCluster) Execute() (_ ctrl.Result, err error) {
 		errs = append(errs, err)
 	}
 
-	// 健康检查结果决定是否重试
-	healthResult, healthErr := e.ensureClusterReady()
-	if healthErr != nil {
-		errs = append(errs, healthErr)
-		// 处理健康检查结果
-		return healthResult, kerrors.NewAggregate(errs)
+	if err = e.ensureClusterReady(); err != nil {
+		errs = append(errs, err)
+		return ctrl.Result{RequeueAfter: quickRequeueInterval}, kerrors.NewAggregate(errs)
 	}
 
-	_, _, bkeCluster, _, _ := e.Ctx.Untie()
+	_, _, bkeCluster, _, log := e.Ctx.Untie()
 
 	// 如果集群处于特殊状态，则暂不执行定时检查
 	if isClusterInSpecialState(bkeCluster) {
+		log.Error("isClusterInSpecialState func err is %s", err.Error())
 		return ctrl.Result{}, kerrors.NewAggregate(errs) // 返回聚合错误
 	}
 
@@ -278,11 +276,11 @@ func (e *EnsureCluster) ensureRemoteBKEConfigCM() error {
 }
 
 // ensureClusterReady check cluster health status
-func (e *EnsureCluster) ensureClusterReady() (u ctrl.Result, err error) {
+func (e *EnsureCluster) ensureClusterReady() (err error) {
 	ctx, c, bkeCluster, _, log := e.Ctx.Untie()
 	// 在首次部署但未完成之前，不检查
 	if bkeCluster.Status.ClusterHealthState == bkev1beta1.Deploying && !phaseutil.ClusterEndDeployed(ctx, c, e.Ctx.Cluster, bkeCluster) {
-		return ctrl.Result{}, errors.Errorf("cluster %s is deploying, can not check health", bkeCluster.Name)
+		return errors.Errorf("cluster %s is deploying, can not check health", bkeCluster.Name)
 	}
 
 	defer func() {
@@ -309,8 +307,8 @@ func (e *EnsureCluster) ensureClusterReady() (u ctrl.Result, err error) {
 			bkeCluster.Status.ClusterStatus = bkev1beta1.ClusterUnhealthy
 			bkeCluster.Status.ClusterHealthState = bkev1beta1.Unhealthy
 			log.Warn(constant.ClusterUnhealthyReason, err.Error())
-			log.Error("ensureCluster 279行 CheckClusterHealth func err is %s", err.Error())
-			return ctrl.Result{RequeueAfter: quickRequeueInterval}, err
+			log.Error("ensureCluster CheckClusterHealth func err is %s", err.Error())
+			return err
 		}
 
 		if bkeCluster.Status.KubernetesVersion == "" {
@@ -320,14 +318,9 @@ func (e *EnsureCluster) ensureClusterReady() (u ctrl.Result, err error) {
 		bkeCluster.Status.ClusterHealthState = bkev1beta1.Healthy
 
 		if err := e.Report("", false); err != nil {
-			log.Error("ensureCluster 290行  err is %s", err.Error())
-			return ctrl.Result{}, err
+			log.Error("ensureCluster err is %s", err.Error())
+			return err
 		}
-
-		log.Finish(constant.ClusterReadyReason, "cluster is ready")
-
-		// 检查通过后，1分钟后再次检查
-		return ctrl.Result{RequeueAfter: periodicCheckInterval}, nil
 	}
 
 	//// use status.ClusterConfig.Cluster.KubernetesVersion to check cluster health
@@ -343,8 +336,8 @@ func (e *EnsureCluster) ensureClusterReady() (u ctrl.Result, err error) {
 	//}
 	//bkeCluster.Status.ClusterStatus = bkev1beta1.ClusterReady
 	//bkeCluster.Status.ClusterHealthState = bkev1beta1.Healthy
-	// 如果3次尝试都失败，10秒后重试
-	return ctrl.Result{RequeueAfter: quickRequeueInterval}, errors.Errorf("cluster health check failed after 3 attempts")
+	log.Finish(constant.ClusterReadyReason, "cluster is ready")
+	return nil
 }
 
 // ensureAgentStatus check bkeagent status
