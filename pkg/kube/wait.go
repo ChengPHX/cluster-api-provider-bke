@@ -438,14 +438,14 @@ func (c *readyChecker) daemonSetReady(ds *appsv1.DaemonSet) bool {
 		return false
 	}
 	// Make sure the status is up-to-date with the DaemonSet changes
-	maxUnavailable, err := intstr.GetValueFromIntOrPercent(ds.Spec.UpdateStrategy.RollingUpdate.MaxUnavailable, int(ds.Status.DesiredNumberScheduled), true)
+	var maxUnavailable, err = intstr.GetValueFromIntOrPercent(ds.Spec.UpdateStrategy.RollingUpdate.MaxUnavailable, int(ds.Status.DesiredNumberScheduled), true)
 	if err != nil {
 		// If the value is invalid for any reason, set maxUnavailable to the number of desired replicas.
 		// This matches the behavior of the `MaxUnavailable` function in deploymentutil.
 		maxUnavailable = int(ds.Status.DesiredNumberScheduled)
 	}
 	// Calculate the expected number of ready pods for the DaemonSet
-	expectedReady := int(ds.Status.DesiredNumberScheduled) - maxUnavailable
+	var expectedReady = int(ds.Status.DesiredNumberScheduled) - maxUnavailable
 	if !(int(ds.Status.NumberReady) >= expectedReady) {
 		c.log.Infof("DaemonSet is not ready: %s/%s. %d out of %d expected pods are ready", ds.Namespace, ds.Name, ds.Status.NumberReady, expectedReady)
 		return false
@@ -503,23 +503,23 @@ func (c *readyChecker) statefulSetReady(sts *appsv1.StatefulSet) bool {
 		return false
 	}
 
-	var partition int
-	var replicas = 1
+	var part int
+	var rep = 1
 	if sts.Spec.UpdateStrategy.RollingUpdate != nil && sts.Spec.UpdateStrategy.RollingUpdate.Partition != nil {
-		partition = int(*sts.Spec.UpdateStrategy.RollingUpdate.Partition)
+		part = int(*sts.Spec.UpdateStrategy.RollingUpdate.Partition)
 	}
 	// If Replicas is set, use its value; otherwise, keep the default value
 	if sts.Spec.Replicas != nil {
-		replicas = int(*sts.Spec.Replicas)
+		rep = int(*sts.Spec.Replicas)
 	}
-	expectedReplicas := replicas - partition
+	expectedReplicas := rep - part
 	if int(sts.Status.UpdatedReplicas) < expectedReplicas {
 		c.log.Infof("StatefulSet is not ready: %s/%s. %d out of %d expected pods have been scheduled", sts.Namespace, sts.Name, sts.Status.UpdatedReplicas, expectedReplicas)
 		return false
 	}
 
-	if int(sts.Status.ReadyReplicas) != replicas {
-		c.log.Infof("StatefulSet is not ready: %s/%s. %d out of %d expected pods are ready", sts.Namespace, sts.Name, sts.Status.ReadyReplicas, replicas)
+	if int(sts.Status.ReadyReplicas) != rep {
+		c.log.Infof("StatefulSet is not ready: %s/%s. %d out of %d expected pods are ready", sts.Namespace, sts.Name, sts.Status.ReadyReplicas, rep)
 		return false
 	}
 
@@ -528,7 +528,7 @@ func (c *readyChecker) statefulSetReady(sts *appsv1.StatefulSet) bool {
 		return false
 	}
 
-	c.log.Infof("StatefulSet is ready: %s/%s. %d out of %d expected pods are ready", sts.Namespace, sts.Name, sts.Status.ReadyReplicas, replicas)
+	c.log.Infof("StatefulSet is ready: %s/%s. %d out of %d expected pods are ready", sts.Namespace, sts.Name, sts.Status.ReadyReplicas, rep)
 	return true
 }
 
