@@ -331,7 +331,8 @@ func (c *readyChecker) deploymentReady(repSet *appsv1.ReplicaSet, dep *appsv1.De
 	}
 	expectedReady := *dep.Spec.Replicas - deploymentutil.MaxUnavailable(*dep)
 	if !(repSet.Status.ReadyReplicas >= expectedReady) {
-		c.log.Infof("Deployment is not ready: %s/%s. %d out of %d expected pods are ready", dep.Namespace, dep.Name, repSet.Status.ReadyReplicas, expectedReady)
+		c.log.Infof("Deployment is not ready: %s/%s. %d out of %d expected pods are ready",
+			dep.Namespace, dep.Name, repSet.Status.ReadyReplicas, expectedReady)
 		return false
 	}
 	return true
@@ -373,7 +374,8 @@ func (c *readyChecker) serviceReady(svc *corev1.Service) bool {
 	if svc.Spec.Type == corev1.ServiceTypeLoadBalancer {
 		// do not wait when at least 1 external IP is set
 		if len(svc.Spec.ExternalIPs) > 0 {
-			c.log.Infof("Service %s/%s has external IP addresses (%v), marking as ready", svc.GetNamespace(), svc.GetName(), svc.Spec.ExternalIPs)
+			c.log.Infof("Service %s/%s has external IP addresses (%v), marking as ready",
+				svc.GetNamespace(), svc.GetName(), svc.Spec.ExternalIPs)
 			return true
 		}
 
@@ -391,7 +393,8 @@ func (c *readyChecker) daemonSetReady(daeSet *appsv1.DaemonSet) bool {
 		if daeSet.Status.DesiredNumberScheduled == 0 {
 			return false
 		}
-		c.log.Infof("DaemonSet is not available: %s/%s. %d out of %d expected pods are available", daeSet.Namespace, daeSet.Name, daeSet.Status.NumberAvailable, daeSet.Status.DesiredNumberScheduled)
+		c.log.Infof("DaemonSet is not available: %s/%s. %d out of %d expected pods are available",
+			daeSet.Namespace, daeSet.Name, daeSet.Status.NumberAvailable, daeSet.Status.DesiredNumberScheduled)
 		return int(daeSet.Status.DesiredNumberScheduled) == int(daeSet.Status.NumberAvailable)
 	}
 	// If the update strategy is not a rolling update, there will be nothing to wait for
@@ -400,7 +403,8 @@ func (c *readyChecker) daemonSetReady(daeSet *appsv1.DaemonSet) bool {
 	}
 	// Make sure all the updated pods have been scheduled
 	if daeSet.Status.UpdatedNumberScheduled != daeSet.Status.DesiredNumberScheduled {
-		c.log.Infof("DaemonSet is not ready: %s/%s. %d out of %d expected pods have been scheduled", daeSet.Namespace, daeSet.Name, daeSet.Status.UpdatedNumberScheduled, daeSet.Status.DesiredNumberScheduled)
+		c.log.Infof("DaemonSet is not ready: %s/%s. %d out of %d expected pods have been scheduled",
+			daeSet.Namespace, daeSet.Name, daeSet.Status.UpdatedNumberScheduled, daeSet.Status.DesiredNumberScheduled)
 		return false
 	}
 	// Make sure the status is up-to-date with the DaemonSet changes
@@ -414,7 +418,8 @@ func (c *readyChecker) daemonSetReady(daeSet *appsv1.DaemonSet) bool {
 	// Calculate the expected number of ready pods for the DaemonSet
 	var expectedReady = int(daeSet.Status.DesiredNumberScheduled) - maxUnavailable
 	if !(int(daeSet.Status.NumberReady) >= expectedReady) {
-		c.log.Infof("DaemonSet is not ready: %s/%s. %d out of %d expected pods are ready", daeSet.Namespace, daeSet.Name, daeSet.Status.NumberReady, expectedReady)
+		c.log.Infof("DaemonSet is not ready: %s/%s. %d out of %d expected pods are ready",
+			daeSet.Namespace, daeSet.Name, daeSet.Status.NumberReady, expectedReady)
 		return false
 	}
 	return true
@@ -436,7 +441,10 @@ func (c *readyChecker) crdBetaReady(crd apiextv1beta1.CustomResourceDefinition) 
 			if condition.Status == apiextv1beta1.ConditionTrue {
 				return true
 			}
+		default:
+			// For other condition types, do nothing
 		}
+
 	}
 	return false
 }
@@ -452,6 +460,8 @@ func (c *readyChecker) crdReady(crd apiextv1.CustomResourceDefinition) bool {
 			if condition.Status == apiextv1.ConditionTrue {
 				return true
 			}
+		default:
+			// For other condition types, do nothing
 		}
 	}
 	return false
@@ -460,7 +470,8 @@ func (c *readyChecker) crdReady(crd apiextv1.CustomResourceDefinition) bool {
 func (c *readyChecker) statefulSetReady(stSet *appsv1.StatefulSet) bool {
 	// If the update strategy is not a rolling update, there will be nothing to wait for
 	if stSet.Spec.UpdateStrategy.Type != appsv1.RollingUpdateStatefulSetStrategyType {
-		c.log.Infof("StatefulSet skipped ready check: %s/%s. updateStrategy is %v", stSet.Namespace, stSet.Name, stSet.Spec.UpdateStrategy.Type)
+		c.log.Infof("StatefulSet skipped ready check: %s/%s. updateStrategy is %v",
+			stSet.Namespace, stSet.Name, stSet.Spec.UpdateStrategy.Type)
 		return true
 	}
 	// Make sure the status is up-to-date with the StatefulSet changes
@@ -479,7 +490,8 @@ func (c *readyChecker) statefulSetReady(stSet *appsv1.StatefulSet) bool {
 	}
 	expectedReplicas := rep - part
 	if int(stSet.Status.UpdatedReplicas) < expectedReplicas {
-		c.log.Infof("StatefulSet is not ready: %s/%s. %d out of %d expected pods have been scheduled", stSet.Namespace, stSet.Name, stSet.Status.UpdatedReplicas, expectedReplicas)
+		c.log.Infof("StatefulSet is not ready: %s/%s. %d out of %d expected pods have been scheduled",
+			stSet.Namespace, stSet.Name, stSet.Status.UpdatedReplicas, expectedReplicas)
 		return false
 	}
 	if int(stSet.Status.ReadyReplicas) != rep {
