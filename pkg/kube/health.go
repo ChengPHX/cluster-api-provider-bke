@@ -2,15 +2,17 @@ package kube
 
 import (
 	"fmt"
+	"strings"
+
 	"github.com/pkg/errors"
 	"go.uber.org/zap"
 	"gopkg.openfuyao.cn/bkeagent/utils/mfutil"
-	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
-	labelhelper "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	kerrors "k8s.io/apimachinery/pkg/util/errors"
-	"strings"
+
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	labelhelper "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
 )
 
 func (c *Client) CheckClusterHealth(cluster *bkev1beta1.BKECluster, currentVersion string) error {
