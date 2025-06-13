@@ -18,17 +18,19 @@ type Host struct {
 type Hosts []Host
 
 func (h *Host) Validate() (*Host, error) {
+	// Validate the host's fields to ensure they are set correctly.
 	if h.User == "" {
 		return nil, fmt.Errorf("Host's user field is required ")
-
 	}
+	// At least one of Password or SSHKey must be provided.
 	if h.Password == "" && h.SSHKey == "" {
 		return nil, fmt.Errorf("At least one of the host's password and ssh key is provided ")
 	}
+	// Validate the host's address and port.
 	if h.Address == "" {
 		return nil, fmt.Errorf("Host address is required ")
 	}
-	if a := net.ParseIP(h.Address); a == nil {
+	if net.ParseIP(h.Address) == nil {
 		return nil, fmt.Errorf("Host's address not a valid IP address ")
 	}
 	if h.Port == "" {

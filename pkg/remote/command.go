@@ -5,16 +5,16 @@ import (
 	"strings"
 )
 
+// Commands defines three types of structures used to describe remote commands and file operations
 type Commands []string
 
-type File struct {
-	Src string `json:"src,omitempty"`
-	Dst string `json:"dst,omitempty"`
-}
-
 type Command struct {
-	Cmds   Commands `json:"cmds,omitempty"`
-	FileUp []File   `json:"fileUp,omitempty"`
+	Cmds   Commands `json:"cmds,omitempty"`   // List of commands to execute
+	FileUp []File   `json:"fileUp,omitempty"` // List of files to upload
+}
+type File struct {
+	Src string `json:"src,omitempty"` // Source file path
+	Dst string `json:"dst,omitempty"` // Destination file path
 }
 
 func (c *Command) String() string {
