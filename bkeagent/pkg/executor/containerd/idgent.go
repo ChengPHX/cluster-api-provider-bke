@@ -6,17 +6,32 @@ import (
 	"fmt"
 )
 
-const IDLength = 64
+const (
+	// IDLength specifies the length of the hexadecimal string ID
+	IDLength = 64
+)
 
+// GenerateID creates a secure random hexadecimal string of IDLength characters
 func GenerateID() string {
+	// Calculate the required number of random bytes
+	// Since each hex character represents 4 bits, we need half as many bytes
 	bytesLength := IDLength / 2
-	b := make([]byte, bytesLength)
-	n, err := rand.Read(b)
-	if err != nil {
+
+	// Create buffer for random bytes
+	randomBytes := make([]byte, bytesLength)
+
+	// Read full random data from crypto/rand
+	if _, err := rand.Read(randomBytes); err != nil {
 		panic(err)
 	}
-	if n != bytesLength {
-		panic(fmt.Errorf("expected %d bytes, got %d bytes", bytesLength, n))
+
+	// Encode to hexadecimal string
+	id := hex.EncodeToString(randomBytes)
+
+	// Verify the length matches our expectation
+	if len(id) != IDLength {
+		panic(fmt.Errorf("unexpected ID length: expected %d, got %d", IDLength, len(id)))
 	}
-	return hex.EncodeToString(b)
+
+	return id
 }
