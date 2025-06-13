@@ -31,12 +31,18 @@ func (c *Client) CheckClusterHealth(cluster *bkev1beta1.BKECluster, currentVersi
 			cluster.SetNodeStateWithMessage(GetNodeIP(&node), bkev1beta1.NodeReady, "")
 		}
 
-		if err := c.NodeHealthCheckAll(&node, currentVersion, log); err != nil {
+		if err := c.NodeHealthCheck(&node, currentVersion, log); err != nil {
 			cluster.SetNodeStateWithMessage(GetNodeIP(&node), bkev1beta1.NodeNotReady, err.Error())
 			log.Debugf("node %q health check failed: %v", node.Name, err)
 			errs = append(errs, errors.Errorf("node %q health check failed: %v", node.Name, err))
 		}
 	}
+
+	if err = c.CheckAllComponentsHealth(); err != nil {
+		errs = append(errs, err)
+		return kerrors.NewAggregate(errs)
+	}
+
 	if len(errs) > 0 {
 		return kerrors.NewAggregate(errs)
 	}
@@ -120,25 +126,25 @@ var componentChecks = []ComponentCheck{
 }
 
 // CheckAllComponentsHealth check all components health
-func (c *Client) CheckAllComponentsHealth(node *corev1.Node) error {
+func (c *Client) CheckAllComponentsHealth() error {
 	var errs []error
 	for _, check := range componentChecks {
-		if err := c.processComponentCheck(check, node); err != nil {
+		if err := c.processComponentCheck(check); err != nil {
 			errs = append(errs, err)
 		}
 	}
 	return kerrors.NewAggregate(errs)
 }
 
-func (c *Client) processComponentCheck(check ComponentCheck, node *corev1.Node) error {
+func (c *Client) processComponentCheck(check ComponentCheck) error {
 	pods, err := c.getPods(check.Namespace)
 	if err != nil {
-		return fmt.Errorf("list pods in %s failed: %v (node %s)", check.Namespace, err, node.Name)
+		return fmt.Errorf("list pods in %s failed: %v", check.Namespace, err)
 	}
 
 	var errs []error
 	for _, prefix := range check.Prefixes {
-		if err := c.verifyComponentPods(pods, prefix, check.Namespace, node); err != nil {
+		if err := c.verifyComponentPods(pods, prefix, check.Namespace); err != nil {
 			errs = append(errs, err)
 		}
 	}
@@ -153,10 +159,10 @@ func (c *Client) getPods(namespace string) ([]corev1.Pod, error) {
 	return list.Items, nil
 }
 
-func (c *Client) verifyComponentPods(pods []corev1.Pod, prefix string, namespace string, node *corev1.Node) error {
+func (c *Client) verifyComponentPods(pods []corev1.Pod, prefix string, namespace string) error {
 	matched := filterPodsWithPrefix(pods, prefix)
 	if len(matched) == 0 {
-		return fmt.Errorf("no pods with prefix '%s' in %s (node %s)", prefix, namespace, node.Name)
+		return fmt.Errorf("no pods with prefix '%s' in %s", prefix, namespace)
 	}
 
 	var errs []error
@@ -180,11 +186,6 @@ func filterPodsWithPrefix(pods []corev1.Pod, prefix string) []corev1.Pod {
 
 func (c *Client) NodeHealthCheck(node *corev1.Node, expectVersion string, log *zap.SugaredLogger) error {
 	return c.nodeHealthCheck(node, expectVersion, log, c.CheckComponentHealth)
-}
-
-// NodeHealthCheckAll check single node health all components
-func (c *Client) NodeHealthCheckAll(node *corev1.Node, expectVersion string, log *zap.SugaredLogger) error {
-	return c.nodeHealthCheck(node, expectVersion, log, c.CheckAllComponentsHealth)
 }
 
 // 统一的健康检查基础函数
