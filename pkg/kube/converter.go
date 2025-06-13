@@ -1,6 +1,5 @@
-/*
+/******************************************************************
  * Copyright The Helm Authors.
- *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -25,7 +24,7 @@
  * See the Mulan PSL v2 for more details.
 
  * fun AsVersioned converts the given info into a runtime.Object with the correct
- */
+ ******************************************************************/
 
 package kube // convertWithMapper converts the given object with the optional provided
 import (
