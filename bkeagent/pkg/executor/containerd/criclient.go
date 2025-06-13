@@ -1,3 +1,15 @@
+/*
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * openFuyao is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain a copy of Mulan PSL v2 at:
+ *          http://license.coscl.org.cn/MulanPSL2
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
+ */
+
 package containerd
 
 import (
@@ -5,6 +17,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/pkg/errors"
@@ -77,16 +90,17 @@ func getImageClientConnection(imageEndpoint string) (*grpc.ClientConn, error) {
 }
 
 func getConnection(endPoints []string) (*grpc.ClientConn, error) {
-	if endPoints == nil || len(endPoints) == 0 {
-		return nil, fmt.Errorf("endpoint is not set")
-	}
 	endPointsLen := len(endPoints)
+	if endPointsLen == 0 {
+		return nil, fmt.Errorf("endpoint len is invalid")
+	}
+
 	var conn *grpc.ClientConn
-	for indx, endPoint := range endPoints {
+	for idx, endPoint := range endPoints {
 		log.Debugf("connect using endpoint '%s' with '%s' timeout", endPoint, Timeout)
 		addr, dialer, err := GetAddressAndDialer(endPoint)
 		if err != nil {
-			if indx == endPointsLen-1 {
+			if idx == endPointsLen-1 {
 				return nil, err
 			}
 			log.Error(err)
@@ -95,7 +109,7 @@ func getConnection(endPoints []string) (*grpc.ClientConn, error) {
 		conn, err = grpc.Dial(addr, grpc.WithInsecure(), grpc.WithBlock(), grpc.WithTimeout(Timeout), grpc.WithContextDialer(dialer))
 		if err != nil {
 			errMsg := errors.Wrapf(err, "connect endpoint '%s', make sure you are running as root and the endpoint has been started", endPoint)
-			if indx == endPointsLen-1 {
+			if idx == endPointsLen-1 {
 				return nil, errMsg
 			}
 			log.Error(errMsg)
@@ -109,49 +123,86 @@ func getConnection(endPoints []string) (*grpc.ClientConn, error) {
 
 // GetAddressAndDialer returns the address parsed from the given endpoint and a context dialer.
 func GetAddressAndDialer(endpoint string) (string, func(ctx context.Context, addr string) (net.Conn, error), error) {
+	// Parse with Unix protocol fallback
 	protocol, addr, err := parseEndpointWithFallbackProtocol(endpoint, unixProtocol)
 	if err != nil {
-		return "", nil, err
+		return "", nil, fmt.Errorf("endpoint validation failed: %w", err)
 	}
+
+	// Protocol whitelist check
 	if protocol != unixProtocol {
-		return "", nil, fmt.Errorf("only support unix socket endpoint")
+		return "", nil, fmt.Errorf("unsupported protocol %q: only unix sockets are allowed", protocol)
 	}
 
 	return addr, dial, nil
 }
 
+// dial establishes a network connection using the Unix domain socket protocol.
 func dial(ctx context.Context, addr string) (net.Conn, error) {
 	return (&net.Dialer{}).DialContext(ctx, unixProtocol, addr)
 }
 
-func parseEndpointWithFallbackProtocol(endpoint string, fallbackProtocol string) (protocol string, addr string, err error) {
-	if protocol, addr, err = parseEndpoint(endpoint); err != nil && protocol == "" {
-		fallbackEndpoint := fallbackProtocol + "://" + endpoint
-		protocol, addr, err = parseEndpoint(fallbackEndpoint)
-		if err == nil {
-			log.Infof("Using this endpoint is deprecated, please consider using full URL format endpoint %s URL %s", endpoint, fallbackEndpoint)
-		}
+// parseEndpointWithFallbackProtocol attempts to parse an endpoint URL with a fallback protocol.
+func parseEndpointWithFallbackProtocol(endpoint string, fallbackProtocol string) (string, string, error) {
+	const deprecatedFormatMsg = "endpoint format deprecated - please use full URL (e.g. %s://%s)"
+
+	// First try direct parsing
+	protocol, addr, err := parseEndpoint(endpoint)
+	if err == nil {
+		return protocol, addr, nil
 	}
-	return
+
+	// Only attempt fallback for protocol-less endpoints
+	if protocol != "" {
+		return "", "", fmt.Errorf("invalid endpoint format: %w", err)
+	}
+
+	// Construct and try fallback URL
+	fallbackEndpoint := fmt.Sprintf("%s://%s", fallbackProtocol, endpoint)
+	protocol, addr, err = parseEndpoint(fallbackEndpoint)
+	if err != nil {
+		return "", "", fmt.Errorf("invalid endpoint (%w) and fallback failed: %v", err, err)
+	}
+
+	// Log deprecation warning (rate limited in production)
+	log.Info(fmt.Sprintf(deprecatedFormatMsg, fallbackProtocol, endpoint))
+	return protocol, addr, nil
 }
 
+// parseEndpoint parses a network endpoint URL into protocol and address components.
 func parseEndpoint(endpoint string) (string, string, error) {
-	u, err := url.Parse(endpoint)
-	if err != nil {
-		return "", "", err
+	// Strict validation of URL format
+	if strings.TrimSpace(endpoint) == "" {
+		return "", "", fmt.Errorf("empty endpoint URL provided")
 	}
 
-	switch u.Scheme {
+	u, err := url.Parse(endpoint)
+	if err != nil {
+		return "", "", fmt.Errorf("invalid endpoint URL format: %w", err)
+	}
+
+	// Normalize scheme to lowercase for case-insensitive comparison
+	scheme := strings.ToLower(u.Scheme)
+
+	switch scheme {
 	case "tcp":
+		if u.Host == "" {
+			return "", "", fmt.Errorf("missing host address in TCP endpoint")
+		}
 		return "tcp", u.Host, nil
 
 	case "unix":
+		if u.Path == "" {
+			return "", "", fmt.Errorf("missing socket path in Unix endpoint")
+		}
 		return "unix", u.Path, nil
 
 	case "":
-		return "", "", fmt.Errorf("using %q as endpoint is deprecated, please consider using full url format", endpoint)
+		// Empty scheme indicates legacy format - reject for security
+		return "", "", fmt.Errorf("legacy endpoint format not allowed - use full URL (tcp:// or unix://)")
 
 	default:
-		return u.Scheme, "", fmt.Errorf("protocol %q not supported", u.Scheme)
+		// Reject unsupported protocols
+		return "", "", fmt.Errorf("unsupported network protocol %q (allowed: tcp, unix)", scheme)
 	}
 }

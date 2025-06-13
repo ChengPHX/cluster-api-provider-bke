@@ -1,14 +1,12 @@
 VERSION ?= v1.0.0
 # Image URL to use all building/pushing image targets
 IMG ?= controller:latest
-# ENVTEST_K8S_VERSION refers to the version of kubebuilder assets to be downloaded by envtest binary.
-ENVTEST_K8S_VERSION = 1.22
 
-# Get the currently used golang install path (in GOPATH/bin, unless GOBIN is set)
-ifeq (,$(shell go env GOBIN))
-GOBIN=$(shell go env GOPATH)/bin
-else
-GOBIN=$(shell go env GOBIN)
+ENVTEST_K8S_VERSION ?= 1.22
+
+GOBIN := $(shell command -v go >/dev/null 2>&1 && go env GOBIN 2>/dev/null)
+ifeq ($(GOBIN),)
+GOBIN := $(shell command -v go >/dev/null 2>&1 && go env GOPATH 2>/dev/null)/bin
 endif
 
 .PHONY: all
@@ -48,47 +46,83 @@ release: bin release-binaries
 release-binaries: clean
 	$(foreach PLATFORM,$(PLATFORMS), echo -n "$(PLATFORM)..."; make build HOST_ARCH=$(PLATFORM);)
 
-
+##@ 帮助系统
 
 .PHONY: help
-help: ## Display this help.
-	@awk 'BEGIN {FS = ":.*##"; printf "\nUsage:\n  make \033[36m<target>\033[0m\n"} /^[a-zA-Z_0-9-]+:.*?##/ { printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2 } /^##@/ { printf "\n\033[1m%s\033[0m\n", substr($$0, 5) } ' $(MAKEFILE_LIST)
+help: ## 显示此帮助信息
+	@printf "\n\033[1m使用方法:\033[0m\n"
+	@printf "  make \033[36m<目标>\033[0m\n\n"
+	@printf "\033[1m可用目标:\033[0m\n"
+	@awk 'BEGIN {FS = ":.*##"} \
+		/^[a-zA-Z0-9_-]+:.*?##/ { \
+			printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2 \
+		} \
+		/^##@/ { \
+			printf "\n\033[1m%s\033[0m\n", substr($$0, 5) \
+		}' $(MAKEFILE_LIST)
+	@printf "\n"
 
-##@ Development
+##@ 开发工具
 
 .PHONY: manifests
-manifests: controller-gen ## Generate WebhookConfiguration, ClusterRole and CustomResourceDefinition objects.
-	$(CONTROLLER_GEN) rbac:roleName=manager-role crd webhook paths="./api/..." output:crd:artifacts:config=config/crd/bases
+manifests: controller-gen ## 生成 Kubernetes 清单 (RBAC, CRD, Webhook)
+	@echo "🛠️  生成 Kubernetes 清单文件..."
+	@$(CONTROLLER_GEN) \
+		rbac:roleName=manager-role \
+		crd \
+		webhook \
+		paths="./api/..." \
+		output:crd:artifacts:config=config/crd/bases
+	@echo "✅ 清单文件生成完成"
 
 .PHONY: generate
-generate: controller-gen ## Generate code containing DeepCopy, DeepCopyInto, and DeepCopyObject method implementations.
-	$(CONTROLLER_GEN) object:headerFile="hack/boilerplate.go.txt" paths="./api/..."
+generate: controller-gen ## 生成 DeepCopy 相关方法实现
+	@echo "🛠️  生成 DeepCopy 方法..."
+	@$(CONTROLLER_GEN) \
+		object:headerFile="hack/boilerplate.go.txt" \
+		paths="./api/..."
+	@echo "✅ 代码生成完成"
 
-.PHONY: fmt
-fmt: ## Run go fmt against code.
-	go fmt ./...
+.PHONY: fmt vet
+fmt: ## 格式化 Go 代码
+	@echo "Running go fmt..."
+	@go fmt ./...
 
-.PHONY: vet
-vet: ## Run go vet against code.
-	go vet ./...
+vet: ## 静态代码分析
+	@echo "Running go vet..."
+	@go vet ./...
 
 .PHONY: test
-test: manifests generate fmt vet envtest ## Run tests.
-	KUBEBUILDER_ASSETS="$(shell $(ENVTEST) use $(ENVTEST_K8S_VERSION) -p path)" go test ./... -coverprofile cover.out
+test: manifests generate fmt vet envtest ## 运行测试套件
+	@echo "Running tests with K8s $(ENVTEST_K8S_VERSION)..."
+	@KUBEBUILDER_ASSETS="$$($(ENVTEST) use $(ENVTEST_K8S_VERSION) -p path)"
+	go test ./... -coverprofile cover.out
 
-##@ Deployment
+##@ Kubernetes CRD 管理
 
-ifndef ignore-not-found
-  ignore-not-found = false
-endif
+# 部署配置
+IGNORE_NOT_FOUND ?= false
+KUBECONFIG ?= $(HOME)/.kube/config
+
+.PHONY: validate-environment
+validate-environment:
+	@if [ ! -f "$(KUBECONFIG)" ]; then \
+		echo "错误: 找不到 kubeconfig 文件 [$(KUBECONFIG)]"; \
+		exit 1; \
+	fi
 
 .PHONY: install
-install: manifests kustomize ## Install CRDs into the K8s cluster specified in ~/.kube/config.
-	$(KUSTOMIZE) build config/crd | kubectl apply -f -
+install: manifests kustomize validate-environment ## 安装 CRDs 到 Kubernetes 集群
+	@echo "🚀 开始安装 CRDs..."
+	@$(KUSTOMIZE) build config/crd | kubectl --kubeconfig="$(KUBECONFIG)" apply -f -
+	@echo "✅ CRDs 安装完成"
 
 .PHONY: uninstall
-uninstall: manifests kustomize ## Uninstall CRDs from the K8s cluster specified in ~/.kube/config. Call with ignore-not-found=true to ignore resource not found errors during deletion.
-	$(KUSTOMIZE) build config/crd | kubectl delete --ignore-not-found=$(ignore-not-found) -f -
+uninstall: manifests kustomize validate-environment ## 从集群卸载 CRDs (使用 IGNORE_NOT_FOUND=true 忽略不存在的资源)
+	@echo "🧹 开始卸载 CRDs (IGNORE_NOT_FOUND=$(IGNORE_NOT_FOUND))..."
+	@$(KUSTOMIZE) build config/crd | kubectl --kubeconfig="$(KUBECONFIG)" delete --ignore-not-found=$(IGNORE_NOT_FOUND) -f -
+	@echo "✅ CRDs 卸载完成"
+
 
 CONTROLLER_GEN = $(shell pwd)/bin/controller-gen
 .PHONY: controller-gen
@@ -100,26 +134,15 @@ KUSTOMIZE = $(shell pwd)/bin/kustomize
 kustomize: ## Download kustomize locally if necessary.
 	$(call go-get-tool,$(KUSTOMIZE),sigs.k8s.io/kustomize/kustomize/v3@v3.8.7)
 
-ENVTEST = $(shell pwd)/bin/setup-envtest
+ENVTEST := $(abspath bin/setup-envtest)
+
 .PHONY: envtest
-envtest: ## Download envtest-setup locally if necessary.
-	$(call go-get-tool,$(ENVTEST),sigs.k8s.io/controller-runtime/tools/setup-envtest@latest)
-
-# go-get-tool will 'go get' any package $2 and install it to $1.
-PROJECT_DIR := $(shell dirname $(abspath $(lastword $(MAKEFILE_LIST))))
-define go-get-tool
-@[ -f $(1) ] || { \
-set -e ;\
-TMP_DIR=$$(mktemp -d) ;\
-cd $$TMP_DIR ;\
-go mod init tmp ;\
-echo "Downloading $(2)" ;\
-GOBIN=$(PROJECT_DIR)/bin go get $(2) ;\
-rm -rf $$TMP_DIR ;\
-}
-endef
-
-
+envtest: ## 安全地下载 envtest-setup 工具
+	@if [ ! -f "$(ENVTEST)" ]; then
+	echo "Downloading setup-envtest...";
+	export GOBIN=$(dir $(ENVTEST));
+	go install sigs.k8s.io/controller-runtime/tools/setup-envtest@latest;
+	fi
 
 # Make sure Docker supports multi-schema image compilation
 docker-build:

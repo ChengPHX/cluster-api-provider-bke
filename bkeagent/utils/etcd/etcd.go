@@ -1,3 +1,63 @@
+/*
+ * Copyright 2025 The Kubernetes Authors.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * NEW Copyright and LICENSE
+ *
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * openFuyao is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain a copy of Mulan PSL v2 at:
+ *          http://license.coscl.org.cn/MulanPSL2
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
+ *
+
+ * functions added:
+ * func (c *Client) Save(dbPath string) error to add dbPath
+ * func (c *Client) AddMemberAsLearner(name string, peerAddrs string) ([]Member, error) to notify existing etcd cluster
+ * func (c *Client) isLearner(memberID uint64) (bool, error) to verify member exist or not
+ * func (c *Client) MemberPromote(learnerID uint64) error
+
+ * functions mod:
+ * func NewFromCluster(client clientset.Interface, certificatesDir string) (*Client, error) to create an etcd client
+ *    mod: log print
+ *    mod: const import pkg
+ * func getEtcdEndpoints(client clientset.Interface) ([]string, error) to get list of etcd endpoints.
+ *    mod: const source
+ * func getEtcdEndpointsWithBackoff(client clientset.Interface, backoff wait.Backoff) ([]string, error)
+ *    mod: delete comment
+ * func getRawEtcdEndpointsFromPodAnnotationWithoutRetry(client clientset.Interface) ([]string, int, error)
+ *    mod: log print
+ * func (c *Client) Sync() error to snyc endpoints
+ *    mod: log print
+ * func (c *Client) listMembers() (*clientv3.MemberListResponse, error) to list members
+ *    mod: log print
+ * func (c *Client) RemoveMember(id uint64) ([]Member, error) to remove member
+ *    mod: log print
+ * func (c *Client) getClusterStatus() (map[string]*clientv3.StatusResponse, error)
+ *    mod: log print
+ * func (c *Client) WaitForClusterAvailable(retries int, retryInterval time.Duration) (bool, error)
+ *    mod: log print
+ * func GetPeerURL(hostIP string) string
+ *    mod: const source
+ * func GetClientURLByIP(ip string) string
+ *    mod: const source
+ */
+
 package etcd
 
 import (
@@ -24,9 +84,7 @@ import (
 	"gopkg.openfuyao.cn/bkeagent/utils/pkiutil"
 )
 
-const (
-	etcdTimeout = 2 * time.Second
-)
+const etcdTimeout = 2 * time.Second
 
 // Exponential backoff for etcd operations (up to ~200 seconds)
 var etcdBackoff = wait.Backoff{
@@ -340,12 +398,9 @@ func (c *Client) RemoveMember(id uint64) ([]Member, error) {
 
 // AddMemberAsLearner notifies an existing etcd cluster that a new member is joining
 func (c *Client) AddMemberAsLearner(name string, peerAddrs string) ([]Member, error) {
-	// Parse the peer address, required to add the client URL later to the list
-	// of endpoints for this client. Parsing as a first operation to make sure that
-	// if this fails no member addition is performed on the etcd cluster.
 	parsedPeerAddrs, err := url.Parse(peerAddrs)
 	if err != nil {
-		return nil, errors.Wrapf(err, "error parsing peer address %s", peerAddrs)
+		return nil, errors.Wrapf(err, "parsing peer address %s error", peerAddrs)
 	}
 
 	cli, err := clientv3.New(clientv3.Config{
@@ -534,12 +589,6 @@ func (c *Client) WaitForClusterAvailable(retries int, retryInterval time.Duratio
 	}
 	return false, errors.New("timeout waiting for etcd cluster to be available")
 }
-
-//GetClientURL creates an HTTPS URL that uses the configured advertise
-//address and client port for the API controller
-//func GetClientURL(localEndpoint *v1beta1.APIEndpoint) string {
-//	return "https://" + net.JoinHostPort(localEndpoint.AdvertiseAddress, strconv.Itoa(EtcdListenClientPort))
-//}
 
 // GetPeerURL creates an HTTPS URL that uses the configured advertise
 // address and peer port for the API controller

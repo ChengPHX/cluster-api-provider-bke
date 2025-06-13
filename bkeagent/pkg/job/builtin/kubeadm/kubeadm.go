@@ -26,7 +26,12 @@ import (
 )
 
 const (
+	// Name means module name
 	Name = "Kubeadm"
+	// PollImmeInternal is used to define internal time for wait.PollImmediate, 500ms
+	PollImmeInternal = 500 * time.Millisecond
+	// PollImmeTimeout is used to define timeout time for wait.PollImmediate, min
+	PollImmeTimeout = 3 * time.Minute
 )
 
 type KubeadmPlugin struct {
@@ -366,25 +371,27 @@ func (k *KubeadmPlugin) waitComponentReady(component, previousHash string) error
 	log.Infof("Wait cluster component %q ready", component)
 
 	// wait pod hash change
-	err := wait.PollImmediate(500*time.Millisecond, 3*time.Minute, func() (bool, error) {
-		hash, err := getStaticPodSingleHash(k.localK8sClient, k.boot.HostName, component)
+	err := wait.PollImmediate(PollImmeInternal, PollImmeTimeout, func() (bool, error) {
+		currentHash, err := getStaticPodSingleHash(k.localK8sClient, k.boot.HostName, component)
 		if err != nil {
+			// On error, continue pooling
 			return false, nil
 		}
-		// We should continue polling until the UID changes
-		if hash == previousHash {
+		// Continue polling until the hash changes from previousHash
+		if currentHash == previousHash {
 			return false, nil
 		}
 
+		// Stop polling when detect hash change
 		return true, nil
 	})
 	if err != nil {
-		return err
+		return fmt.Errorf("failed waiting for static pod hash to change: %w", err)
 	}
 	// Wait for the static pod component to come up and register itself as a mirror pod
 	lastKnownPodNumber := -1
 	kvLabel := "component=" + component
-	err = wait.PollImmediate(500*time.Millisecond, 3*time.Minute, func() (bool, error) {
+	err = wait.PollImmediate(PollImmeInternal, PollImmeTimeout, func() (bool, error) {
 		listOpts := metav1.ListOptions{LabelSelector: kvLabel}
 		pods, err := k.localK8sClient.CoreV1().Pods(metav1.NamespaceSystem).List(context.TODO(), listOpts)
 		if err != nil {
@@ -410,20 +417,22 @@ func (k *KubeadmPlugin) waitComponentReady(component, previousHash string) error
 }
 
 func (k *KubeadmPlugin) getBeforeUpgradeComponentPodHash() (map[string]string, error) {
-	componentHash := ""
-	var err error
 	mirrorPodHashes := map[string]string{}
 	for _, component := range mfutil.ControlPlaneComponents {
-		err = wait.PollImmediate(500*time.Millisecond, 3*time.Minute, func() (bool, error) {
-			componentHash, err = getStaticPodSingleHash(k.localK8sClient, k.boot.HostName, component)
-			if err != nil {
-				log.Debug("failed to get before upgrade component %s pod hash, err: %v", component, err)
-				return false, nil
+		var (
+			componentHash string
+			pollErr       error
+		)
+		pollErr = wait.PollImmediate(PollImmeInternal, PollImmeTimeout, func() (bool, error) {
+			componentHash, pollErr = getStaticPodSingleHash(k.localK8sClient, k.boot.HostName, component)
+			if pollErr != nil {
+				log.Debugf("failed to get pre-upgrade hash for component %s : %v", component, pollErr)
+				return false, nil // Continue polling on error
 			}
-			return true, nil
+			return true, nil // Success case - stop polling
 		})
-		if err != nil {
-			return nil, err
+		if pollErr != nil {
+			return nil, fmt.Errorf("timed out waiting for component %s pod hash: %w", component, pollErr)
 		}
 		mirrorPodHashes[component] = componentHash
 	}

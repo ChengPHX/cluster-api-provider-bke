@@ -193,64 +193,81 @@ func downloadTar(url, tar string) error {
 	return nil
 }
 
-func unTar(src, dst string) (err error) {
-	// 打开准备解压的 tar 包
+// ensureDirectory ensure directory exists or not.
+func ensureDirectory(path string, mode os.FileMode) error {
+	if utils.IsDir(path) {
+		return nil
+	}
+	if err := os.MkdirAll(path, mode); err != nil {
+		return fmt.Errorf("failed to create directory %s: %w", path, err)
+	}
+	return nil
+}
+
+// extractFile extract a regular file.
+func extractFile(tr *tar.Reader, path string, mode os.FileMode) error {
+	// Create the file
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, mode)
+	if err != nil {
+		return fmt.Errorf("failed to create file %s: %w", path, err)
+	}
+	defer file.Close()
+
+	// Copy file contents
+	n, err := io.Copy(file, tr)
+	if err != nil {
+		return fmt.Errorf("failed to write file %s: %w", path, err)
+	}
+
+	log.Infof("extracted: %s, wrote %d bytes", path, n)
+	return nil
+}
+
+func unTar(src, dst string) error {
+	// Open the tar.gz file
 	fr, err := os.Open(src)
 	if err != nil {
-		return
+		return fmt.Errorf("failed to open archive: %w", err)
 	}
 	defer fr.Close()
 
-	// 将打开的文件先解压
+	// Create gzip reader
 	gr, err := gzip.NewReader(fr)
 	if err != nil {
-		return
+		return fmt.Errorf("failed to create gzip reader: %w", err)
 	}
 	defer gr.Close()
 
-	// 通过 gr 创建 tar.Reader
+	// Create tar reader
 	tr := tar.NewReader(gr)
-	// 现在已经获得了 tar.Reader 结构了，只需要循环里面的数据写入文件就可以了
+
+	// Process each file in the archive
 	for {
 		hdr, err := tr.Next()
 		switch {
 		case err == io.EOF:
-			return nil
+			return nil // Finished successfully
 		case err != nil:
-			return err
+			return fmt.Errorf("tar read error: %w", err)
 		case hdr == nil:
-			continue
+			continue // Skip nil headers
 		}
-		// 处理下保存路径，将要保存的目录加上 header 中的 Name
-		// 这个变量保存的有可能是目录，有可能是文件，所以就叫 FileDir 了……
-		dstFileDir := filepath.Join(dst, hdr.Name)
-		// 根据 header 的 Typeflag 字段，判断文件的类型
+
+		// Construct full destination path
+		targetPath := filepath.Join(dst, hdr.Name)
+
+		// Handle based on file type
 		switch hdr.Typeflag {
-		case tar.TypeDir: // 如果是目录时候，创建目录
-			// 判断下目录是否存在，不存在就创建
-			if b := utils.IsDir(dstFileDir); !b {
-				// 使用 MkdirAll 不使用 Mkdir ，就类似 Linux 终端下的 mkdir -p，
-				// 可以递归创建每一级目录
-				if err := os.MkdirAll(dstFileDir, 0775); err != nil {
-					return err
-				}
-			}
-		case tar.TypeReg: // 如果是文件就写入到磁盘
-			// 创建一个可以读写的文件，权限就使用 header 中记录的权限
-			// 因为操作系统的 FileMode 是 int32 类型的，hdr 中的是 int64，所以转换下
-			file, err := os.OpenFile(dstFileDir, os.O_CREATE|os.O_RDWR, os.FileMode(hdr.Mode))
-			if err != nil {
+		case tar.TypeDir:
+			if err := ensureDirectory(targetPath, utils.RwxRxRx); err != nil {
 				return err
 			}
-			n, err := io.Copy(file, tr)
-			if err != nil {
+		case tar.TypeReg:
+			if err := extractFile(tr, targetPath, os.FileMode(hdr.Mode)); err != nil {
 				return err
 			}
-			// 将解压结果输出显示
-			log.Infof("unpack: %s, number of characters %d \n", dstFileDir, n)
-			// 不要忘记关闭打开的文件，因为它是在 for 循环中，不能使用 defer
-			// 如果想使用 defer 就放在一个单独的函数中
-			file.Close()
+		default:
+			log.Warnf("unhandled file type %d for %s", hdr.Typeflag, hdr.Name)
 		}
 	}
 }
