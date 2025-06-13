@@ -23,11 +23,8 @@
  * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
  * See the Mulan PSL v2 for more details.
 
- * func SortInstallUnstructuredByKind
- * func SortUninstallUnstructuredByKind
- * func lessByKindUninstall
- * func IsListKind
- * func UnwrapList
+ * func IsListKind checks if the given kind is a List kind.
+ * func UnwrapList unwraps a List kind resource into its items.
 
  ******************************************************************/
 
