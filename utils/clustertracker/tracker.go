@@ -11,6 +11,7 @@ import (
 
 	"github.com/pkg/errors"
 	"go.uber.org/zap"
+	"gopkg.openfuyao.cn/bkeagent/utils/log"
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -768,6 +769,7 @@ func AllowTrackerRemoteCluster(bkeCluster *bkev1beta1.BKECluster) bool {
 		bkeCluster.Status.ClusterStatus == bkev1beta1.ClusterInitializing ||
 		bkeCluster.Status.ClusterStatus == bkev1beta1.ClusterPaused ||
 		bkeCluster.Status.ClusterStatus == bkev1beta1.ClusterUpgrading {
+		log.Error("Cluster is scaling, do not allow tracker remote cluster")
 		return false
 	}
 

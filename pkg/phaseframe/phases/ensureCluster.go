@@ -104,8 +104,8 @@ func (e *EnsureCluster) Execute() (_ ctrl.Result, err error) {
 		return ctrl.Result{}, kerrors.NewAggregate(errs) // 返回聚合错误
 	}
 
-	// 定时5min 来检查重新调谐
-	return ctrl.Result{RequeueAfter: periodicCheckInterval}, kerrors.NewAggregate(errs)
+	log.Error("do not enter isClusterInSpecialState func", err.Error())
+	return ctrl.Result{}, kerrors.NewAggregate(errs)
 }
 
 // 校验函数：判断集群是否处于特殊状态
