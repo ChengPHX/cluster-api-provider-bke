@@ -14,3 +14,4 @@ utils\clustertracker\restconfig.go 代码基于 Apache License 2.0 授权。
 utils\clustertracker\stoppable_cache.go 代码基于 Apache License 2.0 授权。
 utils\clustertracker\index.go 代码基于 Apache License 2.0 授权。
 pkg\kube\wait.go  代码基于 Apache License 2.0 授权。
+utils\log\logger.go 代码基于 Apache License 2.0 授权。
