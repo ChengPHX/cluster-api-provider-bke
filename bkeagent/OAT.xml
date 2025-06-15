@@ -13,7 +13,7 @@
 
 <configuration>
     <oatconfig>
-
+        <licensefile>LICENSE</licensefile>
         <policylist>
             <policy name="projectPolicy">
                 <policyitem type="compatibility" name="MulanPSL-2.0" path=".*"/>
@@ -23,7 +23,7 @@
                 <policyitem type="copyright" name="Bocloud Technologies Co., Ltd." path=".*" rule="may" group="defaultGroup" filefilter="copyrightPolicyFilter"/>
                 <policyitem type="copyright" name="Huawei Technologies Co., Ltd." path=".*" rule="may" group="defaultGroup" filefilter="copyrightPolicyFilter"/>
                 <policyitem type="copyright" name="The Kubernetes Authors." path=".*" rule="may" group="defaultGroup" filefilter="copyrightPolicyFilter"/>
-                <policyitem type="copyright" name="bocloud <fushaosong@beyondcent.com>." path=".*" rule="may" group="defaultGroup" filefilter="copyrightPolicyFilter"/>
+                <policyitem type="copyright" name="bocloud &lt;fushaosong@beyondcent.com&gt;." path=".*" rule="may" group="defaultGroup" filefilter="copyrightPolicyFilter"/>
             </policy>
         </policylist>
 

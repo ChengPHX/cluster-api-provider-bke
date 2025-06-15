@@ -6,6 +6,9 @@ This project code is licensed under under Mulan PSL v2, and some code is under o
 
 utils/pkiutil/consts_sca.go references Kubernetes Kubelet code, which is licensed under APache License 2.0.
 utils/initsystem/initsystem_windows.go references Kubernetes Kubelet code, which is licensed under APache License 2.0.
+utils/mutx/idlocker.go references bocloud carina code, which is licensed under APache License 2.0.
+utils/log/logger.go references bocloud carina code, which is licensed under APache License 2.0.
+pkg/executor/exec/exec.go references bocloud carina code, which is licensed under APache License 2.0.
 
 ## 指令
 
