@@ -23,7 +23,7 @@ require (
 	golang.org/x/sys v0.18.0
 	google.golang.org/grpc v1.61.0
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1
-	gopkg.openfuyao.cn/bkecommon v0.0.12
+	gopkg.openfuyao.cn/bkecommon v0.0.13
 	k8s.io/api v0.28.4
 	k8s.io/apiextensions-apiserver v0.28.4
 	k8s.io/apimachinery v0.28.4
