@@ -648,10 +648,10 @@ gopkg.in/yaml.v3 v3.0.0-20200313102051-9f266ea9e77c/go.mod h1:K4uyk7z7BCEPqu6E+C
 gopkg.in/yaml.v3 v3.0.0/go.mod h1:K4uyk7z7BCEPqu6E+C64Yfv1cQ7kz7rIZviUmN+EgEM=
 gopkg.in/yaml.v3 v3.0.1 h1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=
 gopkg.in/yaml.v3 v3.0.1/go.mod h1:K4uyk7z7BCEPqu6E+C64Yfv1cQ7kz7rIZviUmN+EgEM=
-gopkg.openfuyao.cn/bkeagent v0.0.2 h1:7x4H6NkFr+CRsKjZiyg6DrZZqNTGNEn0a55i7J3hPNY=
-gopkg.openfuyao.cn/bkeagent v0.0.2/go.mod h1:s1j+8Cz0zDRWMR/0TAU9mBXEQNlP6c0ZvoG14sRgJgU=
-gopkg.openfuyao.cn/bkecommon v0.0.12 h1:Dck5n1q3kTBPN6W5ruY+kiBKC/z7T0/1G8jWduS618Y=
-gopkg.openfuyao.cn/bkecommon v0.0.12/go.mod h1:nYsoMymOtPnIxx30Rfk3R8Xx+XDK6+KWSfde4yuHrw8=
+gopkg.openfuyao.cn/bkeagent v0.0.3 h1:7xB+K2AaxAeT9bP0l1yFxSGROOCSSQC8Mi+OrhAq8wM=
+gopkg.openfuyao.cn/bkeagent v0.0.3/go.mod h1:dZHG7BUEHsQpqVXURpCCWUzrgIeuh4abZYTteIw/y1U=
+gopkg.openfuyao.cn/bkecommon v0.0.13 h1:GFCekScroBqau619PDl8zdF0eJ3NoFulmLxbYsy8qAc=
+gopkg.openfuyao.cn/bkecommon v0.0.13/go.mod h1:nYsoMymOtPnIxx30Rfk3R8Xx+XDK6+KWSfde4yuHrw8=
 gotest.tools/v3 v3.4.0 h1:ZazjZUfuVeZGLAmlKKuyv3IKP5orXcwtOwDQH6YVr6o=
 gotest.tools/v3 v3.4.0/go.mod h1:CtbdzLSsqVhDgMtKsx03ird5YTGB3ar27v0u/yKBW5g=
 honnef.co/go/tools v0.0.0-20190102054323-c2f93a96b099/go.mod h1:rf3lG4BRIbNafJWhAfAdb/ePZxsR/4RtNHQocxwk9r4=
