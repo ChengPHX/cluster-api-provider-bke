@@ -91,12 +91,11 @@ func (e *EnsureCluster) Execute() (_ ctrl.Result, err error) {
 		errs = append(errs, err)
 	}
 
-	if err = e.ensureClusterReady(); err != nil {
-		errs = append(errs, err)
-		return ctrl.Result{RequeueAfter: quickRequeueInterval}, kerrors.NewAggregate(errs)
-	}
-
 	_, _, bkeCluster, _, log := e.Ctx.Untie()
+	if err != nil {
+		log.Error("some err in ensureCluster.go: %s", err.Error())
+		return ctrl.Result{}, kerrors.NewAggregate(errs)
+	}
 
 	// 如果集群处于特殊状态，则暂不执行定时检查
 	if isClusterInSpecialState(bkeCluster) {
@@ -104,7 +103,12 @@ func (e *EnsureCluster) Execute() (_ ctrl.Result, err error) {
 		return ctrl.Result{}, kerrors.NewAggregate(errs) // 返回聚合错误
 	}
 
-	// 定时5min 来检查重新调谐  无论什么状态
+	if err = e.ensureClusterReady(); err != nil {
+		errs = append(errs, err)
+		return ctrl.Result{RequeueAfter: quickRequeueInterval}, kerrors.NewAggregate(errs)
+	}
+
+	// 正常状态下，定时5min 来检查重新调谐
 	return ctrl.Result{RequeueAfter: periodicCheckInterval}, kerrors.NewAggregate(errs)
 }
 
