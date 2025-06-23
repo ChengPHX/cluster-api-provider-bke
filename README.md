@@ -4,14 +4,17 @@
 
 > bkeagent二进制存放于cluster-api-provider-bke镜像中，存放路径为/bkeagent_linux_${ARCH}。cluster-api-provider-bke镜像中有双架构的bkeagent
 
-本项目基于木兰许可证（Mulan License），但包含部分 Apache License 2.0 代码（Kubelet）。
+## 许可证说明
 
-utils\deploymentutil\deploymentutil.go 代码基于 Apache License 2.0 授权。
-pkg\kube\converter.go 代码基于 Apache License 2.0 授权。
-utils\clustertracker\cluster.go 代码基于 Apache License 2.0 授权。
-utils\addonutil\helper.go 代码基于 Apache License 2.0 授权。
-utils\clustertracker\restconfig.go 代码基于 Apache License 2.0 授权。
-utils\clustertracker\stoppable_cache.go 代码基于 Apache License 2.0 授权。
-utils\clustertracker\index.go 代码基于 Apache License 2.0 授权。
-pkg\kube\wait.go  代码基于 Apache License 2.0 授权。
-utils\log\logger.go 代码基于 Apache License 2.0 授权。
+本项目基于木兰宽松许可证（MulanPSL2），详见[LICENSE](./LICENSE)。
+本项目部分代码给予Apache License 2.0许可，具体包括一下文件/模块。
+
+- utils\deploymentutil\deploymentutil.go
+- pkg\kube\converter.go
+- utils\clustertracker\cluster.go
+- utils\addonutil\helper.go
+- utils\clustertracker\restconfig.go
+- utils\clustertracker\stoppable_cache.go
+- utils\clustertracker\index.go
+- pkg\kube\wait.go
+- utils\log\logger.go
