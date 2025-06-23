@@ -7,7 +7,7 @@
 ## 许可证说明
 
 本项目基于木兰宽松许可证（MulanPSL2），详见[LICENSE](./LICENSE)。
-本项目部分代码给予Apache License 2.0许可，具体包括一下文件/模块。
+本项目部分代码给予Apache License 2.0许可，具体包括以下文件/模块:
 
 - utils\deploymentutil\deploymentutil.go
 - pkg\kube\converter.go
