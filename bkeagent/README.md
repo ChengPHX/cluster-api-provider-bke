@@ -1,14 +1,18 @@
 # bkeagent
 
-## 开源声明
+## 许可证说明
 
-This project code is licensed under under Mulan PSL v2, and some code is under other licenses.
+本项目基于木兰宽松许可证（MulanPSL2），详见 [LICENSE](LICENSE)。
 
-utils/pkiutil/consts_sca.go references Kubernetes Kubelet code, which is licensed under APache License 2.0.
-utils/initsystem/initsystem_windows.go references Kubernetes Kubelet code, which is licensed under APache License 2.0.
-utils/mutx/idlocker.go references bocloud carina code, which is licensed under APache License 2.0.
-utils/log/logger.go references bocloud carina code, which is licensed under APache License 2.0.
-pkg/executor/exec/exec.go references bocloud carina code, which is licensed under APache License 2.0.
+本项目部分代码基于 Apache License 2.0许可，具体包括以下文件/模块：
+
+- `utils/pkiutil/consts_sca.go` 代码基于 Apache License 2.0 授权。
+- `utils/initsystem/initsystem_windows.go` 代码基于 Apache License 2.0 授权。
+- `tils/mutx/idlocker.go` 代码基于 Apache License 2.0 授权。
+- `utils/log/logger.go` 代码基于 Apache License 2.0 授权。
+- `pkg/executor/exec/exec.go` 代码基于 Apache License 2.0 授权。
+
+上述文件遵循 [Apache License 2.0](http://www.apache.org/licenses/LICENSE-2.0) 许可协议。相关版权和许可声明已保留在对应文件头部。
 
 ## 指令
 
