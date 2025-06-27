@@ -2,42 +2,22 @@
 // +build !windows
 
 /*
- * Copyright 2025 The Kubernetes Authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- *
- * NEW Copyright and LICENSE
- *
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * openFuyao is licensed under Mulan PSL v2.
- * You can use this software according to the terms and conditions of the Mulan PSL v2.
- * You may obtain a copy of Mulan PSL v2 at:
- *          http://license.coscl.org.cn/MulanPSL2
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
- * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
- * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
- * See the Mulan PSL v2 for more details.
- *
- * functions added:
- * func (openrc OpenRCInitSystem) ServiceDisable(service string) error to disable service
- * func (openrc OpenRCInitSystem) ServiceEnable(service string) error to enable service
- * func (sysd SystemdInitSystem) ServiceDisable(service string) error to disable service
- * func (sysd SystemdInitSystem) ServiceEnable(service string) error to enable service
+Copyright 2017 The Kubernetes Authors.
 
- * functions mod:
- * func (sysd SystemdInitSystem) ServiceExists(service string) bool
- *      mod: judge condition
- */
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+Original file: https://github.com/kubernetes/kubernetes/blob/release-1.15/pkg/util/initsystem/initsystem_unix.go
+*/
 
 package initsystem
 
