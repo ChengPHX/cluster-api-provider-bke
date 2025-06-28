@@ -224,6 +224,9 @@ func UpdateCombinedBKECluster(ctx context.Context, c client.Client, combinedClus
 	newBKECuster.Spec.ClusterConfig.Nodes = finalClusterNodes.spec
 	newBKECuster.Status.NodesStatus = finalClusterNodes.status
 
+	// fix phaseStatus too large > 1.5M
+	newBKECuster.Status.PhaseStatus = fixPhaseStatus(newBKECuster.Status.PhaseStatus)
+
 	// 将这次更新设置到newBKECuster的annotation中
 	configByte, err := json.Marshal(cleanBkeCluster(newBKECuster))
 	if err != nil {
@@ -580,4 +583,66 @@ func newBlankBKEConfigMap(bkeCluster *v1beta1.BKECluster) *corev1.ConfigMap {
 			"status": "[]",
 		},
 	}
+}
+
+func fixPhaseStatus(ph confv1beta1.PhaseStatus) confv1beta1.PhaseStatus {
+	if len(ph) == 0 {
+		return ph
+	}
+
+	type key struct {
+		Name    confv1beta1.BKEClusterPhase
+		Status  confv1beta1.BKEClusterPhaseStatus
+		Message string
+	}
+
+	// 1. 去重（保留最后一次出现）
+	lastIndex := make(map[key]int)
+	for i, p := range ph {
+		k := key{p.Name, p.Status, p.Message}
+		lastIndex[k] = i
+	}
+
+	var deduped confv1beta1.PhaseStatus
+	for i, p := range ph {
+		k := key{p.Name, p.Status, p.Message}
+		if lastIndex[k] == i {
+			deduped = append(deduped, p)
+		}
+	}
+
+	// 保留最后 3 个 EnsureCluster+Failed
+	// 2. 倒序找到最后 3 个 EnsureCluster+Failed 的索引
+	var lastEnsureIndices []int
+	for i := len(deduped) - 1; i >= 0; i-- {
+		p := deduped[i]
+		if p.Name == "EnsureCluster" && p.Status == v1beta1.PhaseFailed {
+			lastEnsureIndices = append(lastEnsureIndices, i)
+			if len(lastEnsureIndices) == 3 {
+				break
+			}
+		}
+	}
+
+	// 没找到就直接返回 deduped
+	if len(lastEnsureIndices) == 0 {
+		return deduped
+	}
+
+	lastStart := lastEnsureIndices[len(lastEnsureIndices)-1]
+	// 3. 截断前面的（保留 EnsureCluster+Failed 的最后3个以及其之后的内容）
+	tail := deduped[lastStart:]
+
+	// 4. 去掉 tail 前面的 EnsureCluster+Failed，然后拼上 tail
+	var cleaned confv1beta1.PhaseStatus
+	for i := 0; i < lastStart; i++ {
+		p := deduped[i]
+		if p.Name == "EnsureCluster" && p.Status == v1beta1.PhaseFailed {
+			continue
+		}
+		cleaned = append(cleaned, p)
+	}
+
+	final := append(cleaned, tail...)
+	return final
 }
