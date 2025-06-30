@@ -585,28 +585,36 @@ func newBlankBKEConfigMap(bkeCluster *v1beta1.BKECluster) *corev1.ConfigMap {
 	}
 }
 
-func fixPhaseStatus(
-	ph confv1beta1.PhaseStatus,
-) confv1beta1.PhaseStatus {
+func fixPhaseStatus(ph confv1beta1.PhaseStatus) confv1beta1.PhaseStatus {
 	if len(ph) == 0 {
 		return ph
 	}
 
 	const maxEnsureClusterFailures = 3
 
+	deduped := deduplicatePhaseStatus(ph)
+
+	lastEnsureIndices := getLastFailedEnsureClusterIndices(deduped, maxEnsureClusterFailures)
+	if len(lastEnsureIndices) == 0 {
+		return deduped
+	}
+
+	return removeOldFailedEnsureCluster(deduped, lastEnsureIndices)
+}
+
+func deduplicatePhaseStatus(ph confv1beta1.PhaseStatus) confv1beta1.PhaseStatus {
 	type key struct {
 		Name    confv1beta1.BKEClusterPhase
 		Status  confv1beta1.BKEClusterPhaseStatus
 		Message string
 	}
 
-	// 1. Deduplicate entries (keep the last occurrence)
 	lastIndex := make(map[key]int)
 	for index, value := range ph {
 		mapKey := key{
-			value.Name,
-			value.Status,
-			value.Message,
+			Name:    value.Name,
+			Status:  value.Status,
+			Message: value.Message,
 		}
 		lastIndex[mapKey] = index
 	}
@@ -614,47 +622,42 @@ func fixPhaseStatus(
 	var deduped confv1beta1.PhaseStatus
 	for index, value := range ph {
 		mapKey := key{
-			value.Name,
-			value.Status,
-			value.Message,
+			Name:    value.Name,
+			Status:  value.Status,
+			Message: value.Message,
 		}
 		if lastIndex[mapKey] == index {
 			deduped = append(deduped, value)
 		}
 	}
+	return deduped
+}
 
-	// Keep only the last 3 EnsureCluster+Failed entries
-	// 2. Traverse in reverse to find the last 3 indices of EnsureCluster+Failed
-	var lastEnsureIndices []int
-	for index := len(deduped) - 1; index >= 0; index-- {
-		p := deduped[index]
-		if p.Name == "EnsureCluster" && p.Status == v1beta1.PhaseFailed {
-			lastEnsureIndices = append(lastEnsureIndices, index)
-			if len(lastEnsureIndices) == maxEnsureClusterFailures {
+func getLastFailedEnsureClusterIndices(ph confv1beta1.PhaseStatus, maxFailures int) []int {
+	var indices []int
+	for i := len(ph) - 1; i >= 0; i-- {
+		if ph[i].Name == "EnsureCluster" && ph[i].Status == v1beta1.PhaseFailed {
+			indices = append(indices, i)
+			if len(indices) == maxFailures {
 				break
 			}
 		}
 	}
+	return indices
+}
 
-	// 没找到就直接返回 deduped
-	if len(lastEnsureIndices) == 0 {
-		return deduped
-	}
+func removeOldFailedEnsureCluster(ph confv1beta1.PhaseStatus, indices []int) confv1beta1.PhaseStatus {
+	lastStart := indices[len(indices)-1]
+	tail := ph[lastStart:]
 
-	lastStart := lastEnsureIndices[len(lastEnsureIndices)-1]
-	// 3. 截断前面的（保留 EnsureCluster+Failed 的最后3个以及其之后的内容）
-	tail := deduped[lastStart:]
-
-	// 4. 去掉 tail 前面的 EnsureCluster+Failed，然后拼上 tail
 	var cleaned confv1beta1.PhaseStatus
-	for index := 0; index < lastStart && index < len(deduped); index++ {
-		p := deduped[index]
-		if p.Name == "EnsureCluster" && p.Status == v1beta1.PhaseFailed {
+	for i := 0; i < lastStart && i < len(ph); i++ {
+		if ph[i].Name == "EnsureCluster" && ph[i].Status == v1beta1.PhaseFailed {
 			continue
 		}
-		cleaned = append(cleaned, p)
+		cleaned = append(cleaned, ph[i])
 	}
 
-	final := append(cleaned, tail...)
-	return final
+	return append(cleaned, tail...)
 }
+
