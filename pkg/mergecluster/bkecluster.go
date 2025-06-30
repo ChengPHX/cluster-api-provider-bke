@@ -585,7 +585,9 @@ func newBlankBKEConfigMap(bkeCluster *v1beta1.BKECluster) *corev1.ConfigMap {
 	}
 }
 
-func fixPhaseStatus(ph confv1beta1.PhaseStatus) confv1beta1.PhaseStatus {
+func fixPhaseStatus(
+	ph confv1beta1.PhaseStatus,
+) confv1beta1.PhaseStatus {
 	if len(ph) == 0 {
 		return ph
 	}
@@ -601,7 +603,8 @@ func fixPhaseStatus(ph confv1beta1.PhaseStatus) confv1beta1.PhaseStatus {
 	// 1. Deduplicate entries (keep the last occurrence)
 	lastIndex := make(map[key]int)
 	for index, value := range ph {
-		mapKey := key{value.Name,
+		mapKey := key{
+			value.Name,
 			value.Status,
 			value.Message,
 		}
@@ -610,7 +613,8 @@ func fixPhaseStatus(ph confv1beta1.PhaseStatus) confv1beta1.PhaseStatus {
 
 	var deduped confv1beta1.PhaseStatus
 	for index, value := range ph {
-		mapKey := key{value.Name,
+		mapKey := key{
+			value.Name,
 			value.Status,
 			value.Message,
 		}
