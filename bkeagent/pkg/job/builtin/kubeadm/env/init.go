@@ -20,7 +20,6 @@ import (
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	bkevalidte "gopkg.openfuyao.cn/bkecommon/cluster/validation"
 	bkesource "gopkg.openfuyao.cn/bkecommon/source"
-	bkewarehouse "gopkg.openfuyao.cn/bkecommon/warehouse"
 	kerrors "k8s.io/apimachinery/pkg/util/errors"
 
 	"gopkg.openfuyao.cn/bkeagent/pkg/executor/containerd"
@@ -979,8 +978,10 @@ func (ep *EnvPlugin) initRegistry() error {
 			port = ep.bkeConfig.Cluster.ImageRepo.Port
 		}
 	}
+	log.Warnf("%s", port)
+	return nil
 	// 配置bke仓库证书
-	return bkewarehouse.SetClientCertificate(port)
+	// return bkewarehouse.SetClientCertificate(port)
 }
 
 // Deprecated 将在addon项目中处理额外依赖
