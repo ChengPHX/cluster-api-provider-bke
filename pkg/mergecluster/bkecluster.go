@@ -224,6 +224,9 @@ func UpdateCombinedBKECluster(ctx context.Context, c client.Client, combinedClus
 	newBKECuster.Spec.ClusterConfig.Nodes = finalClusterNodes.spec
 	newBKECuster.Status.NodesStatus = finalClusterNodes.status
 
+	// fix phaseStatus too large > 1.5M
+	newBKECuster.Status.PhaseStatus = fixPhaseStatus(newBKECuster.Status.PhaseStatus)
+
 	// 将这次更新设置到newBKECuster的annotation中
 	configByte, err := json.Marshal(cleanBkeCluster(newBKECuster))
 	if err != nil {
@@ -580,4 +583,80 @@ func newBlankBKEConfigMap(bkeCluster *v1beta1.BKECluster) *corev1.ConfigMap {
 			"status": "[]",
 		},
 	}
+}
+
+func fixPhaseStatus(ph confv1beta1.PhaseStatus) confv1beta1.PhaseStatus {
+	if len(ph) == 0 {
+		return ph
+	}
+
+	const maxEnsureClusterFailures = 3
+
+	deduped := deduplicatePhaseStatus(ph)
+
+	lastEnsureIndices := getLastFailedEnsureClusterIndices(deduped, maxEnsureClusterFailures)
+	if len(lastEnsureIndices) == 0 {
+		return deduped
+	}
+
+	return removeOldFailedEnsureCluster(deduped, lastEnsureIndices)
+}
+
+func deduplicatePhaseStatus(ph confv1beta1.PhaseStatus) confv1beta1.PhaseStatus {
+	type key struct {
+		Name    confv1beta1.BKEClusterPhase
+		Status  confv1beta1.BKEClusterPhaseStatus
+		Message string
+	}
+
+	lastIndex := make(map[key]int)
+	for index, value := range ph {
+		mapKey := key{
+			Name:    value.Name,
+			Status:  value.Status,
+			Message: value.Message,
+		}
+		lastIndex[mapKey] = index
+	}
+
+	var deduped confv1beta1.PhaseStatus
+	for index, value := range ph {
+		mapKey := key{
+			Name:    value.Name,
+			Status:  value.Status,
+			Message: value.Message,
+		}
+		if lastIndex[mapKey] == index {
+			deduped = append(deduped, value)
+		}
+	}
+	return deduped
+}
+
+func getLastFailedEnsureClusterIndices(ph confv1beta1.PhaseStatus, maxFailures int) []int {
+	var indices []int
+	for i := len(ph) - 1; i >= 0; i-- {
+		if ph[i].Name == "EnsureCluster" && ph[i].Status == v1beta1.PhaseFailed {
+			indices = append(indices, i)
+			if len(indices) == maxFailures {
+				break
+			}
+		}
+	}
+	return indices
+}
+
+func removeOldFailedEnsureCluster(ph confv1beta1.PhaseStatus, indices []int) confv1beta1.PhaseStatus {
+	lastStart := indices[len(indices)-1]
+	tail := ph[lastStart:]
+
+	var cleaned confv1beta1.PhaseStatus
+	for i := 0; i < lastStart && i < len(ph); i++ {
+		if ph[i].Name == "EnsureCluster" && ph[i].Status == v1beta1.PhaseFailed {
+			continue
+		}
+		cleaned = append(cleaned, ph[i])
+	}
+
+	return append(cleaned, tail...)
 }
