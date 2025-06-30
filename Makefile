@@ -230,14 +230,14 @@ endif
 # Define a function to download and install a Go tool if it does not already exist at the specified path.
 PROJECT_DIR := $(shell dirname $(abspath $(lastword $(MAKEFILE_LIST))))
 define go-get-tool # go-get-tool will 'go get' any package $2 and install it to $1.
-@[ -f $(1) ] || { \
-set -e ;\
-TMP_DIR=$$(mktemp -d) ;\
-cd $$TMP_DIR ;\
-go mod init tmp ;\
-echo "Downloading $(2)" ;\
-echo project dir $(PROJECT_DIR) ;\
-GOBIN=$(PROJECT_DIR)/bin go get $(2) ;\
-rm -rf $$TMP_DIR ;\
-}
+@if [ ! -f $(1) ]; then \
+    set -e; \
+    TMP_PATH=$$(mktemp -d); \
+    cd $$TMP_PATH; \
+    go mod init tempmod; \
+    echo "Downloading $(2)" ;\
+    echo project dir $(PROJECT_DIR) ;\
+    GOBIN=$(PROJECT_DIR)/bin go get $(2) ;\
+    rm -rf $$TMP_PATH; \
+fi
 endef
