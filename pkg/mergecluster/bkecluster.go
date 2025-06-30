@@ -590,35 +590,43 @@ func fixPhaseStatus(ph confv1beta1.PhaseStatus) confv1beta1.PhaseStatus {
 		return ph
 	}
 
+	const maxEnsureClusterFailures = 3
+
 	type key struct {
 		Name    confv1beta1.BKEClusterPhase
 		Status  confv1beta1.BKEClusterPhaseStatus
 		Message string
 	}
 
-	// 1. 去重（保留最后一次出现）
+	// 1. Deduplicate entries (keep the last occurrence)
 	lastIndex := make(map[key]int)
-	for i, p := range ph {
-		k := key{p.Name, p.Status, p.Message}
-		lastIndex[k] = i
+	for index, value := range ph {
+		mapKey := key{value.Name,
+			value.Status,
+			value.Message,
+		}
+		lastIndex[mapKey] = index
 	}
 
 	var deduped confv1beta1.PhaseStatus
-	for i, p := range ph {
-		k := key{p.Name, p.Status, p.Message}
-		if lastIndex[k] == i {
-			deduped = append(deduped, p)
+	for index, value := range ph {
+		mapKey := key{value.Name,
+			value.Status,
+			value.Message,
+		}
+		if lastIndex[mapKey] == index {
+			deduped = append(deduped, value)
 		}
 	}
 
-	// 保留最后 3 个 EnsureCluster+Failed
-	// 2. 倒序找到最后 3 个 EnsureCluster+Failed 的索引
+	// Keep only the last 3 EnsureCluster+Failed entries
+	// 2. Traverse in reverse to find the last 3 indices of EnsureCluster+Failed
 	var lastEnsureIndices []int
-	for i := len(deduped) - 1; i >= 0; i-- {
-		p := deduped[i]
+	for index := len(deduped) - 1; index >= 0; index-- {
+		p := deduped[index]
 		if p.Name == "EnsureCluster" && p.Status == v1beta1.PhaseFailed {
-			lastEnsureIndices = append(lastEnsureIndices, i)
-			if len(lastEnsureIndices) == 3 {
+			lastEnsureIndices = append(lastEnsureIndices, index)
+			if len(lastEnsureIndices) == maxEnsureClusterFailures {
 				break
 			}
 		}
@@ -635,8 +643,8 @@ func fixPhaseStatus(ph confv1beta1.PhaseStatus) confv1beta1.PhaseStatus {
 
 	// 4. 去掉 tail 前面的 EnsureCluster+Failed，然后拼上 tail
 	var cleaned confv1beta1.PhaseStatus
-	for i := 0; i < lastStart; i++ {
-		p := deduped[i]
+	for index := 0; index < lastStart && index < len(deduped); index++ {
+		p := deduped[index]
 		if p.Name == "EnsureCluster" && p.Status == v1beta1.PhaseFailed {
 			continue
 		}
