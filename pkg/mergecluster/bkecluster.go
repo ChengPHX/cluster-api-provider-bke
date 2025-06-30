@@ -660,4 +660,3 @@ func removeOldFailedEnsureCluster(ph confv1beta1.PhaseStatus, indices []int) con
 
 	return append(cleaned, tail...)
 }
-
