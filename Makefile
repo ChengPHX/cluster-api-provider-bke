@@ -233,8 +233,7 @@ define go-get-tool # go-get-tool will 'go get' any package $2 and install it to 
 @if [ ! -f $(1) ]; then \
     set -e; \
     TMP_PATH=$$(mktemp -d); \
-    cd $$TMP_PATH; \
-    go mod init tempmod; \
+    cd $$TMP_PATH && go mod init temp; \
     echo "Downloading $(2)" ;\
     echo project dir $(PROJECT_DIR) ;\
     GOBIN=$(PROJECT_DIR)/bin go get $(2) ;\
