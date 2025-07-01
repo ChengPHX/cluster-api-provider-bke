@@ -978,7 +978,7 @@ func (ep *EnvPlugin) initRegistry() error {
 			port = ep.bkeConfig.Cluster.ImageRepo.Port
 		}
 	}
-	log.Warnf("%s", port)
+	log.Infof("%s", port)
 	return nil
 }
 
