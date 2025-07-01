@@ -980,8 +980,6 @@ func (ep *EnvPlugin) initRegistry() error {
 	}
 	log.Warnf("%s", port)
 	return nil
-	// 配置bke仓库证书
-	// return bkewarehouse.SetClientCertificate(port)
 }
 
 // Deprecated 将在addon项目中处理额外依赖
