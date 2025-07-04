@@ -769,7 +769,7 @@ func (e *EnsureClusterManage) backupBocloudClusterData(bkeNodes bkenode.Nodes) e
 		return nil
 	}
 
-	log.Info(constant.ClusterManagingReason, "backup bocloud cluster data")
+	log.Info(constant.ClusterManagingReason, "backup boCloud cluster data")
 	dirs := []string{
 		// kubernetes dir
 		"/etc/kubernetes",
