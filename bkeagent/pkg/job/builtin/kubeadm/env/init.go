@@ -36,12 +36,8 @@ import (
 	"gopkg.openfuyao.cn/bkeagent/utils/runtime"
 )
 
-var (
-	//go:embed tmpl/system.modules
-	systemModules string
-	//go:embed k8s.crt
-	k8sCrt string
-)
+//go:embed tmpl/system.modules
+var systemModules string
 
 // initK8sEnv init k8s environment
 func (ep *EnvPlugin) initK8sEnv() error {
@@ -975,31 +971,6 @@ func (ep *EnvPlugin) initIptables() error {
 	return nil
 }
 
-func SetClientCert(port string) error {
-	clientCrt := fmt.Sprintf("/etc/docker/certs.d/deploy.bocloud.k8s:%s", port)
-	if !utils.Exists(clientCrt) {
-		err := os.MkdirAll(clientCrt, utils.RwxRxRx)
-		if err != nil {
-			return err
-		}
-	}
-	if !utils.Exists(clientCrt + "/ca.crt") {
-		f, err := os.OpenFile(clientCrt+"/ca.crt", os.O_WRONLY|os.O_CREATE, utils.RwRR)
-		if err != nil {
-			return err
-		}
-		_, err = f.WriteString(k8sCrt)
-		if err != nil {
-			return err
-		}
-		err = f.Close()
-		if err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 func (ep *EnvPlugin) initRegistry() error {
 	port := bkeinit.DefaultImageRepoPort
 	if ep.bkeConfig != nil {
@@ -1007,8 +978,8 @@ func (ep *EnvPlugin) initRegistry() error {
 			port = ep.bkeConfig.Cluster.ImageRepo.Port
 		}
 	}
-	// 配置bke仓库证书
-	return SetClientCert(port)
+	log.Infof("%s", port)
+	return nil
 }
 
 // Deprecated 将在addon项目中处理额外依赖
