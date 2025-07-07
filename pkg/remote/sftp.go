@@ -46,6 +46,11 @@ func (s *Sftp) UploadFile(localFilePath string, remoteDirPath string) error {
 	// 有时因为远程文件已经存在，s.sftpClient.Create会报错，所以默认先删除在重新创建。
 	s.sftpClient.Remove(remoteFilePath)
 
+	// 递归创建上层目录（如果已经存在则无操作）
+	if err = s.sftpClient.MkdirAll(remoteDirPath); err != nil {
+		return errors.Wrapf(err, "Failed to create remote directory %s", remoteDirPath)
+	}
+
 	remoteFile, err := s.sftpClient.Create(remoteFilePath)
 	if err != nil {
 		return errors.Wrap(err, "Failed to create remote file")
