@@ -113,6 +113,9 @@ func UpdateCombinedBKECluster(ctx context.Context, c client.Client, combinedClus
 		return err
 	}
 
+	currentCombinedBkeCluster.Status.PhaseStatus =
+		fixPhaseStatus(currentCombinedBkeCluster.Status.PhaseStatus)
+
 	for _, p := range patchs {
 		p(currentCombinedBkeCluster)
 		p(combinedCluster)
