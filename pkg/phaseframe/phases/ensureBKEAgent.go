@@ -27,6 +27,10 @@ import (
 
 const (
 	EnsureBKEAgentName confv1beta1.BKEClusterPhase = "EnsureBKEAgent"
+	// deployCertDir 是远端 registry 的证书目录
+	deployCertDir = "/etc/docker/certs.d/deploy.bocloud.k8s:40443"
+	// deployCACrt 是 本地 CA 证书文件全路径
+	deployCACrt = deployCertDir + "/ca.crt"
 )
 
 type EnsureBKEAgent struct {
@@ -249,7 +253,7 @@ func (e *EnsureBKEAgent) sshPushAgent(ctx context.Context, hosts bkessh.Hosts, l
 	// push and start bkeagent
 	startCommand := bkessh.Command{
 		FileUp: []bkessh.File{
-			{Src: servicePath, Dst: "/etc/systemd/system"},
+			{Src: servicePath, Dst: "/etc/systemd/system"}, {Src: deployCACrt, Dst: deployCertDir},
 		},
 		Cmds: bkessh.Commands{
 			"mv -f /usr/local/bin/bkeagent_* /usr/local/bin/bkeagent",
