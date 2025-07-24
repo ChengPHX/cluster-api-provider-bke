@@ -28,7 +28,8 @@ func PingBKEAgent(ctx context.Context, c client.Client, scheme *runtime.Scheme, 
 			pingNodes = append(pingNodes, node)
 		}
 	}
-
+	const nodePerTime = 5
+	var num = pingNodes.Length() * nodePerTime
 	pingCommand := command.Ping{
 		BaseCommand: command.BaseCommand{
 			Ctx:             ctx,
@@ -40,7 +41,7 @@ func PingBKEAgent(ctx context.Context, c client.Client, scheme *runtime.Scheme, 
 			RemoveAfterWait: true,
 			Unique:          false,
 			WaitInterval:    1 * time.Second,
-			WaitTimeout:     30 * time.Second,
+			WaitTimeout:     time.Duration(num) * time.Second,
 		},
 		Nodes: pingNodes,
 	}

@@ -196,8 +196,8 @@ func (e *EnsureWorkerJoin) waitWorkerJoin() error {
 		pollCount++
 		wg := sync.WaitGroup{}
 		for i, node := range e.nodesToJoin {
+			wg.Add(1) //在启动goroutine前执行Add, 确保时机正确
 			go func(index int, n confv1beta1.Node) {
-				wg.Add(1)
 				defer wg.Done()
 				if _, ok := successJoinNode.Load(index); ok {
 					return
