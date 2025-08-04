@@ -38,7 +38,7 @@ func (c *Client) CheckClusterHealth(cluster *bkev1beta1.BKECluster, currentVersi
 		}
 	}
 
-	if err = c.CheckAllComponentsHealth(); err != nil {
+	if err = c.CheckAllComponentsHealth(cluster, log); err != nil {
 		errs = append(errs, err)
 		return kerrors.NewAggregate(errs)
 	}
@@ -72,12 +72,79 @@ type ComponentCheck struct {
 	Prefixes  []string
 }
 
-// 全局配置：定义需要检查的组件及其命名空间和前缀
-var componentChecks = []ComponentCheck{
+type AddonCheck struct {
+	Addon      string
+	Components []ComponentCheck
+}
+
+// 必须安装的扩展件
+var neededAddons = []string{
+	"kubeproxy",
+	"calico",
+	"coredns",
+}
+
+// 额外安装的扩展件
+var extraAddonComponents = []AddonCheck{
 	{
-		Namespace: "ingress-nginx",
-		Prefixes:  []string{"ingress-nginx-controller"},
+		Addon: "cluster-api",
+		Components: []ComponentCheck{
+			{
+				Namespace: "cluster-system",
+				Prefixes: []string{
+					"capi-controller-manager",
+					"bke-controller-manager"},
+			},
+		},
 	},
+	{
+		Addon: "openfuyao-system-controller",
+		Components: []ComponentCheck{
+			{
+				Namespace: "kube-system",
+				Prefixes:  []string{"metrics-server-"},
+			},
+			{
+				Namespace: "ingress-nginx",
+				Prefixes:  []string{"ingress-nginx-controller"},
+			},
+			{
+				Namespace: "monitoring",
+				Prefixes: []string{
+					"alertmanager-main-",
+					"blackbox-exporter-",
+					"kube-state-metrics-",
+					"node-exporter-",
+					"prometheus-k8s-",
+					"prometheus-operator-",
+				},
+			},
+			{
+				Namespace: "openfuyao-system",
+				Prefixes: []string{
+					"application-management-service-",
+					"console-service-",
+					"console-website-",
+					"local-harbor-", // 匹配所有 local-harbor- 开头的 Pod
+					"marketplace-service-",
+					"monitoring-service-",
+					"oauth-server-",
+					"oauth-webhook-",
+					"plugin-management-service-",
+					"user-management-operator-",
+					"web-terminal-service-",
+				},
+			},
+			{
+				Namespace: "openfuyao-system-controller",
+				Prefixes:  []string{"openfuyao-system-controller-"},
+			},
+		},
+	},
+}
+
+// 全局配置：定义需要检查的组件及其命名空间和前缀
+var neededComponentChecks = []ComponentCheck{
 	{
 		Namespace: "kube-system",
 		Prefixes: []string{
@@ -89,47 +156,39 @@ var componentChecks = []ComponentCheck{
 			"kube-controller-manager-",
 			"kube-proxy-",
 			"kube-scheduler-",
-			"metrics-server-",
 		},
-	},
-	{
-		Namespace: "monitoring",
-		Prefixes: []string{
-			"alertmanager-main-",
-			"blackbox-exporter-",
-			"kube-state-metrics-",
-			"node-exporter-",
-			"prometheus-k8s-",
-			"prometheus-operator-",
-		},
-	},
-	{
-		Namespace: "openfuyao-system",
-		Prefixes: []string{
-			"application-management-service-",
-			"console-service-",
-			"console-website-",
-			"local-harbor-", // 匹配所有 local-harbor- 开头的 Pod
-			"marketplace-service-",
-			"monitoring-service-",
-			"oauth-server-",
-			"oauth-webhook-",
-			"plugin-management-service-",
-			"user-management-operator-",
-			"web-terminal-service-",
-		},
-	},
-	{
-		Namespace: "openfuyao-system-controller",
-		Prefixes:  []string{"openfuyao-system-controller-"},
 	},
 }
 
+func checkItemContains(checkItem string, neededAddons []string) bool {
+	for _, item := range neededAddons {
+		if item == checkItem {
+			return true
+		}
+	}
+	return false
+}
+
 // CheckAllComponentsHealth check all components health
-func (c *Client) CheckAllComponentsHealth() error {
+func (c *Client) CheckAllComponentsHealth(cluster *bkev1beta1.BKECluster, log *zap.SugaredLogger) error {
 	var errs []error
-	for _, check := range componentChecks {
+	for _, check := range neededComponentChecks {
 		if err := c.processComponentCheck(check); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	if len(errs) > 0 {
+		return kerrors.NewAggregate(errs)
+	}
+
+	addons := cluster.Spec.ClusterConfig.Addons
+	log.Debugf("[663241]cluster addons %v", addons)
+
+	for _, addon := range addons {
+		if checkItemContains(addon.Name, neededAddons) {
+			continue
+		}
+		if err := c.processAddonComponentCheck(addon.Name); err != nil {
 			errs = append(errs, err)
 		}
 	}
@@ -149,6 +208,21 @@ func (c *Client) processComponentCheck(check ComponentCheck) error {
 		}
 	}
 	return kerrors.NewAggregate(errs)
+}
+
+func (c *Client) processAddonComponentCheck(addon string) error {
+	var errs []error
+	for _, addonComponent := range extraAddonComponents {
+		if addon == addonComponent.Addon {
+			for _, component := range addonComponent.Components {
+				if err := c.processComponentCheck(component); err != nil {
+					errs = append(errs, err)
+				}
+			}
+			return kerrors.NewAggregate(errs)
+		}
+	}
+	return fmt.Errorf("addon(%v) not in extra addons(%v)", addon, extraAddonComponents)
 }
 
 func (c *Client) getPods(namespace string) ([]corev1.Pod, error) {
