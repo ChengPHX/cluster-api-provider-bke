@@ -16,7 +16,6 @@ import (
 	"github.com/docker/docker/api/types/image"
 	"github.com/docker/docker/api/types/network"
 	"github.com/docker/docker/api/types/registry"
-
 	dockerapi "github.com/docker/docker/client"
 	dockerConfig "github.com/docker/docker/daemon/config"
 	specs "github.com/opencontainers/image-spec/specs-go/v1"
@@ -113,6 +112,7 @@ func (c *Client) Ping() error {
 	return err
 }
 
+// Pull pulls an image from the Docker registry.
 func (c *Client) Pull(img ImageRef) error {
 	imagePullOptions := image.PullOptions{}
 	if len(img.Username) != 0 && len(img.Password) != 0 {
@@ -139,7 +139,8 @@ func (c *Client) Pull(img ImageRef) error {
 	return nil
 }
 
-func (c *Client) Push(img ImageRef) (readCloser io.ReadCloser, err error) {
+// Push pushes an image to the Docker registry.
+func (c *Client) Push(img ImageRef) (io.ReadCloser, error) {
 	imagePushOptions := image.PushOptions{}
 	if len(img.Username) != 0 && len(img.Password) != 0 {
 		authConfig := registry.AuthConfig{
