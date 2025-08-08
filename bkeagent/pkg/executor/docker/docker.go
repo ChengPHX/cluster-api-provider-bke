@@ -12,9 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/docker/docker/api/types"
 	"github.com/docker/docker/api/types/container"
+	"github.com/docker/docker/api/types/image"
 	"github.com/docker/docker/api/types/network"
+	"github.com/docker/docker/api/types/registry"
 	dockerapi "github.com/docker/docker/client"
 	dockerConfig "github.com/docker/docker/daemon/config"
 	specs "github.com/opencontainers/image-spec/specs-go/v1"
@@ -111,12 +112,13 @@ func (c *Client) Ping() error {
 	return err
 }
 
-func (c *Client) Pull(image ImageRef) error {
-	imagePullOptions := types.ImagePullOptions{}
-	if len(image.Username) != 0 && len(image.Password) != 0 {
-		authConfig := types.AuthConfig{
-			Username: image.Username,
-			Password: image.Password,
+// Pull pulls an image from the Docker registry.
+func (c *Client) Pull(img ImageRef) error {
+	imagePullOptions := image.PullOptions{}
+	if len(img.Username) != 0 && len(img.Password) != 0 {
+		authConfig := registry.AuthConfig{
+			Username: img.Username,
+			Password: img.Password,
 		}
 		encodedJSON, err := json.Marshal(authConfig)
 		if err != nil {
@@ -127,9 +129,9 @@ func (c *Client) Pull(image ImageRef) error {
 		imagePullOptions.RegistryAuth = authStr
 	}
 
-	reader, err := c.Client.ImagePull(c.ctx, image.Image, imagePullOptions)
+	reader, err := c.Client.ImagePull(c.ctx, img.Image, imagePullOptions)
 	if err != nil {
-		log.Errorf("docker pull image %s error %v", image.Image, err)
+		log.Errorf("docker pull image %s error %v", img.Image, err)
 		return err
 	}
 	io.Copy(os.Stdout, reader)
@@ -137,12 +139,13 @@ func (c *Client) Pull(image ImageRef) error {
 	return nil
 }
 
-func (c *Client) Push(image ImageRef) (readCloser io.ReadCloser, err error) {
-	imagePushOptions := types.ImagePushOptions{}
-	if len(image.Username) != 0 && len(image.Password) != 0 {
-		authConfig := types.AuthConfig{
-			Username: image.Username,
-			Password: image.Password,
+// Push pushes an image to the Docker registry.
+func (c *Client) Push(img ImageRef) (io.ReadCloser, error) {
+	imagePushOptions := image.PushOptions{}
+	if len(img.Username) != 0 && len(img.Password) != 0 {
+		authConfig := registry.AuthConfig{
+			Username: img.Username,
+			Password: img.Password,
 		}
 		encodedJSON, err := json.Marshal(authConfig)
 		if err != nil {
@@ -153,7 +156,7 @@ func (c *Client) Push(image ImageRef) (readCloser io.ReadCloser, err error) {
 		imagePushOptions.RegistryAuth = authStr
 	}
 
-	closer, err := c.Client.ImagePush(c.ctx, image.Image, imagePushOptions)
+	closer, err := c.Client.ImagePush(c.ctx, img.Image, imagePushOptions)
 	if err != nil {
 		return nil, err
 	}
@@ -165,7 +168,7 @@ func (c *Client) Run(cs ContainerSpec) error {
 	if err != nil {
 		log.Error(err)
 	}
-	if err := c.Client.ContainerStart(c.ctx, resp.ID, types.ContainerStartOptions{}); err != nil {
+	if err := c.Client.ContainerStart(c.ctx, resp.ID, container.StartOptions{}); err != nil {
 		if err != nil {
 			log.Error(err)
 		}
@@ -193,11 +196,11 @@ func (c *Client) EnsureContainerRun(containerId string) (bool, error) {
 		if containerInfo.State.Running {
 			return true, nil
 		}
-		err := c.Client.ContainerStart(c.ctx, containerInfo.ID, types.ContainerStartOptions{})
+		err := c.Client.ContainerStart(c.ctx, containerInfo.ID, container.StartOptions{})
 		if err == nil {
 			return true, nil
 		}
-		err = c.Client.ContainerRemove(c.ctx, containerInfo.ID, types.ContainerRemoveOptions{Force: true})
+		err = c.Client.ContainerRemove(c.ctx, containerInfo.ID, container.RemoveOptions{Force: true})
 		if err != nil {
 			return false, err
 		}
@@ -206,7 +209,7 @@ func (c *Client) EnsureContainerRun(containerId string) (bool, error) {
 }
 
 func (c *Client) RemoveContainer(id string) error {
-	err := c.Client.ContainerRemove(c.ctx, id, types.ContainerRemoveOptions{Force: true})
+	err := c.Client.ContainerRemove(c.ctx, id, container.RemoveOptions{Force: true})
 	if err != nil {
 		return err
 	}
