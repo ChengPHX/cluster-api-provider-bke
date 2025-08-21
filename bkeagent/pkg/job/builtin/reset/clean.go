@@ -9,6 +9,7 @@ import (
 	bkev1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkeinit "gopkg.openfuyao.cn/bkecommon/cluster/initialize"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
+	"gopkg.openfuyao.cn/bkecommon/source"
 
 	"gopkg.openfuyao.cn/bkeagent/utils"
 	"gopkg.openfuyao.cn/bkeagent/utils/httprepo"
@@ -471,6 +472,19 @@ func ContainerRuntimeClean(cfg *bkev1beta1.BKEConfig, extra ExtraClean) error {
 		extra.AddDirToClean("/opt/cni")
 	}
 	return extra.CleanAll()
+}
+
+func SourceClean(cfg *bkev1beta1.BKEConfig, extra ExtraClean) error {
+	if err := source.ResetSource(); err != nil {
+		log.Infof("reset http repo failed, err: %v", err)
+		return err
+	}
+	if err := httprepo.RepoUpdate(); err != nil {
+		log.Infof("update http repo failed, err: %v", err)
+		return err
+	}
+	log.Infof("reset http repo source success")
+	return nil
 }
 
 func ManifestsClean(cfg *bkev1beta1.BKEConfig, extra ExtraClean) error {

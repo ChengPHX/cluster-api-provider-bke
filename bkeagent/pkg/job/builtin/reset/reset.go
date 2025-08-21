@@ -40,9 +40,9 @@ func (r ResetPlugin) Param() map[string]plugin.PluginParam {
 		},
 		"scope": {
 			Key:         "scope",
-			Value:       "cert,manifests,container,kubelet,containerRuntime,extra",
+			Value:       "cert,manifests,container,kubelet,containerRuntime,source,extra",
 			Required:    false,
-			Default:     "cert,manifests,container,kubelet,containerRuntime,extra",
+			Default:     "cert,manifests,container,kubelet,containerRuntime,source,extra",
 			Description: "reset scope(cert,)",
 		},
 		"extra": {
