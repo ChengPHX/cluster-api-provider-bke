@@ -181,6 +181,7 @@ func DefaultCleanPhases() CleanPhases {
 		CleanContainerRuntimePhase(),
 		CleanCertPhase(),
 		CleanManifestsPhase(),
+		CleanSourcePhase(),
 		CleanExtraPhase(),
 	}
 }
@@ -238,6 +239,14 @@ func CleanContainerRuntimePhase() CleanPhase {
 	return CleanPhase{
 		Name:      "containerRuntime",
 		CleanFunc: ContainerRuntimeClean,
+	}
+}
+
+// CleanSourcePhase is the function to reset repo source
+func CleanSourcePhase() CleanPhase {
+	return CleanPhase{
+		Name:      "source",
+		CleanFunc: SourceClean,
 	}
 }
 
