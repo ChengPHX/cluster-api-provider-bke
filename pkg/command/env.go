@@ -59,7 +59,7 @@ func (e *ENV) New() error {
 
 	var scope string
 	if e.DeepRestore {
-		scope = fmt.Sprintf("scope=cert,manifests,container,kubelet,containerRuntime,source,extra")
+		scope = fmt.Sprintf("scope=cert,manifests,container,kubelet,containerRuntime,extra")
 	} else {
 		scope = fmt.Sprintf("scope=cert,manifests,container,kubelet,extra")
 	}
