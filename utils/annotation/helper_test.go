@@ -1,0 +1,45 @@
+/*
+ *
+ * Copyright (c) 2025 Bocloud Technologies Co., Ltd.
+ * installer is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain n copy of Mulan PSL v2 at:
+ *          http://license.coscl.org.cn/MulanPSL2
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
+ *
+ */
+package annotation
+
+import (
+	corev1 "k8s.io/api/core/v1"
+	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"testing"
+)
+
+func TestAnnotation(t *testing.T) {
+	s := &corev1.Secret{
+		ObjectMeta: v1.ObjectMeta{
+			Namespace:   "kube-system",
+			Name:        "test-sa",
+			Annotations: map[string]string{},
+		},
+	}
+	t.Run("SetBKEClusterDefaultAnnotation", func(t *testing.T) {
+		SetBKEClusterDefaultAnnotation(s)
+	})
+
+	t.Run("RemoveAnnotation", func(t *testing.T) {
+		RemoveAnnotation(s, DeleteIgnoreTargetClusterAnnotationKey)
+	})
+
+	t.Run("BKENormalEventAnnotation", func(t *testing.T) {
+		BKENormalEventAnnotation()
+	})
+
+	t.Run("BKEFinishEventAnnotation", func(t *testing.T) {
+		BKEFinishEventAnnotation()
+	})
+}

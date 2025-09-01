@@ -70,7 +70,7 @@ type waiter struct {
 }
 
 type readyChecker struct {
-	client        *kubernetes.Clientset
+	client        kubernetes.Interface
 	dynamicClient dynamic.Interface
 	log           *zap.SugaredLogger
 	bkeLog        *bkev1beta1.BKELogger

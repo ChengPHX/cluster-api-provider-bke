@@ -38,7 +38,7 @@ type RemoteKubeClient interface {
 	// NewK8sToken create a new admin K8S token for remote cluster
 	NewK8sToken() (string, error)
 	// KubeClient return kubernetes clientset and dynamic client
-	KubeClient() (*kubernetes.Clientset, dynamic.Interface)
+	KubeClient() (kubernetes.Interface, dynamic.Interface)
 	// Collect remote cluster info
 	Collect() (*CollectResult, []error, []error)
 	// CheckClusterHealth check cluster health
@@ -58,7 +58,7 @@ type RemoteKubeClient interface {
 }
 
 type Client struct {
-	ClientSet     *kubernetes.Clientset
+	ClientSet     kubernetes.Interface
 	DynamicClient dynamic.Interface
 	RestConfig    *rest.Config
 	Log           *zap.SugaredLogger
@@ -97,10 +97,10 @@ func NewRemoteClusterClient(ctx context.Context, c client.Client, bkeCluster *bk
 // NewClientFromRestConfig
 // 从rest.Config生成RemoteKubeClient
 func NewClientFromRestConfig(ctx context.Context, config *rest.Config) (RemoteKubeClient, error) {
-	clientSet, err := kubernetes.NewForConfig(config)
-	if err != nil {
-		return nil, errors.Wrap(err, "failed to create cluster clientset")
-	}
+	//clientSet, err := kubernetes.NewForConfig(config)
+	//if err != nil {
+	//	return nil, errors.Wrap(err, "failed to create cluster clientset")
+	//}
 	dynamicClient, err := dynamic.NewForConfig(config)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to create remote cluster dynamicClient")
@@ -115,7 +115,8 @@ func NewClientFromRestConfig(ctx context.Context, config *rest.Config) (RemoteKu
 		}
 	})
 	return &Client{
-		ClientSet:     clientSet,
+		//ClientSet: nil,
+		//ClientSet:     clientSet.(*kubernetes.Interface),
 		DynamicClient: dynamicClient,
 		RestConfig:    config,
 		Log:           log.SugareLogger,
@@ -195,7 +196,7 @@ func NewClientFromK8sToken(host, port, token string) (RemoteKubeClient, error) {
 	return NewClientFromRestConfig(context.Background(), config)
 }
 
-func (c *Client) KubeClient() (*kubernetes.Clientset, dynamic.Interface) {
+func (c *Client) KubeClient() (kubernetes.Interface, dynamic.Interface) {
 	return c.ClientSet, c.DynamicClient
 }
 
@@ -208,7 +209,7 @@ func (c *Client) SetBKELogger(bkeLog *bkev1beta1.BKELogger) {
 }
 
 // GetTargetClusterClient returns target cluster client from bkeCluster
-func GetTargetClusterClient(ctx context.Context, c client.Client, bkeCluster *bkev1beta1.BKECluster) (*kubernetes.Clientset, dynamic.Interface, error) {
+func GetTargetClusterClient(ctx context.Context, c client.Client, bkeCluster *bkev1beta1.BKECluster) (kubernetes.Interface, dynamic.Interface, error) {
 	cluster, err := util.GetOwnerCluster(ctx, c, bkeCluster.ObjectMeta)
 	if err != nil {
 		return nil, nil, errors.Wrapf(err, "failed to get owner cluster for bkeCluster %q", bkeCluster.Name)

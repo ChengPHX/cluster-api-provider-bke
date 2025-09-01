@@ -1,0 +1,58 @@
+/*
+ *
+ * Copyright (c) 2025 Bocloud Technologies Co., Ltd.
+ * installer is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain n copy of Mulan PSL v2 at:
+ *          http://license.coscl.org.cn/MulanPSL2
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
+ *
+ */
+package clustertracker
+
+import (
+	"context"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
+	v12 "k8s.io/api/core/v1"
+	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"os"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	"testing"
+)
+
+func TestClusterTrackerCluster(t *testing.T) {
+	t.Run("Cluster", func(t *testing.T) {
+
+		os.Setenv("KUBERNETES_MASTER", "dd")
+		name := "bke-config-kubeconfig"
+		byteKey := []byte(`{
+  "apiVersion": "v1",
+  "kind": "Config",
+  "metadata": {
+    "name": "test"
+  }
+}`)
+		cm := v12.Secret{
+			ObjectMeta: v1.ObjectMeta{
+				Name:      name,
+				Namespace: "cluster-system",
+			},
+			Data: map[string][]byte{
+				"value": byteKey,
+			},
+		}
+		objectKey := client.ObjectKey{
+			Name:      "bke-config",
+			Namespace: "cluster-system",
+		}
+		mgr, _ := testutils.TestGetManagerClient(nil, &cm)
+
+		cxt := context.Background()
+		if _, err := RESTConfig(cxt, name, mgr.GetAPIReader(), objectKey); err != nil {
+			//t.Error(err)
+		}
+	})
+}

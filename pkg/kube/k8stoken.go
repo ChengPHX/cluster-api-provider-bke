@@ -16,14 +16,14 @@ import (
 )
 
 type Token struct {
-	C                      *kubernetes.Clientset
+	C                      kubernetes.Interface
 	ServiceAccountName     string
 	ClusterRoleBindingRole string
 	Namespace              string
 	Ctx                    context.Context
 }
 
-func NewTokenGenerator(ctx context.Context, c *kubernetes.Clientset) *Token {
+func NewTokenGenerator(ctx context.Context, c kubernetes.Interface) *Token {
 	return &Token{
 		C:                      c,
 		ServiceAccountName:     "management-admin",
