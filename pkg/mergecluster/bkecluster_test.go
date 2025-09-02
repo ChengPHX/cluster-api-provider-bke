@@ -11,74 +11,101 @@
  * See the Mulan PSL v2 for more details.
  *
  */
+
 package mergecluster
 
 import (
 	"context"
 	"testing"
 
+	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
-
-	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
-	
-	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
-	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-func TestMergeCluster(t *testing.T) {
-	t.Run("MergeCluster", func(t *testing.T) {
-		bn := bkeNodes{
-			spec:   bkenode.Nodes{{}},
-			status: confv1beta1.NodesStates{},
-		}
-		bn.toCMData()
-
-		cxt := context.Background()
-		bkeCluster := &bkev1beta1.BKECluster{
-			ObjectMeta: v1.ObjectMeta{
-				Name:      "bkecluster",
-				Namespace: "kube-system",
-			},
-			Spec: confv1beta1.BKEClusterSpec{
-				ClusterConfig: &confv1beta1.BKEConfig{
-					Cluster: confv1beta1.Cluster{
-						ImageRepo: confv1beta1.Repo{
-							Domain: "deploy.bocloud.k8s",
-							Port:   "40443",
-							Prefix: "kubernetes",
-						},
-						KubernetesVersion: "v1.23.17",
+var (
+	bn = bkeNodes{
+		spec:   bkenode.Nodes{{}},
+		status: confv1beta1.NodesStates{},
+	}
+	cxt        = context.Background()
+	bkeCluster = &bkev1beta1.BKECluster{
+		ObjectMeta: v1.ObjectMeta{
+			Name:      "bkecluster",
+			Namespace: "kube-system",
+		},
+		Spec: confv1beta1.BKEClusterSpec{
+			ClusterConfig: &confv1beta1.BKEConfig{
+				Cluster: confv1beta1.Cluster{
+					ImageRepo: confv1beta1.Repo{
+						Domain: "deploy.bocloud.k8s",
+						Port:   "40443",
+						Prefix: "kubernetes",
 					},
-					Nodes: []confv1beta1.Node{
-						{
-							Hostname: "cluster",
-							Port:     "22",
-							Role:     []string{bkenode.MasterWorkerNodeRole, bkenode.EtcdNodeRole},
-						},
+					KubernetesVersion: "v1.23.17",
+				},
+				Nodes: []confv1beta1.Node{
+					{
+						Hostname: "cluster",
+						Port:     "22",
+						Role:     []string{bkenode.MasterWorkerNodeRole, bkenode.EtcdNodeRole},
 					},
 				},
 			},
-		}
-		client, _ := testutils.TestGetRuntimeFakeClient(
-			[]func(*runtime.Scheme) error{bkev1beta1.AddToScheme},
-			bkeCluster)
-		if err := SyncStatusUntilComplete(client, bkeCluster); err != nil {
+		},
+	}
+)
+var initClient client.Client
+
+func init() {
+	initClient, _ = testutils.TestGetRuntimeFakeClient(
+		[]func(*runtime.Scheme) error{bkev1beta1.AddToScheme},
+		bkeCluster)
+}
+
+func TestMergeClusterSyncStatusUntilComplete(t *testing.T) {
+	t.Run("SyncStatusUntilComplete", func(t *testing.T) {
+		bn.toCMData()
+		if err := SyncStatusUntilComplete(initClient, bkeCluster); err != nil {
 			t.Error(err)
 		}
+	})
+}
+func TestMergeClusterNewBlankBKEConfigMap(t *testing.T) {
+	t.Run("NewBlankBKEConfigMap", func(t *testing.T) {
 		newBlankBKEConfigMap(bkeCluster)
+	})
+}
+
+func TestMergeClusterGetLastUpdatedBKECluster(t *testing.T) {
+	t.Run("GetLastUpdatedBKECluster", func(t *testing.T) {
 		if _, err := GetLastUpdatedBKECluster(bkeCluster); err != nil {
 			t.Error(err)
 		}
-		if _, err := ListCombinedBKECluster(cxt, client); err != nil {
+	})
+}
+func TestMergeClusterListCombinedBKECluster(t *testing.T) {
+	t.Run("ListCombinedBKECluster", func(t *testing.T) {
+		if _, err := ListCombinedBKECluster(cxt, initClient); err != nil {
 			t.Error(err)
 		}
-		if err := DeleteCombinedBKECluster(cxt, client,
+	})
+}
+func TestMergeClusterDeleteCombinedBKECluster(t *testing.T) {
+	t.Run("DeleteCombinedBKECluster", func(t *testing.T) {
+		if err := DeleteCombinedBKECluster(cxt, initClient,
 			bkeCluster.Namespace,
 			bkeCluster.Name); err != nil {
 			t.Error(err)
 		}
+	})
+}
+func TestMergeClusterDeduplicatePhaseStatus(t *testing.T) {
+	t.Run("DeduplicatePhaseStatus", func(t *testing.T) {
 		ph := confv1beta1.PhaseStatus{
 			{Name: confv1beta1.BKEClusterPhase("asdf")},
 		}

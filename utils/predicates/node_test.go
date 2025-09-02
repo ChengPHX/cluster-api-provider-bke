@@ -11,6 +11,7 @@
  * See the Mulan PSL v2 for more details.
  *
  */
+
 package predicates
 
 import (
@@ -19,6 +20,8 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"sigs.k8s.io/controller-runtime/pkg/event"
 )
+
+var initP = NodeNotReadyPredicate()
 
 func TestPredicatesNodePredicatesNode(t *testing.T) {
 	t.Run("predicates_node", func(t *testing.T) {
@@ -44,18 +47,16 @@ func TestPredicatesNodePredicatesNode(t *testing.T) {
 		getNodeCondition(diskPressureNode, corev1.NodeReady)
 	})
 }
-
-func TestPredicatesNode(t *testing.T) {
-	t.Run("NodeNotReadyPredicate", func(t *testing.T) {
-		p := NodeNotReadyPredicate()
-		p.CreateFunc(event.CreateEvent{
+func TestPredicatesNodeCreateFunc(t *testing.T) {
+	t.Run("CreateFunc", func(t *testing.T) {
+		initP.CreateFunc(event.CreateEvent{
 			Object: &corev1.Node{
 				Status: corev1.NodeStatus{
 					Conditions: nil,
 				},
 			},
 		})
-		p.CreateFunc(event.CreateEvent{
+		initP.CreateFunc(event.CreateEvent{
 			Object: &corev1.Node{
 				Status: corev1.NodeStatus{
 					Conditions: []corev1.NodeCondition{
@@ -66,8 +67,11 @@ func TestPredicatesNode(t *testing.T) {
 				},
 			},
 		})
-
-		p.UpdateFunc(event.UpdateEvent{
+	})
+}
+func TestPredicatesNodeUpdateFunc(t *testing.T) {
+	t.Run("UpdateFunc", func(t *testing.T) {
+		initP.UpdateFunc(event.UpdateEvent{
 			ObjectNew: &corev1.Node{
 				Status: corev1.NodeStatus{
 					Conditions: []corev1.NodeCondition{
@@ -79,7 +83,7 @@ func TestPredicatesNode(t *testing.T) {
 			},
 			ObjectOld: nil})
 
-		p.UpdateFunc(event.UpdateEvent{
+		initP.UpdateFunc(event.UpdateEvent{
 			ObjectNew: &corev1.Node{
 				Status: corev1.NodeStatus{
 					Conditions: []corev1.NodeCondition{
@@ -99,7 +103,16 @@ func TestPredicatesNode(t *testing.T) {
 				},
 			},
 		})
-		p.GenericFunc(event.GenericEvent{})
-		p.DeleteFunc(event.DeleteEvent{})
+
+	})
+}
+func TestPredicatesNodeGenericFunc(t *testing.T) {
+	t.Run("GenericFunc", func(t *testing.T) {
+		initP.GenericFunc(event.GenericEvent{})
+	})
+}
+func TestPredicatesNodeDeleteFunc(t *testing.T) {
+	t.Run("DeleteFunc", func(t *testing.T) {
+		initP.DeleteFunc(event.DeleteEvent{})
 	})
 }

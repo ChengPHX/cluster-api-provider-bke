@@ -155,6 +155,12 @@ func init() {
 	initBkeCluster.Status.NodesStatus[0].Node.IP = initHostName
 	providerId := "bke://test/ZXVyZWthLW1lc2guc2N0b21lc2guc3ZjLmNsdXN0ZXIubG9jYWw="
 	initMachine.Spec.ProviderID = &providerId
+	initMgr, _ = testutils.TestGetManagerClient(bkev1beta1.AddToScheme)
+	
+	genClient()
+}
+
+func genClient() {
 	kcp := &v1beta1.KubeadmControlPlane{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "test",
@@ -193,6 +199,7 @@ func init() {
 			},
 		},
 	}
+
 	initClient, initScheme = testutils.TestGetRuntimeFakeClient([]func(*runtime.Scheme) error{
 		bootstrapv1.AddToScheme,
 		bkev1beta1.AddToScheme,
@@ -200,7 +207,6 @@ func init() {
 		clusterv1beta1.AddToScheme,
 		v1beta1.AddToScheme,
 	}, initBkeCluster, initCluster, initMachine, &initBkeMachine, kcp, deployment, machineConfig)
-	initMgr, _ = testutils.TestGetManagerClient(bkev1beta1.AddToScheme)
 }
 
 func TestPhaseUtilAddon(t *testing.T) {

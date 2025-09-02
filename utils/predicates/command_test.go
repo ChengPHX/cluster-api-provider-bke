@@ -11,6 +11,7 @@
  * See the Mulan PSL v2 for more details.
  *
  */
+
 package predicates
 
 import (
@@ -20,50 +21,40 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/event"
 )
 
+var initCp = CommandUpdateCompleted()
+var initCs = &v1beta1.CommandStatus{}
+
 func TestPredicatesCommand(t *testing.T) {
 	t.Run("predicates_command", func(t *testing.T) {
-		cp := CommandUpdateCompleted()
-		cp.CreateFunc(event.CreateEvent{})
-		cp.DeleteFunc(event.DeleteEvent{})
-		cp.GenericFunc(event.GenericEvent{})
-
-		cs := &v1beta1.CommandStatus{}
-
-		cp.UpdateFunc(event.UpdateEvent{
+		initCp.CreateFunc(event.CreateEvent{})
+		initCp.DeleteFunc(event.DeleteEvent{})
+		initCp.GenericFunc(event.GenericEvent{})
+	})
+}
+func TestPredicatesCommandUpdateFunc1(t *testing.T) {
+	t.Run("UpdateFunc", func(t *testing.T) {
+		initCp.UpdateFunc(event.UpdateEvent{
 			ObjectOld: &v1beta1.Command{
 				Status: map[string]*v1beta1.CommandStatus{
-					"test": cs,
-					"ef":   cs,
+					"test": initCs,
+					"ef":   initCs,
 				},
 			},
 			ObjectNew: &v1beta1.Command{
 				Status: map[string]*v1beta1.CommandStatus{
-					"ef": cs,
+					"ef": initCs,
 				},
 			},
 		})
-
-		cp.UpdateFunc(event.UpdateEvent{
+	})
+}
+func TestPredicatesCommandUpdateFunc2(t *testing.T) {
+	t.Run("UpdateFunc", func(t *testing.T) {
+		initCp.UpdateFunc(event.UpdateEvent{
 			ObjectOld: &v1beta1.Command{
 				Status: map[string]*v1beta1.CommandStatus{
-					"abc": cs,
-					"ef":  cs,
-				},
-			},
-			ObjectNew: &v1beta1.Command{
-				Spec: v1beta1.CommandSpec{
-					NodeName: "test",
-				},
-				Status: map[string]*v1beta1.CommandStatus{
-					"abc": cs,
-				},
-			},
-		})
-		cp.UpdateFunc(event.UpdateEvent{
-			ObjectOld: &v1beta1.Command{
-				Status: map[string]*v1beta1.CommandStatus{
-					"abc": cs,
-					"ef":  cs,
+					"abc": initCs,
+					"ef":  initCs,
 				},
 			},
 			ObjectNew: &v1beta1.Command{
@@ -71,11 +62,30 @@ func TestPredicatesCommand(t *testing.T) {
 					NodeName: "test",
 				},
 				Status: map[string]*v1beta1.CommandStatus{
-					"abc": cs,
-					"ef":  cs,
+					"abc": initCs,
 				},
 			},
 		})
-
+	})
+}
+func TestPredicatesCommandUpdateFunc3(t *testing.T) {
+	t.Run("UpdateFunc", func(t *testing.T) {
+		initCp.UpdateFunc(event.UpdateEvent{
+			ObjectOld: &v1beta1.Command{
+				Status: map[string]*v1beta1.CommandStatus{
+					"abc": initCs,
+					"ef":  initCs,
+				},
+			},
+			ObjectNew: &v1beta1.Command{
+				Spec: v1beta1.CommandSpec{
+					NodeName: "test",
+				},
+				Status: map[string]*v1beta1.CommandStatus{
+					"abc": initCs,
+					"ef":  initCs,
+				},
+			},
+		})
 	})
 }

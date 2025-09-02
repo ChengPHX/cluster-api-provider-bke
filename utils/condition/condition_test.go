@@ -23,9 +23,9 @@ import (
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 )
 
-func TestCondition(t *testing.T) {
-	addonName := "test"
-	cluster := &bkev1beta1.BKECluster{
+var (
+	addonName = "test"
+	cluster   = &bkev1beta1.BKECluster{
 		Spec: confv1beta1.BKEClusterSpec{
 			ClusterConfig: &confv1beta1.BKEConfig{
 				Cluster: confv1beta1.Cluster{
@@ -60,22 +60,30 @@ func TestCondition(t *testing.T) {
 			},
 		},
 	}
-	cct := bkev1beta1.ClusterAddonCondition
-	cs := confv1beta1.ConditionStatus("complate")
-	reason := ""
-	message := ""
+	cct    = bkev1beta1.ClusterAddonCondition
+	cs     = confv1beta1.ConditionStatus("complate")
+	reason = ""
+)
+
+func TestConditionConditionMark(t *testing.T) {
+
 	t.Run("ConditionMark", func(t *testing.T) {
-		ConditionMark(cluster, cct, cs, reason, message)
+		ConditionMark(cluster, cct, cs, reason, reason)
 	})
+}
+func TestConditionAddonConditionMark(t *testing.T) {
 
 	t.Run("AddonConditionMark", func(t *testing.T) {
-		AddonConditionMark(cluster, cct, cs, reason, message, addonName)
+		AddonConditionMark(cluster, cct, cs, reason, reason, addonName)
 	})
+}
+func TestConditionHasConditionStatus(t *testing.T) {
 
 	t.Run("HasConditionStatus", func(t *testing.T) {
 		HasConditionStatus(cct, cluster, cs)
 	})
-
+}
+func TestConditionRemoveCondition(t *testing.T) {
 	t.Run("RemoveCondition", func(t *testing.T) {
 		RemoveCondition(cct, cluster)
 	})
