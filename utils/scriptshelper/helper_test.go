@@ -22,7 +22,7 @@ import (
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
 )
 
-var initPerm = os.FileMode(0644)
+var initPerm = os.FileMode(0644) // 0644文件权限
 
 func TestHelper(t *testing.T) {
 	mr, _ := testutils.TestGetManagerClient(nil)

@@ -40,8 +40,8 @@ func TestHttp(t *testing.T) {
 			t.Error(err)
 		}
 
-		startCTime := -10 * time.Hour
-		endCTime := -5 * time.Hour
+		startCTime := -10 * time.Hour // 早10个小时
+		endCTime := -5 * time.Hour    // 早5个小时
 
 		startTime := time.Now().Add(startCTime)
 		startTimeStr := time.Now().Add(startCTime).String()

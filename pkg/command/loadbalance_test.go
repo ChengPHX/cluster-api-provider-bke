@@ -17,10 +17,7 @@ import (
 	"os"
 	"testing"
 
-	"gopkg.openfuyao.cn/bkeagent/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
-
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 )
 
 func TestCommandLoadbalance(t *testing.T) {
@@ -39,11 +36,10 @@ func TestCommandLoadbalance(t *testing.T) {
 			IngressVIP:               "localhost",
 		}
 
-		mgr, scheme := testutils.TestGetManagerClient(v1beta1.AddToScheme, &v1beta1.Command{})
-		rs.Client = mgr.GetClient()
-		rs.Scheme = scheme
+		rs.Client = initMgr.GetClient()
+		rs.Scheme = initScheme
 		rs.NameSpace = "kube-system"
-		rs.Command = &v1beta1.Command{}
+		rs.Command = initCommand
 
 		if err := rs.New(); err != nil {
 			t.Error(err)

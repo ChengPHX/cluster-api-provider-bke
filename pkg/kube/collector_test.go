@@ -38,7 +38,7 @@ var initNode = &corev1.Node{
 		},
 		Addresses: []corev1.NodeAddress{
 			{
-				Address: "localhost",
+				Address: initAddress,
 			},
 		},
 		Conditions: []corev1.NodeCondition{
@@ -55,7 +55,7 @@ func TestCollector(t *testing.T) {
 
 		ctor := NewCollector(initClient)
 		ctor.availableCollectNode = &confv1beta1.Node{
-			Hostname: "localhost",
+			Hostname: initAddress,
 		}
 
 		ctor.collectCertificatesDir()

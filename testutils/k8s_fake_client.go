@@ -12,6 +12,10 @@
  *
  */
 
+/*
+ * 模拟客户端
+ *
+ */
 package testutils
 
 import (

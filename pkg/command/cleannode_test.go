@@ -18,8 +18,6 @@ import (
 
 	"gopkg.openfuyao.cn/bkeagent/api/v1beta1"
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
-
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 )
 
 func TestCommandCleanNode(t *testing.T) {
@@ -28,9 +26,8 @@ func TestCommandCleanNode(t *testing.T) {
 		rs := Reset{
 			BKEConfig: "dd",
 		}
-		mgr, scheme := testutils.TestGetManagerClient(v1beta1.AddToScheme, &v1beta1.Command{})
-		rs.Client = mgr.GetClient()
-		rs.Scheme = scheme
+		rs.Client = initMgr.GetClient()
+		rs.Scheme = initScheme
 		rs.NameSpace = "kube-system"
 		rs.Node = &confv1beta1.Node{
 			IP: "localhost",

@@ -31,7 +31,7 @@ func TestCondition(t *testing.T) {
 				Cluster: confv1beta1.Cluster{
 					ImageRepo: confv1beta1.Repo{
 						Domain: "deploy.bocloud.k8s",
-						Ip:     "10.10.21.61",
+						//Ip:     "10.10.21.61",
 						Port:   "40443",
 						Prefix: "kubernetes",
 					},

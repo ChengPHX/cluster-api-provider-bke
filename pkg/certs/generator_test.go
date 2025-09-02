@@ -18,12 +18,12 @@ import (
 	"net"
 	"testing"
 
+	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+	bkeinit "gopkg.openfuyao.cn/bkecommon/cluster/initialize"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
-	bkeinit "gopkg.openfuyao.cn/bkecommon/cluster/initialize"
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 )
 

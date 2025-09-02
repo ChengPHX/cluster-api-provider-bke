@@ -42,7 +42,7 @@ var initCluster = &bkev1beta1.BKECluster{
 			Cluster: confv1beta1.Cluster{
 				ImageRepo: confv1beta1.Repo{
 					Domain: "deploy.bocloud.k8s",
-					Ip:     "172.28.8.237",
+					//Ip:     "172.28.8.237",
 					Port:   "40443",
 					Prefix: "kubernetes",
 				},
@@ -115,7 +115,7 @@ func TestClusterTrackerTracker(t *testing.T) {
 
 		AllowTrackerRemoteCluster((*v1beta1.BKECluster)(initCluster))
 
-		timeout := 10 * time.Second
+		timeout := 10 * time.Second // 10秒钟
 		newClientWithTimeout(client, timeout)
 
 	})

@@ -15,10 +15,6 @@ package command
 
 import (
 	"testing"
-
-	"gopkg.openfuyao.cn/bkeagent/api/v1beta1"
-
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 )
 
 func TestCommandSwitch(t *testing.T) {
@@ -28,11 +24,10 @@ func TestCommandSwitch(t *testing.T) {
 			ClusterName: "test",
 		}
 
-		mgr, scheme := testutils.TestGetManagerClient(v1beta1.AddToScheme, &v1beta1.Command{})
-		rs.Client = mgr.GetClient()
-		rs.Scheme = scheme
+		rs.Client = initMgr.GetClient()
+		rs.Scheme = initScheme
 		rs.NameSpace = "kube-system"
-		rs.Command = &v1beta1.Command{}
+		rs.Command = initCommand
 
 		if err := rs.New(); err != nil {
 			t.Error(err)

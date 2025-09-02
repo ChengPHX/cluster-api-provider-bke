@@ -16,22 +16,15 @@ package command
 import (
 	"testing"
 
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/runtime"
-
 	"gopkg.openfuyao.cn/bkeagent/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
-
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-var initMgr *testutils.BocloudFakeManager
-var initScheme *runtime.Scheme
 var initRs BaseCommand
 var initCommandName = "command-echo"
 
 func init() {
-	initMgr, initScheme := testutils.TestGetManagerClient(v1beta1.AddToScheme, &v1beta1.Command{})
 	initRs = BaseCommand{
 		Unique:    true,
 		Client:    initMgr.GetClient(),
