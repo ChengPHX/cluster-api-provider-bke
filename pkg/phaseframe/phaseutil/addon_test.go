@@ -21,9 +21,6 @@ import (
 	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
-	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/annotation"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -33,6 +30,10 @@ import (
 	bootstrapv1 "sigs.k8s.io/cluster-api/bootstrap/kubeadm/api/v1beta1"
 	"sigs.k8s.io/cluster-api/controlplane/kubeadm/api/v1beta1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/annotation"
 )
 
 var initHostName, _ = os.Hostname()

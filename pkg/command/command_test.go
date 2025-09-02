@@ -16,10 +16,12 @@ package command
 import (
 	"testing"
 
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
 	"gopkg.openfuyao.cn/bkeagent/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
+
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 func TestCommand(t *testing.T) {
