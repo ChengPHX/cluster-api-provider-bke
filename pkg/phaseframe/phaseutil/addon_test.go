@@ -66,8 +66,8 @@ var initCluster = &clusterv1beta1.Cluster{
 }
 var initBkeCluster = &bkev1beta1.BKECluster{
 	ObjectMeta: metav1.ObjectMeta{
-		Name:      "test",
-		Namespace: "kube-system",
+		Name:      initCluster.Name,
+		Namespace: initCluster.Namespace,
 		Annotations: map[string]string{
 			annotation.StatusRecordAnnotationKey:        "true",
 			annotation.NodeBootWaitTimeOutAnnotationKey: "1s",
@@ -116,8 +116,8 @@ var initBkeCluster = &bkev1beta1.BKECluster{
 }
 var initBkeMachine = bkev1beta1.BKEMachine{
 	ObjectMeta: metav1.ObjectMeta{
-		Name:      "test",
-		Namespace: "kube-system",
+		Name:      initCluster.Name,
+		Namespace: initCluster.Namespace,
 	},
 }
 var initClient client.Client
@@ -127,8 +127,8 @@ var initDynamic *dynamic.Interface
 var initCxt = context.Background()
 var initMachine = &clusterv1beta1.Machine{
 	ObjectMeta: metav1.ObjectMeta{
-		Name:      "test",
-		Namespace: "kube-system",
+		Name:      initCluster.Name,
+		Namespace: initCluster.Namespace,
 		Labels: map[string]string{
 			clusterv1beta1.ClusterNameLabel: initBkeCluster.Name,
 		},
@@ -164,14 +164,14 @@ func init() {
 func genClient() {
 	kcp := &v1beta1.KubeadmControlPlane{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      "test",
-			Namespace: "kube-system",
+			Name:      initCluster.Name,
+			Namespace: initCluster.Namespace,
 		},
 	}
 	machineConfig := &bootstrapv1.KubeadmConfig{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      "test",
-			Namespace: "kube-system",
+			Name:      initCluster.Name,
+			Namespace: initCluster.Namespace,
 			Labels: map[string]string{
 				clusterv1beta1.ClusterNameLabel: initBkeCluster.Name,
 			},
@@ -182,8 +182,8 @@ func genClient() {
 	}
 	deployment := &clusterv1beta1.MachineDeployment{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      "test",
-			Namespace: "kube-system",
+			Name:      initCluster.Name,
+			Namespace: initCluster.Namespace,
 			Labels: map[string]string{
 				clusterv1beta1.ClusterNameLabel: "test",
 			},

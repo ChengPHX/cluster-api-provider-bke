@@ -40,7 +40,7 @@ var initNode = &corev1.Node{
 		},
 		Addresses: []corev1.NodeAddress{
 			{
-				Address: initAddress,
+				Address: "127.0.0.1",
 			},
 		},
 		Conditions: []corev1.NodeCondition{

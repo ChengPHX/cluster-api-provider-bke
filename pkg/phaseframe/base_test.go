@@ -61,10 +61,7 @@ var initBkeCluster = &bkev1beta1.BKECluster{
 	},
 }
 var initNewBkeCluster = &bkev1beta1.BKECluster{
-	ObjectMeta: v1.ObjectMeta{
-		Name:      "bkecluster",
-		Namespace: "kube-system",
-	},
+	ObjectMeta: initBkeCluster.ObjectMeta,
 }
 
 func TestPhaseFrameBase(t *testing.T) {

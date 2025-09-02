@@ -49,12 +49,12 @@ import (
 // Obtain controller-runtime to simulate access to k8s client
 func TestGetRuntimeFakeClient(addToScheme []func(*runtime.Scheme) error,
 	initObjs ...client.Object) (client.Client, *runtime.Scheme) {
-	scheme := runtime.NewScheme()
-	corev1.AddToScheme(scheme)
+	runtimeScheme := runtime.NewScheme()
+	corev1.AddToScheme(runtimeScheme)
 
 	if addToScheme != nil && len(addToScheme) > 0 {
 		for i := range addToScheme {
-			if err := addToScheme[i](scheme); err != nil {
+			if err := addToScheme[i](runtimeScheme); err != nil {
 				fmt.Println("Failed to register builder schemes", err)
 			}
 		}
@@ -62,13 +62,13 @@ func TestGetRuntimeFakeClient(addToScheme []func(*runtime.Scheme) error,
 	var fakeClient client.Client
 	if len(initObjs) > 0 {
 		fakeClient = fake.NewClientBuilder().
-			WithScheme(scheme).
+			WithScheme(runtimeScheme).
 			WithObjects(initObjs...).
 			WithStatusSubresource(initObjs...).Build()
 	} else {
-		fakeClient = fake.NewClientBuilder().WithScheme(scheme).Build()
+		fakeClient = fake.NewClientBuilder().WithScheme(runtimeScheme).Build()
 	}
-	return fakeClient, scheme
+	return fakeClient, runtimeScheme
 }
 
 // Obtain client-go to simulate access to k8s client
@@ -92,25 +92,25 @@ func TestGetSimpleDynamicClientWithCustomListKinds(
 	addToScheme func(*runtime.Scheme) error,
 	listKinds map[schema.GroupVersionResource]string,
 	initObjs ...runtime.Object) (dynamic.Interface, *runtime.Scheme) {
-	scheme := runtime.NewScheme()
-	if err := corev1.AddToScheme(scheme); err != nil {
+	dynamicSscheme := runtime.NewScheme()
+	if err := corev1.AddToScheme(dynamicSscheme); err != nil {
 		fmt.Println("Failed to register corev1 schemes", err)
 		return nil, nil
 	}
 	if addToScheme != nil {
-		if err := addToScheme(scheme); err != nil {
+		if err := addToScheme(dynamicSscheme); err != nil {
 			fmt.Println("Failed to register builder schemes", err)
 		}
 	}
 	var fakeClient dynamic.Interface
 
 	if listKinds != nil && len(listKinds) > 0 && len(initObjs) > 0 {
-		fakeClient = fake1.NewSimpleDynamicClientWithCustomListKinds(scheme, listKinds, initObjs...)
+		fakeClient = fake1.NewSimpleDynamicClientWithCustomListKinds(dynamicSscheme, listKinds, initObjs...)
 	} else {
-		fakeClient = fake1.NewSimpleDynamicClientWithCustomListKinds(scheme, listKinds)
+		fakeClient = fake1.NewSimpleDynamicClientWithCustomListKinds(dynamicSscheme, listKinds)
 	}
 
-	return fakeClient, scheme
+	return fakeClient, dynamicSscheme
 }
 
 // Get custom manager to simulate accessing k8s client
