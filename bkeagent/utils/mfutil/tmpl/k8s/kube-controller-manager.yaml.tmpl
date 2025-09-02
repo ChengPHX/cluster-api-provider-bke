@@ -10,7 +10,7 @@ spec:
 
   containers:
     - name: kube-controller-manager
-      image: {{ . | imageRepo }}kubernetes/{{ . | imageInfo }}
+      image: {{ . | imageRepo }}{{ . | imageInfo }}
       command:
         - kube-controller-manager
         - --v=0

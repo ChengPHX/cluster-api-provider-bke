@@ -713,7 +713,7 @@ func (ep *EnvPlugin) initDNS() error {
 func exportImageList(cfg *bkev1beta1.BKEConfig) []string {
 	var images []string
 	conf := bkeinit.BkeConfig(*cfg)
-	repo := fmt.Sprintf("%s/kubernetes/", strings.TrimRight(conf.ImageRepo(), "/"))
+	repo := fmt.Sprintf("%s/", strings.TrimRight(conf.ImageRepo(), "/"))
 	k8sVersion := cfg.Cluster.KubernetesVersion
 
 	exporter := imagehelper.NewImageExporter(repo, k8sVersion)
