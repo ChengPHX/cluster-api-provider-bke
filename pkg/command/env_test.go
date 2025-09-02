@@ -21,14 +21,10 @@ func TestCommandENV(t *testing.T) {
 	t.Run("ENV", func(t *testing.T) {
 
 		rs := ENV{
+			BaseCommand:   initRs,
 			Nodes:         initNodes,
 			BkeConfigName: "test",
 		}
-
-		rs.Client = initMgr.GetClient()
-		rs.Scheme = initScheme
-		rs.NameSpace = "kube-system"
-		rs.Command = initCommand
 
 		if err := rs.New(); err != nil {
 			t.Error(err)

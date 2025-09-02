@@ -46,6 +46,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 )
 
+// client
 func TestGetRuntimeFakeClient(addToScheme []func(*runtime.Scheme) error,
 	initObjs ...client.Object) (client.Client, *runtime.Scheme) {
 	scheme := runtime.NewScheme()
@@ -69,6 +70,8 @@ func TestGetRuntimeFakeClient(addToScheme []func(*runtime.Scheme) error,
 	}
 	return fakeClient, scheme
 }
+
+// client
 func TestGetClientGoFakeClient(apiResources []*v1.APIResourceList) kubernetes.Interface {
 	clientset := fake2.NewSimpleClientset()
 
@@ -83,6 +86,8 @@ func TestGetClientGoFakeClient(apiResources []*v1.APIResourceList) kubernetes.In
 	}
 	return clientset
 }
+
+// client
 func TestGetSimpleDynamicClientWithCustomListKinds(
 	addToScheme func(*runtime.Scheme) error,
 	listKinds map[schema.GroupVersionResource]string,
@@ -107,6 +112,8 @@ func TestGetSimpleDynamicClientWithCustomListKinds(
 
 	return fakeClient, scheme
 }
+
+// client
 func TestGetManagerClient(addToScheme func(*runtime.Scheme) error,
 	o ...client.Object) (*BocloudFakeManager, *runtime.Scheme) {
 	scheme := runtime.NewScheme()
@@ -133,14 +140,20 @@ func TestGetManagerClient(addToScheme func(*runtime.Scheme) error,
 	return mgr, scheme
 }
 
+// fackmanager
 type BocloudFakeManager struct {
 	client client.Client
 	name   string
 	scheme *runtime.Scheme
 }
 
-func (f *BocloudFakeManager) GetHTTPClient() *http.Client          { return nil }
+// GetHTTPClient
+func (f *BocloudFakeManager) GetHTTPClient() *http.Client { return nil }
+
+// GetFieldIndexer
 func (f *BocloudFakeManager) GetFieldIndexer() client.FieldIndexer { return nil }
+
+// GetEventRecorderFor
 func (f *BocloudFakeManager) GetEventRecorderFor(name string) record.EventRecorder {
 	// 1. 创建事件广播器
 	eventBroadcaster := record.NewBroadcaster()
@@ -151,43 +164,75 @@ func (f *BocloudFakeManager) GetEventRecorderFor(name string) record.EventRecord
 		corev1.EventSource{Component: name},
 	)
 }
-func (f *BocloudFakeManager) GetRESTMapper() meta.RESTMapper    { return nil }
-func (f *BocloudFakeManager) GetAPIReader() client.Reader       { return f.client }
+
+// GetRESTMapper
+func (f *BocloudFakeManager) GetRESTMapper() meta.RESTMapper { return nil }
+
+// GetAPIReader
+func (f *BocloudFakeManager) GetAPIReader() client.Reader { return f.client }
+
+// Add
 func (f *BocloudFakeManager) Add(runnable fake3.Runnable) error { return nil }
-func (f *BocloudFakeManager) Elected() <-chan struct{}          { return nil }
+
+// Elected
+func (f *BocloudFakeManager) Elected() <-chan struct{} { return nil }
+
+// AddMetricsExtraHandler
 func (f *BocloudFakeManager) AddMetricsExtraHandler(path string, handler http.Handler) error {
 	return nil
 }
+
+// GetLogger
 func (f *BocloudFakeManager) GetLogger() logr.Logger {
 	return klog.NewKlogr()
 }
+
+// GetClient
 func (f *BocloudFakeManager) GetClient() client.Client {
 	return f.client
 }
+
+// GetScheme
 func (f *BocloudFakeManager) GetScheme() *runtime.Scheme {
 	return f.scheme
 }
+
+// GetCache
 func (f *BocloudFakeManager) GetCache() cache.Cache {
 	return nil
 }
+
+// Start
 func (f *BocloudFakeManager) Start(ctx context.Context) error {
 	return nil
 }
+
+// GetConfig
 func (f *BocloudFakeManager) GetConfig() *rest.Config {
 	return &rest.Config{}
 }
+
+// GetControllerOptions
 func (f *BocloudFakeManager) GetControllerOptions() config.Controller {
 	return config.Controller{}
 }
+
+// AddHealthzCheck
 func (f *BocloudFakeManager) AddHealthzCheck(name string, check healthz.Checker) error {
 	return nil
 }
+
+// AddReadyzCheck
 func (f *BocloudFakeManager) AddReadyzCheck(name string, check healthz.Checker) error {
 	return nil
 }
+
+// GetWebhookServer
 func (f *BocloudFakeManager) GetWebhookServer() webhook.Server {
 	return nil
 }
+
+// GetName
 func (f *BocloudFakeManager) GetName() string {
 	return f.name
 }

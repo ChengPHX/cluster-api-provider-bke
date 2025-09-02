@@ -24,6 +24,7 @@ func TestCommandLoadbalance(t *testing.T) {
 	t.Run("Loadbalance", func(t *testing.T) {
 
 		rs := HA{
+			BaseCommand:  initRs,
 			ImageRepo:    "harbor.openfuyao.com/openfuyao",
 			ManifestsDir: os.TempDir(),
 			MasterNodes: bkenode.Nodes{
@@ -35,11 +36,6 @@ func TestCommandLoadbalance(t *testing.T) {
 			ControlPlaneEndpointVIP:  "localhost",
 			IngressVIP:               "localhost",
 		}
-
-		rs.Client = initMgr.GetClient()
-		rs.Scheme = initScheme
-		rs.NameSpace = "kube-system"
-		rs.Command = initCommand
 
 		if err := rs.New(); err != nil {
 			t.Error(err)

@@ -23,6 +23,9 @@ type Token struct {
 	Ctx                    context.Context
 }
 
+/*
+ * new
+ */
 func NewTokenGenerator(ctx context.Context, c kubernetes.Interface) *Token {
 	return &Token{
 		C:                      c,

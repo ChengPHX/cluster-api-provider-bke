@@ -26,9 +26,20 @@ import (
 
 var initMgr *testutils.BocloudFakeManager
 var initScheme *runtime.Scheme
+var initRs BaseCommand
+var initCommandName = "command-echo"
 
 func init() {
 	initMgr, initScheme = testutils.TestGetManagerClient(v1beta1.AddToScheme, &v1beta1.Command{})
+	initRs = BaseCommand{
+		commandName: "test",
+		ClusterName: "bkecluster",
+		Unique:      true,
+		Client:      initMgr.GetClient(),
+		NameSpace:   "kube-system",
+		Scheme:      initScheme,
+		Command:     initCommand,
+	}
 }
 
 func TestCommandBootstrap(t *testing.T) {

@@ -23,14 +23,11 @@ func TestCommandCustom(t *testing.T) {
 	t.Run("Custom", func(t *testing.T) {
 
 		rs := Custom{
+			BaseCommand: initRs,
 			CommandName: "command-echo",
 			CommandSpec: &agentv1beta1.CommandSpec{},
 			Nodes:       initNodes,
 		}
-		rs.Client = initMgr.GetClient()
-		rs.Scheme = initScheme
-		rs.NameSpace = "kube-system"
-		rs.Command = initCommand
 
 		if err := rs.New(); err != nil {
 			t.Error(err)

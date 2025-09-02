@@ -23,16 +23,12 @@ func TestCommandUpgrade(t *testing.T) {
 	t.Run("Upgrade", func(t *testing.T) {
 
 		rs := Upgrade{
-			BKEConfig: "test",
+			BaseCommand: initRs,
+			BKEConfig:   "test",
 			Node: &confv1beta1.Node{
 				IP: "localhost",
 			},
 		}
-
-		rs.Client = initMgr.GetClient()
-		rs.Scheme = initScheme
-		rs.NameSpace = "kube-system"
-		rs.Command = initCommand
 
 		if err := rs.New(); err != nil {
 			t.Error(err)

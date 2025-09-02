@@ -21,17 +21,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-var initRs BaseCommand
-var initCommandName = "command-echo"
-
-func init() {
-	initRs = BaseCommand{
-		Unique:    true,
-		Client:    initMgr.GetClient(),
-		NameSpace: "kube-system",
-		Scheme:    initScheme,
-	}
-}
 func TestCommandValidate(t *testing.T) {
 	t.Run("validate", func(t *testing.T) {
 		if err := initRs.validate(); err != nil {

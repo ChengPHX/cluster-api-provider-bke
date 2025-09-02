@@ -23,11 +23,12 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 
 	"gopkg.openfuyao.cn/bkecommon"
-	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
+
+	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 )
 
 var initCxt = context.Background()

@@ -31,14 +31,10 @@ func TestCommandHosts(t *testing.T) {
 	t.Run("Hosts", func(t *testing.T) {
 
 		rs := Hosts{
+			BaseCommand:   initRs,
 			Nodes:         initNodes,
 			BkeConfigName: "test",
 		}
-
-		rs.Client = initMgr.GetClient()
-		rs.Scheme = initScheme
-		rs.NameSpace = "kube-system"
-		rs.Command = initCommand
 
 		if err := rs.New(); err != nil {
 			t.Error(err)

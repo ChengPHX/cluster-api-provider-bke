@@ -35,14 +35,15 @@ import (
 
 	bkeaddon "gopkg.openfuyao.cn/bkecommon/cluster/addon"
 	"gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
-	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
-	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	bkemetrics "gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/metrics"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
+
+	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 )
 
 var initAddress = "localhost"
@@ -144,90 +145,99 @@ func initKubernetesClientFun() {
 	initGetSecretsFun()
 }
 
-func callbackFun(action testing2.Action) (bool, runtime.Object, error) {
-	obj := &corev1.PodList{
-		Items: []corev1.Pod{
-			{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "kube-controller-manager-localhost",
-					Namespace: "kube-system",
-					Labels:    map[string]string{},
-					Annotations: map[string]string{
-						"bkeagent.bocloud.com/etcd.advertise-client-urls": embed.DefaultListenClientURLs,
-					},
-				},
-				Status: corev1.PodStatus{
-					Phase: corev1.PodRunning,
-				},
-			},
-
-			{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "kube-apiserver-localhost",
-					Namespace: "kube-system",
-					Labels:    map[string]string{},
-					Annotations: map[string]string{
-						"bkeagent.bocloud.com/etcd.advertise-client-urls": embed.DefaultListenClientURLs,
-					},
-				},
-				Status: corev1.PodStatus{
-					Phase: corev1.PodRunning,
-				},
-			},
-			{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "etcd-localhost",
-					Namespace: "kube-system",
-					Labels:    map[string]string{},
-					Annotations: map[string]string{
-						"bkeagent.bocloud.com/etcd.advertise-client-urls": embed.DefaultListenClientURLs,
-					},
-				},
-				Status: corev1.PodStatus{
-					Phase: corev1.PodRunning,
-				},
-			},
-			{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "kube-apiserver-node1",
-					Namespace: "kube-system",
-					Labels:    map[string]string{},
-					Annotations: map[string]string{
-						"bkeagent.bocloud.com/etcd.advertise-client-urls": embed.DefaultListenClientURLs,
-					},
-				},
-				Status: corev1.PodStatus{
-					Phase: corev1.PodRunning,
-				},
-			},
-			{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "kube-scheduler-node1",
-					Namespace: "kube-system",
-					Labels:    map[string]string{},
-					Annotations: map[string]string{
-						"bkeagent.bocloud.com/etcd.advertise-client-urls": embed.DefaultListenClientURLs,
-					},
-				},
-				Status: corev1.PodStatus{
-					Phase: corev1.PodRunning,
-				},
-			},
-			{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "kube-controller-manager-node1",
-					Namespace: "kube-system",
-					Labels:    map[string]string{},
-					Annotations: map[string]string{
-						"bkeagent.bocloud.com/etcd.advertise-client-urls": embed.DefaultListenClientURLs,
-					},
-				},
-				Status: corev1.PodStatus{
-					Phase: corev1.PodRunning,
-				},
+func addKubeControllerManagerPod(podList *corev1.PodList) {
+	podList.Items = append(podList.Items, corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "kube-controller-manager-localhost",
+			Namespace: "kube-system",
+			Labels:    map[string]string{},
+			Annotations: map[string]string{
+				"bkeagent.bocloud.com/etcd.advertise-client-urls": embed.DefaultListenClientURLs,
 			},
 		},
+		Status: corev1.PodStatus{
+			Phase: corev1.PodRunning,
+		},
+	}, corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "kube-controller-manager-node1",
+			Namespace: "kube-system",
+			Labels:    map[string]string{},
+			Annotations: map[string]string{
+				"bkeagent.bocloud.com/etcd.advertise-client-urls": embed.DefaultListenClientURLs,
+			},
+		},
+		Status: corev1.PodStatus{
+			Phase: corev1.PodRunning,
+		},
+	})
+
+}
+func addKubeApiserverPod(podList *corev1.PodList) {
+	podList.Items = append(podList.Items, corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "kube-apiserver-node1",
+			Namespace: "kube-system",
+			Labels:    map[string]string{},
+			Annotations: map[string]string{
+				"bkeagent.bocloud.com/etcd.advertise-client-urls": embed.DefaultListenClientURLs,
+			},
+		},
+		Status: corev1.PodStatus{
+			Phase: corev1.PodRunning,
+		},
+	}, corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "kube-apiserver-localhost",
+			Namespace: "kube-system",
+			Labels:    map[string]string{},
+			Annotations: map[string]string{
+				"bkeagent.bocloud.com/etcd.advertise-client-urls": embed.DefaultListenClientURLs,
+			},
+		},
+		Status: corev1.PodStatus{
+			Phase: corev1.PodRunning,
+		},
+	})
+}
+func addEtcdPod(podList *corev1.PodList) {
+	podList.Items = append(podList.Items, corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "etcd-localhost",
+			Namespace: "kube-system",
+			Labels:    map[string]string{},
+			Annotations: map[string]string{
+				"bkeagent.bocloud.com/etcd.advertise-client-urls": embed.DefaultListenClientURLs,
+			},
+		},
+		Status: corev1.PodStatus{
+			Phase: corev1.PodRunning,
+		},
+	})
+}
+func addKubeSchedulerPod(podList *corev1.PodList) {
+	podList.Items = append(podList.Items, corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "kube-scheduler-node1",
+			Namespace: "kube-system",
+			Labels:    map[string]string{},
+			Annotations: map[string]string{
+				"bkeagent.bocloud.com/etcd.advertise-client-urls": embed.DefaultListenClientURLs,
+			},
+		},
+		Status: corev1.PodStatus{
+			Phase: corev1.PodRunning,
+		},
+	})
+}
+
+func callbackFun(action testing2.Action) (bool, runtime.Object, error) {
+	obj := &corev1.PodList{
+		Items: []corev1.Pod{},
 	}
+	addKubeApiserverPod(obj)
+	addKubeSchedulerPod(obj)
+	addEtcdPod(obj)
 	return true, obj, nil
 }
 

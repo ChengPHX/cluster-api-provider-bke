@@ -21,13 +21,9 @@ func TestCommandSwitch(t *testing.T) {
 	t.Run("Switch", func(t *testing.T) {
 
 		rs := Switch{
+			BaseCommand: initRs,
 			ClusterName: "test",
 		}
-
-		rs.Client = initMgr.GetClient()
-		rs.Scheme = initScheme
-		rs.NameSpace = "kube-system"
-		rs.Command = initCommand
 
 		if err := rs.New(); err != nil {
 			t.Error(err)

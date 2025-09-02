@@ -15,19 +15,14 @@ package command
 
 import (
 	"testing"
-
-	"gopkg.openfuyao.cn/bkeagent/api/v1beta1"
 )
 
 func TestCommandPing(t *testing.T) {
 	t.Run("Ping", func(t *testing.T) {
 
-		rs := Ping{}
-
-		rs.Client = initMgr.GetClient()
-		rs.Scheme = initScheme
-		rs.NameSpace = "kube-system"
-		rs.Command = &v1beta1.Command{}
+		rs := Ping{
+			BaseCommand: initRs,
+		}
 
 		if err := rs.New(); err != nil {
 			t.Error(err)
