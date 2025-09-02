@@ -42,7 +42,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 )
 
-func TestGetRuntimeFakeClient(addToScheme []func(*runtime.Scheme) error, initObjs ...client.Object) (client.Client, *runtime.Scheme) {
+func TestGetRuntimeFakeClient(addToScheme []func(*runtime.Scheme) error,
+	initObjs ...client.Object) (client.Client, *runtime.Scheme) {
 	scheme := runtime.NewScheme()
 	corev1.AddToScheme(scheme)
 
@@ -55,7 +56,10 @@ func TestGetRuntimeFakeClient(addToScheme []func(*runtime.Scheme) error, initObj
 	}
 	var fakeClient client.Client
 	if len(initObjs) > 0 {
-		fakeClient = fake.NewClientBuilder().WithScheme(scheme).WithObjects(initObjs...).WithStatusSubresource(initObjs...).Build()
+		fakeClient = fake.NewClientBuilder().
+			WithScheme(scheme).
+			WithObjects(initObjs...).
+			WithStatusSubresource(initObjs...).Build()
 	} else {
 		fakeClient = fake.NewClientBuilder().WithScheme(scheme).Build()
 	}
@@ -75,7 +79,10 @@ func TestGetClientGoFakeClient(apiResources []*v1.APIResourceList) kubernetes.In
 	}
 	return clientset
 }
-func TestGetSimpleDynamicClientWithCustomListKinds(addToScheme func(*runtime.Scheme) error, listKinds map[schema.GroupVersionResource]string, initObjs ...runtime.Object) (dynamic.Interface, *runtime.Scheme) {
+func TestGetSimpleDynamicClientWithCustomListKinds(
+	addToScheme func(*runtime.Scheme) error,
+	listKinds map[schema.GroupVersionResource]string,
+	initObjs ...runtime.Object) (dynamic.Interface, *runtime.Scheme) {
 	scheme := runtime.NewScheme()
 	if err := corev1.AddToScheme(scheme); err != nil {
 		fmt.Println("Failed to register corev1 schemes", err)
@@ -96,7 +103,8 @@ func TestGetSimpleDynamicClientWithCustomListKinds(addToScheme func(*runtime.Sch
 
 	return fakeClient, scheme
 }
-func TestGetManagerClient(addToScheme func(*runtime.Scheme) error, o ...client.Object) (*BocloudFakeManager, *runtime.Scheme) {
+func TestGetManagerClient(addToScheme func(*runtime.Scheme) error,
+	o ...client.Object) (*BocloudFakeManager, *runtime.Scheme) {
 	scheme := runtime.NewScheme()
 	if err := corev1.AddToScheme(scheme); err != nil {
 		fmt.Println("Failed to register corev1 schemes", err)
@@ -144,7 +152,6 @@ func (f *BocloudFakeManager) GetAPIReader() client.Reader       { return f.clien
 func (f *BocloudFakeManager) Add(runnable fake3.Runnable) error { return nil }
 func (f *BocloudFakeManager) Elected() <-chan struct{}          { return nil }
 func (f *BocloudFakeManager) AddMetricsExtraHandler(path string, handler http.Handler) error {
-	//return f.AddMetricsExtraHandler(path, handler)
 	return nil
 }
 func (f *BocloudFakeManager) GetLogger() logr.Logger {

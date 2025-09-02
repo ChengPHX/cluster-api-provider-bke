@@ -102,15 +102,12 @@ func TestClusterTrackerTracker(t *testing.T) {
 		cct.clusterAccessorExists(objectKey)
 		ac, _ := cct.loadAccessor(objectKey)
 		cct.storeAccessor(objectKey, ac)
-		//cct.getClusterAccessor(objectKey)
 
 		cct.newClusterAccessor(cxt, objectKey, bkeLog, Index{})
 		cct.runningOnWorkloadCluster(cxt, client, objectKey)
 		cct.createHTTPClientAndMapper(restConfig, objectKey)
 		cct.createUncachedClient(restConfig, objectKey, nil, mgr.GetRESTMapper())
 		cct.createCachedClient(cxt, restConfig, objectKey, nil, mgr.GetRESTMapper(), []Index{}, bkeLog)
-		//cct.deleteAccessor(cxt, objectKey)
-		//cct.healthCheckCluster(cxt, nil)
 
 		hci := healthCheckInput{}
 
@@ -118,7 +115,8 @@ func TestClusterTrackerTracker(t *testing.T) {
 
 		AllowTrackerRemoteCluster((*v1beta1.BKECluster)(initCluster))
 
-		newClientWithTimeout(client, 10*time.Second)
+		timeout := 10 * time.Second
+		newClientWithTimeout(client, timeout)
 
 	})
 }

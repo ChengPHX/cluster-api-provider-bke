@@ -25,99 +25,109 @@ import (
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/annotation"
 )
 
-func TestClusterutil_helper(t *testing.T) {
-	addonName := "test"
-	bkeCluster := &bkev1beta1.BKECluster{
-		ObjectMeta: metav1.ObjectMeta{
-			Annotations: map[string]string{},
-		},
-		Spec: confv1beta1.BKEClusterSpec{
-			ClusterConfig: &confv1beta1.BKEConfig{
-				Cluster: confv1beta1.Cluster{
-					ImageRepo: confv1beta1.Repo{
-						Domain: "deploy.bocloud.k8s",
-						Ip:     "10.10.21.61",
-						Port:   "40443",
-						Prefix: "kubernetes",
-					},
-					KubernetesVersion: "v1.23.17",
+var initAddonName = "test"
+var initBkeCluster = &bkev1beta1.BKECluster{
+	ObjectMeta: metav1.ObjectMeta{
+		Annotations: map[string]string{},
+	},
+	Spec: confv1beta1.BKEClusterSpec{
+		ClusterConfig: &confv1beta1.BKEConfig{
+			Cluster: confv1beta1.Cluster{
+				ImageRepo: confv1beta1.Repo{
+					Domain: "deploy.bocloud.k8s",
+					Ip:     "10.10.21.61",
+					Port:   "40443",
+					Prefix: "kubernetes",
 				},
-				Nodes: []confv1beta1.Node{
-					{
-						Hostname: "cluster",
-						Port:     "22",
-						Role: []string{
-							bkenode.MasterWorkerNodeRole,
-							bkenode.EtcdNodeRole,
-						},
-					},
-				},
-				Addons:      nil,
-				CustomExtra: nil,
+				KubernetesVersion: "v1.23.17",
 			},
-		},
-		Status: confv1beta1.BKEClusterStatus{
-			Conditions: []confv1beta1.ClusterCondition{
+			Nodes: []confv1beta1.Node{
 				{
-					Type:      bkev1beta1.ClusterAddonCondition,
-					AddonName: addonName,
+					Hostname: "cluster",
+					Port:     "22",
+					Role: []string{
+						bkenode.MasterWorkerNodeRole,
+						bkenode.EtcdNodeRole,
+					},
 				},
 			},
 		},
-	}
+	},
+	Status: confv1beta1.BKEClusterStatus{
+		Conditions: []confv1beta1.ClusterCondition{
+			{
+				Type:      bkev1beta1.ClusterAddonCondition,
+				AddonName: initAddonName,
+			},
+		},
+	},
+}
+
+func TestClusterutilHelperFullyControlled(t *testing.T) {
 
 	t.Run("FullyControlled", func(t *testing.T) {
-		bkeCluster.ObjectMeta.Annotations = map[string]string{
+		initBkeCluster.ObjectMeta.Annotations = map[string]string{
 			annotation.KONKFullManagementClusterAnnotationKey: "true",
 			bkecommon.BKEClusterFromAnnotationKey:             "true",
 		}
-		FullyControlled(bkeCluster)
+		FullyControlled(initBkeCluster)
 	})
+}
+func TestClusterutilHelperGetClusterType(t *testing.T) {
 	t.Run("GetClusterType", func(t *testing.T) {
-		bkeCluster.ObjectMeta.Annotations = map[string]string{}
-		GetClusterType(bkeCluster)
+		initBkeCluster.ObjectMeta.Annotations = map[string]string{}
+		GetClusterType(initBkeCluster)
 
-		bkeCluster.ObjectMeta.Annotations = map[string]string{
+		initBkeCluster.ObjectMeta.Annotations = map[string]string{
 			bkecommon.BKEClusterFromAnnotationKey: "bke",
 		}
-		GetClusterType(bkeCluster)
+		GetClusterType(initBkeCluster)
 	})
+}
+func TestClusterutilHelperClusterInfoHasCollected(t *testing.T) {
 	t.Run("ClusterInfoHasCollected", func(t *testing.T) {
-		ClusterInfoHasCollected(bkeCluster)
+		ClusterInfoHasCollected(initBkeCluster)
 
-		bkeCluster.ObjectMeta.Annotations = map[string]string{
+		initBkeCluster.ObjectMeta.Annotations = map[string]string{
 			annotation.ClusterCollectdAnnotationKey: "agent",
 		}
-		ClusterInfoHasCollected(bkeCluster)
+		ClusterInfoHasCollected(initBkeCluster)
 
-		bkeCluster.ObjectMeta.Annotations = map[string]string{
+		initBkeCluster.ObjectMeta.Annotations = map[string]string{
 			annotation.ClusterCollectdAnnotationKey: "base",
 		}
-		ClusterInfoHasCollected(bkeCluster)
+		ClusterInfoHasCollected(initBkeCluster)
 	})
+}
+func TestClusterutilHelperMarkClusterBaseInfoCollected(t *testing.T) {
 	t.Run("MarkClusterBaseInfoCollected", func(t *testing.T) {
-		bkeCluster.ObjectMeta.Annotations = map[string]string{
+		initBkeCluster.ObjectMeta.Annotations = map[string]string{
 			annotation.ClusterCollectdAnnotationKey: "base",
 		}
-		MarkClusterBaseInfoCollected(bkeCluster)
+		MarkClusterBaseInfoCollected(initBkeCluster)
 
-		bkeCluster.ObjectMeta.Annotations = map[string]string{}
-		MarkClusterBaseInfoCollected(bkeCluster)
+		initBkeCluster.ObjectMeta.Annotations = map[string]string{}
+		MarkClusterBaseInfoCollected(initBkeCluster)
 
-		bkeCluster.ObjectMeta.Annotations = map[string]string{
+		initBkeCluster.ObjectMeta.Annotations = map[string]string{
 			annotation.ClusterCollectdAnnotationKey: "agent",
 		}
-		MarkClusterBaseInfoCollected(bkeCluster)
+		MarkClusterBaseInfoCollected(initBkeCluster)
 	})
+}
+func TestClusterutilHelperMarkClusterAgentInfoCollected(t *testing.T) {
 	t.Run("MarkClusterAgentInfoCollected", func(t *testing.T) {
-		MarkClusterAgentInfoCollected(bkeCluster)
+		MarkClusterAgentInfoCollected(initBkeCluster)
 
-		bkeCluster.ObjectMeta.Annotations = map[string]string{
+		initBkeCluster.ObjectMeta.Annotations = map[string]string{
 			annotation.ClusterCollectdAnnotationKey: "base",
 		}
-		MarkClusterAgentInfoCollected(bkeCluster)
+		MarkClusterAgentInfoCollected(initBkeCluster)
 	})
+}
+
+func TestClusterutilHelperMarkClusterFullyControlled(t *testing.T) {
 	t.Run("MarkClusterFullyControlled", func(t *testing.T) {
-		MarkClusterFullyControlled(bkeCluster)
+		MarkClusterFullyControlled(initBkeCluster)
 	})
 }

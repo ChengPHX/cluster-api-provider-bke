@@ -136,167 +136,182 @@ var initMgr *testutils.BocloudFakeManager
 var initClient *Client
 var initLog = log.SugareLogger
 
-func init() {
+func initKubernetesClientFun() {
 	initKubernetesClient = testutils.TestGetClientGoFakeClient(initApiResource)
-	initKubernetesClient.(*fake.Clientset).Fake.PrependReactor("list", "pods", func(action testing2.Action) (bool, runtime.Object, error) {
-		obj := &corev1.PodList{
-			Items: []corev1.Pod{
-				{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "kube-controller-manager-localhost",
-						Namespace: "kube-system",
-						Labels:    map[string]string{},
-						Annotations: map[string]string{
-							"bkeagent.bocloud.com/etcd.advertise-client-urls": embed.DefaultListenClientURLs,
-						},
-					},
-					Status: corev1.PodStatus{
-						Phase: corev1.PodRunning,
-					},
-				},
+	initListPodsFun()
+	initListNodesFun()
+	initGetSecretsFun()
+}
 
-				{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "kube-apiserver-localhost",
-						Namespace: "kube-system",
-						Labels:    map[string]string{},
-						Annotations: map[string]string{
-							"bkeagent.bocloud.com/etcd.advertise-client-urls": embed.DefaultListenClientURLs,
-						},
-					},
-					Status: corev1.PodStatus{
-						Phase: corev1.PodRunning,
-					},
-				},
-				{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "etcd-localhost",
-						Namespace: "kube-system",
-						Labels:    map[string]string{},
-						Annotations: map[string]string{
-							"bkeagent.bocloud.com/etcd.advertise-client-urls": embed.DefaultListenClientURLs,
-						},
-					},
-					Status: corev1.PodStatus{
-						Phase: corev1.PodRunning,
-					},
-				},
-				{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "kube-apiserver-node1",
-						Namespace: "kube-system",
-						Labels:    map[string]string{},
-						Annotations: map[string]string{
-							"bkeagent.bocloud.com/etcd.advertise-client-urls": embed.DefaultListenClientURLs,
-						},
-					},
-					Status: corev1.PodStatus{
-						Phase: corev1.PodRunning,
-					},
-				},
-				{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "kube-scheduler-node1",
-						Namespace: "kube-system",
-						Labels:    map[string]string{},
-						Annotations: map[string]string{
-							"bkeagent.bocloud.com/etcd.advertise-client-urls": embed.DefaultListenClientURLs,
-						},
-					},
-					Status: corev1.PodStatus{
-						Phase: corev1.PodRunning,
-					},
-				},
-				{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "kube-controller-manager-node1",
-						Namespace: "kube-system",
-						Labels:    map[string]string{},
-						Annotations: map[string]string{
-							"bkeagent.bocloud.com/etcd.advertise-client-urls": embed.DefaultListenClientURLs,
-						},
-					},
-					Status: corev1.PodStatus{
-						Phase: corev1.PodRunning,
-					},
-				},
-			},
-		}
-		return true, obj, nil
-	})
-	initKubernetesClient.(*fake.Clientset).Fake.PrependReactor("list", "nodes", func(action testing2.Action) (bool, runtime.Object, error) {
-		obj := &corev1.NodeList{
-			Items: []corev1.Node{
-				{
-					ObjectMeta: v1.ObjectMeta{
-						Name: "node1",
-						Labels: map[string]string{
-							corev1.LabelHostname:      "localhost",
-							label.NodeRoleMasterLabel: "",
-						},
-					},
-					Status: corev1.NodeStatus{
-						NodeInfo: corev1.NodeSystemInfo{
-							KernelVersion: "v1.29.1",
-						},
-						Addresses: []corev1.NodeAddress{
-							{
-								Type:    corev1.NodeInternalIP,
-								Address: "localhost",
-							},
-						},
-						Conditions: []corev1.NodeCondition{
-							{
-								Type:   corev1.NodeReady,
-								Status: corev1.ConditionTrue,
-							},
-						},
-					},
-				},
-			},
-		}
-		return true, obj, nil
-	})
-	initKubernetesClient.(*fake.Clientset).Fake.PrependReactor("get", "secrets", func(action testing2.Action) (bool, runtime.Object, error) {
-		obj := &corev1.Secret{
-			ObjectMeta: v1.ObjectMeta{
-				Name:      "management-admin",
-				Namespace: "kube-system",
-				Labels:    map[string]string{},
-			},
-			Data: map[string][]byte{
-				"token": []byte("ZXlKaGJHY2lPaUpTVXpJMU5pSXNJbXRwWkNJNkluZE9kMnBRUVRKa2JHWnJWMVJKUjJ4cFFVWjFOVFpXY2tGdExXUnJNVWxJUkV0bU1FbHllbGRwY3pBaWZRLmV5SnBjM01pT2lKcmRXSmxjbTVsZEdWekwzTmxjblpwWTJWaFkyTnZkVzUwSWl3aWEzVmlaWEp1WlhSbGN5NXBieTl6WlhKMmFXTmxZV05qYjNWdWRDOXVZVzFsYzNCaFkyVWlPaUpyZFdKbExYTjVjM1JsYlNJc0ltdDFZbVZ5Ym1WMFpYTXVhVzh2YzJWeWRtbGpaV0ZqWTI5MWJuUXZjMlZqY21WMExtNWhiV1VpT2lKdFlXNWhaMlZ0Wlc1MExXRmtiV2x1TFhSdmEyVnVMWEIzY1dweElpd2lhM1ZpWlhKdVpYUmxjeTVwYnk5elpYSjJhV05sWVdOamIzVnVkQzl6WlhKMmFXTmxMV0ZqWTI5MWJuUXVibUZ0WlNJNkltMWhibUZuWlcxbGJuUXRZV1J0YVc0aUxDSnJkV0psY201bGRHVnpMbWx2TDNObGNuWnBZMlZoWTJOdmRXNTBMM05sY25acFkyVXRZV05qYjNWdWRDNTFhV1FpT2lJNU1qY3paVGRrTWkxaU0yVmlMVFJpTURBdFlXRTRPQzAzTmpJME1qUmtPVGRqTjJVaUxDSnpkV0lpT2lKemVYTjBaVzA2YzJWeWRtbGpaV0ZqWTI5MWJuUTZhM1ZpWlMxemVYTjBaVzA2YldGdVlXZGxiV1Z1ZEMxaFpHMXBiaUo5LklGTzBTTEliejl4WHZDT09oQzk0U0k1X3ZXWTJVZDFtMzlrb2NROUktS1ZhY19EWGM0aWR2OTVEcE1kckh2S290dlZrU2o0WkxWS0Q4RXljaEQ3YVFLd1dxZXdsRkxMVTVaM2hDRzd4OWl6Yko5SGxnQkgyc1dQRW9BWFV1TF9NV2Q1UGIyQUVITGdTMklrcU8taUgwa1RpNDhDeV81b0V6b2lqS2V2dFNCdUdpMmlocTBLQldQWER1ZHUwWGtrQzJvZlZhZG9nN1VSa1VNa2xHVFRnX3NnUmI3b3FDRTVHT3FxY2R1dDVEWUxjRnhUbjB2TUtnbHFfMndrc3FxWE40V3NvaW5ORWJjRVlGYzloc1ZLVi1WdG5COTFkS3d4OTZ1eDF4bld5ZVpSRlFRY3I0d1VCV00wWVJsRkRFVnh5QWExckEwX3d3ODV4dFMySHo3OEx2QQ=="),
-			},
-		}
-		return true, obj, nil
-	})
-	/*initKubernetesClient.(*fake.Clientset).Fake.PrependReactor("get", "pods", func(action testing2.Action) (bool, runtime.Object, error) {
-		obj := &corev1.Pod{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "kube-controller-manager-localhost",
-				Namespace: "kube-system",
-				Labels:    map[string]string{},
-				Annotations: map[string]string{
-					"bkeagent.bocloud.com/etcd.advertise-client-urls": embed.DefaultListenClientURLs,
-				},
-			},
-			Spec: corev1.PodSpec{
-				Containers: []corev1.Container{
+func initListPodsFun() {
+	initKubernetesClient.(*fake.Clientset).Fake.PrependReactor("list", "pods",
+		func(action testing2.Action) (bool, runtime.Object, error) {
+			obj := &corev1.PodList{
+				Items: []corev1.Pod{
 					{
-						Command: []string{
-							"--cluster-cidr=192.168.1.1/20",
+						ObjectMeta: metav1.ObjectMeta{
+							Name:      "kube-controller-manager-localhost",
+							Namespace: "kube-system",
+							Labels:    map[string]string{},
+							Annotations: map[string]string{
+								"bkeagent.bocloud.com/etcd.advertise-client-urls": embed.DefaultListenClientURLs,
+							},
+						},
+						Status: corev1.PodStatus{
+							Phase: corev1.PodRunning,
+						},
+					},
+
+					{
+						ObjectMeta: metav1.ObjectMeta{
+							Name:      "kube-apiserver-localhost",
+							Namespace: "kube-system",
+							Labels:    map[string]string{},
+							Annotations: map[string]string{
+								"bkeagent.bocloud.com/etcd.advertise-client-urls": embed.DefaultListenClientURLs,
+							},
+						},
+						Status: corev1.PodStatus{
+							Phase: corev1.PodRunning,
+						},
+					},
+					{
+						ObjectMeta: metav1.ObjectMeta{
+							Name:      "etcd-localhost",
+							Namespace: "kube-system",
+							Labels:    map[string]string{},
+							Annotations: map[string]string{
+								"bkeagent.bocloud.com/etcd.advertise-client-urls": embed.DefaultListenClientURLs,
+							},
+						},
+						Status: corev1.PodStatus{
+							Phase: corev1.PodRunning,
+						},
+					},
+					{
+						ObjectMeta: metav1.ObjectMeta{
+							Name:      "kube-apiserver-node1",
+							Namespace: "kube-system",
+							Labels:    map[string]string{},
+							Annotations: map[string]string{
+								"bkeagent.bocloud.com/etcd.advertise-client-urls": embed.DefaultListenClientURLs,
+							},
+						},
+						Status: corev1.PodStatus{
+							Phase: corev1.PodRunning,
+						},
+					},
+					{
+						ObjectMeta: metav1.ObjectMeta{
+							Name:      "kube-scheduler-node1",
+							Namespace: "kube-system",
+							Labels:    map[string]string{},
+							Annotations: map[string]string{
+								"bkeagent.bocloud.com/etcd.advertise-client-urls": embed.DefaultListenClientURLs,
+							},
+						},
+						Status: corev1.PodStatus{
+							Phase: corev1.PodRunning,
+						},
+					},
+					{
+						ObjectMeta: metav1.ObjectMeta{
+							Name:      "kube-controller-manager-node1",
+							Namespace: "kube-system",
+							Labels:    map[string]string{},
+							Annotations: map[string]string{
+								"bkeagent.bocloud.com/etcd.advertise-client-urls": embed.DefaultListenClientURLs,
+							},
+						},
+						Status: corev1.PodStatus{
+							Phase: corev1.PodRunning,
 						},
 					},
 				},
-			},
-			Status: corev1.PodStatus{
-				Phase: corev1.PodRunning,
-			},
-		}
-		return true, obj, nil
-	})*/
+			}
+			return true, obj, nil
+		})
+}
 
-	initDynamiClient, _ = testutils.TestGetSimpleDynamicClientWithCustomListKinds(bkev1beta1.AddToScheme, initListKinds, initCluster)
+func initListNodesFun() {
+	initKubernetesClient.(*fake.Clientset).Fake.PrependReactor("list",
+		"nodes", func(action testing2.Action) (bool, runtime.Object, error) {
+			obj := &corev1.NodeList{
+				Items: []corev1.Node{
+					{
+						ObjectMeta: v1.ObjectMeta{
+							Name: "node1",
+							Labels: map[string]string{
+								corev1.LabelHostname:      "localhost",
+								label.NodeRoleMasterLabel: "",
+							},
+						},
+						Status: corev1.NodeStatus{
+							NodeInfo: corev1.NodeSystemInfo{
+								KernelVersion: "v1.29.1",
+							},
+							Addresses: []corev1.NodeAddress{
+								{
+									Type:    corev1.NodeInternalIP,
+									Address: "localhost",
+								},
+							},
+							Conditions: []corev1.NodeCondition{
+								{
+									Type:   corev1.NodeReady,
+									Status: corev1.ConditionTrue,
+								},
+							},
+						},
+					},
+				},
+			}
+			return true, obj, nil
+		})
+}
+func initGetSecretsFun() {
+	initKubernetesClient.(*fake.Clientset).Fake.PrependReactor("get",
+		"secrets", func(action testing2.Action) (bool, runtime.Object, error) {
+			obj := &corev1.Secret{
+				ObjectMeta: v1.ObjectMeta{
+					Name:      "management-admin",
+					Namespace: "kube-system",
+					Labels:    map[string]string{},
+				},
+				Data: map[string][]byte{
+					"token": []byte("ZXlKaGJHY2lPaUpTVXpJMU5pSXNJbXRwWkNJNkluZE9kMnBRUV" +
+						"RKa2JHWnJWMVJKUjJ4cFFVWjFOVFpXY2tGdExXUnJNVWxJUkV0bU1FbHllbGRw" +
+						"Y3pBaWZRLmV5SnBjM01pT2lKcmRXSmxjbTVsZEdWekwzTmxjblpwWTJWaFkyTn" +
+						"ZkVzUwSWl3aWEzVmlaWEp1WlhSbGN5NXBieTl6WlhKMmFXTmxZV05qYjNWdWRD" +
+						"OXVZVzFsYzNCaFkyVWlPaUpyZFdKbExYTjVjM1JsYlNJc0ltdDFZbVZ5Ym1WMF" +
+						"pYTXVhVzh2YzJWeWRtbGpaV0ZqWTI5MWJuUXZjMlZqY21WMExtNWhiV1VpT2lK" +
+						"dFlXNWhaMlZ0Wlc1MExXRmtiV2x1TFhSdmEyVnVMWEIzY1dweElpd2lhM1ZpWl" +
+						"hKdVpYUmxjeTVwYnk5elpYSjJhV05sWVdOamIzVnVkQzl6WlhKMmFXTmxMV0Zq" +
+						"WTI5MWJuUXVibUZ0WlNJNkltMWhibUZuWlcxbGJuUXRZV1J0YVc0aUxDSnJkV0" +
+						"psY201bGRHVnpMbWx2TDNObGNuWnBZMlZoWTJOdmRXNTBMM05sY25acFkyVXRZ" +
+						"V05qYjNWdWRDNTFhV1FpT2lJNU1qY3paVGRrTWkxaU0yVmlMVFJpTURBdFlXRT" +
+						"RPQzAzTmpJME1qUmtPVGRqTjJVaUxDSnpkV0lpT2lKemVYTjBaVzA2YzJWeWRt" +
+						"bGpaV0ZqWTI5MWJuUTZhM1ZpWlMxemVYTjBaVzA2YldGdVlXZGxiV1Z1ZEMxaF" +
+						"pHMXBiaUo5LklGTzBTTEliejl4WHZDT09oQzk0U0k1X3ZXWTJVZDFtMzlrb2NR" +
+						"OUktS1ZhY19EWGM0aWR2OTVEcE1kckh2S290dlZrU2o0WkxWS0Q4RXljaEQ3YV" +
+						"FLd1dxZXdsRkxMVTVaM2hDRzd4OWl6Yko5SGxnQkgyc1dQRW9BWFV1TF9NV2Q1" +
+						"UGIyQUVITGdTMklrcU8taUgwa1RpNDhDeV81b0V6b2lqS2V2dFNCdUdpMmlocT" +
+						"BLQldQWER1ZHUwWGtrQzJvZlZhZG9nN1VSa1VNa2xHVFRnX3NnUmI3b3FDRTVH" +
+						"T3FxY2R1dDVEWUxjRnhUbjB2TUtnbHFfMndrc3FxWE40V3NvaW5ORWJjRVlGYz" +
+						"loc1ZLVi1WdG5COTFkS3d4OTZ1eDF4bld5ZVpSRlFRY3I0d1VCV00wWVJsRkRF" +
+						"Vnh5QWExckEwX3d3ODV4dFMySHo3OEx2QQ=="),
+				},
+			}
+			return true, obj, nil
+		})
+}
+
+var initPerm = os.FileMode(0644)
+
+func init() {
+	initKubernetesClientFun()
+	initDynamiClient, _ = testutils.TestGetSimpleDynamicClientWithCustomListKinds(bkev1beta1.AddToScheme,
+		initListKinds, initCluster)
 	initMgr, _ = testutils.TestGetManagerClient(bkev1beta1.AddToScheme)
 
 	bkeLog := bkev1beta1.NewBKELogger(initLog, initMgr.GetEventRecorderFor("bke-cluster"), initCluster)
@@ -311,13 +326,18 @@ func init() {
 
 	gpuFilePath := filepath.Join(constant.K8sManifestsDir, gpuAddon.Name, gpuAddon.Version)
 	if _, err := os.Stat(gpuFilePath); os.IsNotExist(err) {
-		os.MkdirAll(gpuFilePath, 0644)
+		err := os.MkdirAll(gpuFilePath, initPerm)
+		if err != nil {
+			fmt.Println(err)
+		}
 	}
 
 	gpuYamlFile := filepath.Join(gpuFilePath, fmt.Sprintf("%s.yaml", gpuAddon.Name))
 
-	os.WriteFile(gpuYamlFile, []byte(gpuYaml), 0644)
-
+	err := os.WriteFile(gpuYamlFile, []byte(gpuYaml), initPerm)
+	if err != nil {
+		fmt.Println(err)
+	}
 }
 func TestKube(t *testing.T) {
 	t.Run("AddonRecorder", func(t *testing.T) {
@@ -336,11 +356,12 @@ func TestKube(t *testing.T) {
 
 	t.Run("Task", func(t *testing.T) {
 		name := "test"
+		timeOut := 10 * time.Second
 		filePath := filepath.Join(os.TempDir(), "ut_cluster_api_provider_bke")
 		p := map[string]interface{}{}
 		tk := NewTask(name, filePath, p)
 
-		tk.SetWaiter(false, 10*time.Second, 10*time.Second)
+		tk.SetWaiter(false, timeOut, timeOut)
 
 		repo := "harbor.openfuyao.com/openfuyao"
 		tk.AddRepo(repo)
@@ -357,7 +378,10 @@ func TestKube(t *testing.T) {
 
 		key := fmt.Sprintf("%s/%s", initCluster.GetNamespace(), initCluster.GetName())
 		bkemetrics.MetricRegister.Register(key)
-		err := initClient.InstallAddon(initCluster, &bkeaddon.AddonTransfer{Addon: &gpuAddon, Operate: bkeaddon.CreateAddon}, nil)
+		err := initClient.InstallAddon(initCluster, &bkeaddon.AddonTransfer{
+			Addon:   &gpuAddon,
+			Operate: bkeaddon.CreateAddon,
+		}, nil)
 		if err != nil {
 			t.Skip(err)
 		}

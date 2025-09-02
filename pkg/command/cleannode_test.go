@@ -39,9 +39,5 @@ func TestCommandCleanNode(t *testing.T) {
 		if err := rs.New(); err != nil {
 			t.Error(err)
 		}
-
-		/*if err, _, _ := rs.Wait(); err != nil {
-			t.Error(err)
-		}*/
 	})
 }

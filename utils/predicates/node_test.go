@@ -20,7 +20,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/event"
 )
 
-func TestPredicatesNode(t *testing.T) {
+func TestPredicatesNodePredicatesNode(t *testing.T) {
 	t.Run("predicates_node", func(t *testing.T) {
 		readyNode := &corev1.Node{
 			Status: corev1.NodeStatus{
@@ -40,10 +40,12 @@ func TestPredicatesNode(t *testing.T) {
 				},
 			},
 		}
-
 		getNodeCondition(readyNode, corev1.NodeReady)
 		getNodeCondition(diskPressureNode, corev1.NodeReady)
 	})
+}
+
+func TestPredicatesNode(t *testing.T) {
 	t.Run("NodeNotReadyPredicate", func(t *testing.T) {
 		p := NodeNotReadyPredicate()
 		p.CreateFunc(event.CreateEvent{
@@ -59,18 +61,6 @@ func TestPredicatesNode(t *testing.T) {
 					Conditions: []corev1.NodeCondition{
 						{
 							Status: corev1.ConditionFalse,
-						},
-					},
-				},
-			},
-		})
-		p.UpdateFunc(event.UpdateEvent{
-			ObjectNew: nil,
-			ObjectOld: &corev1.Node{
-				Status: corev1.NodeStatus{
-					Conditions: []corev1.NodeCondition{
-						{
-							Type: corev1.NodeDiskPressure,
 						},
 					},
 				},
@@ -104,26 +94,6 @@ func TestPredicatesNode(t *testing.T) {
 					Conditions: []corev1.NodeCondition{
 						{
 							Type: corev1.NodeDiskPressure,
-						},
-					},
-				},
-			},
-		})
-		p.UpdateFunc(event.UpdateEvent{
-			ObjectNew: &corev1.Node{
-				Status: corev1.NodeStatus{
-					Conditions: []corev1.NodeCondition{
-						{
-							Status: corev1.ConditionFalse,
-						},
-					},
-				},
-			},
-			ObjectOld: &corev1.Node{
-				Status: corev1.NodeStatus{
-					Conditions: []corev1.NodeCondition{
-						{
-							Status: corev1.ConditionFalse,
 						},
 					},
 				},

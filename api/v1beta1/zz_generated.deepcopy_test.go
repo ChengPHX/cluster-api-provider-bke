@@ -17,7 +17,7 @@ import (
 	"testing"
 )
 
-func TestDeepcopy(t *testing.T) {
+func TestDeepcopyBkeCluster(t *testing.T) {
 	t.Run("BkeCluster", func(t *testing.T) {
 		var bkeCluster = BKECluster{}
 		bkeCluster.DeepCopy()
@@ -32,6 +32,9 @@ func TestDeepcopy(t *testing.T) {
 		bkeClusterList.DeepCopyObject()
 		bkeClusterList.DeepCopyInto(bkeClusterListOut)
 	})
+}
+
+func TestDeepcopyBKEClusterTemplate(t *testing.T) {
 
 	t.Run("BKEClusterTemplate", func(t *testing.T) {
 		var bkeClusterTemplate = BKEClusterTemplate{}
@@ -47,6 +50,8 @@ func TestDeepcopy(t *testing.T) {
 		bkeClusterTemplateList.DeepCopyObject()
 		bkeClusterTemplateList.DeepCopyInto(bkeClusterTemplateListOut)
 	})
+}
+func TestDeepcopyBKEClusterTemplateResource(t *testing.T) {
 
 	t.Run("BKEClusterTemplateResource", func(t *testing.T) {
 		var bkeClusterTemplateResource = BKEClusterTemplateResource{}
@@ -55,6 +60,8 @@ func TestDeepcopy(t *testing.T) {
 		bkeClusterTemplateResourceOut := &BKEClusterTemplateResource{}
 		bkeClusterTemplateResource.DeepCopyInto(bkeClusterTemplateResourceOut)
 	})
+}
+func TestDeepcopyBKEClusterTemplateSpec(t *testing.T) {
 
 	t.Run("BKEClusterTemplateSpec", func(t *testing.T) {
 		var bkeClusterTemplateSpec = BKEClusterTemplateSpec{}
@@ -63,6 +70,8 @@ func TestDeepcopy(t *testing.T) {
 		bkeClusterTemplateSpecOut := &BKEClusterTemplateSpec{}
 		bkeClusterTemplateSpec.DeepCopyInto(bkeClusterTemplateSpecOut)
 	})
+}
+func TestDeepcopyBKEMachine(t *testing.T) {
 
 	t.Run("BKEMachine", func(t *testing.T) {
 		var bkeMachine = BKEMachine{}
@@ -79,7 +88,8 @@ func TestDeepcopy(t *testing.T) {
 		bkeMachineListOut := &BKEMachineList{}
 		bkeMachineList.DeepCopyInto(bkeMachineListOut)
 	})
-
+}
+func TestDeepcopyBKEMachineSpec(t *testing.T) {
 	t.Run("BKEMachineSpec", func(t *testing.T) {
 		var bkeMachineSpec = BKEMachineSpec{}
 		bkeMachineSpec.DeepCopy()
@@ -87,6 +97,8 @@ func TestDeepcopy(t *testing.T) {
 		bkeMachineOut := &BKEMachineSpec{}
 		bkeMachineSpec.DeepCopyInto(bkeMachineOut)
 	})
+}
+func TestDeepcopyBKEMachineStatus(t *testing.T) {
 	t.Run("BKEMachineStatus", func(t *testing.T) {
 		var bkeMachineStatus = BKEMachineStatus{}
 		bkeMachineStatus.DeepCopy()
@@ -94,6 +106,9 @@ func TestDeepcopy(t *testing.T) {
 		bkeMbkeMachineStatusOut := &BKEMachineStatus{}
 		bkeMachineStatus.DeepCopyInto(bkeMbkeMachineStatusOut)
 	})
+}
+
+func TestDeepcopyBKEMachineTemplate(t *testing.T) {
 	t.Run("BKEMachineTemplate", func(t *testing.T) {
 		var bkeMachineTemplate = BKEMachineTemplate{}
 		bkeMachineTemplate.DeepCopy()
@@ -109,6 +124,9 @@ func TestDeepcopy(t *testing.T) {
 		bkeMachineTemplateListOut := &BKEMachineTemplateList{}
 		bkeMachineTemplateList.DeepCopyInto(bkeMachineTemplateListOut)
 	})
+}
+func TestDeepcopyBKEMachineTemplateResource(t *testing.T) {
+
 	t.Run("BKEMachineTemplateResource", func(t *testing.T) {
 		var bkeMachineTemplateResource = BKEMachineTemplateResource{}
 		bkeMachineTemplateResource.DeepCopy()
@@ -116,6 +134,8 @@ func TestDeepcopy(t *testing.T) {
 		bkeMachineTemplateResourceOut := &BKEMachineTemplateResource{}
 		bkeMachineTemplateResource.DeepCopyInto(bkeMachineTemplateResourceOut)
 	})
+}
+func TestDeepcopyBKEMachineTemplateSpec(t *testing.T) {
 	t.Run("BKEMachineTemplateSpec", func(t *testing.T) {
 		var bkeMachineTemplateSpec = BKEMachineTemplateSpec{}
 		bkeMachineTemplateSpec.DeepCopy()
@@ -123,6 +143,8 @@ func TestDeepcopy(t *testing.T) {
 		bkeMachineTemplateSpecOut := &BKEMachineTemplateSpec{}
 		bkeMachineTemplateSpec.DeepCopyInto(bkeMachineTemplateSpecOut)
 	})
+}
+func TestDeepcopyMachineAddress(t *testing.T) {
 	t.Run("MachineAddress", func(t *testing.T) {
 		var bkeMachineAddress = MachineAddress{}
 		bkeMachineAddress.DeepCopy()

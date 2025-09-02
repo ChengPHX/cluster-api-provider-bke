@@ -70,10 +70,10 @@ func TestCollector(t *testing.T) {
 
 		if _, err1, err2 := ctor.Collect(); err1 != nil || err2 != nil {
 			if len(err1) > 0 {
-				//t.Error(err1)
+				t.Log(err1)
 			}
 			if len(err2) > 0 {
-				//t.Error(err2)
+				t.Log(err2)
 			}
 		}
 	})

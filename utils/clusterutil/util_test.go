@@ -24,7 +24,10 @@ import (
 )
 
 func TestClusterutil(t *testing.T) {
-	hostName, _ := os.Hostname()
+	hostName, err := os.Hostname()
+	if err != nil {
+		t.Log(err)
+	}
 	t.Run("AvailableLoadBalancerEndPoint", func(t *testing.T) {
 		endPoint := confv1beta1.APIEndpoint{
 			Host: hostName,

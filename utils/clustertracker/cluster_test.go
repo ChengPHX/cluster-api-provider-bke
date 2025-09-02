@@ -28,7 +28,7 @@ import (
 func TestClusterTrackerCluster(t *testing.T) {
 	t.Run("Cluster", func(t *testing.T) {
 
-		os.Setenv("KUBERNETES_MASTER", "dd")
+		err := os.Setenv("KUBERNETES_MASTER", "dd")
 		name := "bke-config-kubeconfig"
 		byteKey := []byte(`{
   "apiVersion": "v1",
@@ -37,6 +37,9 @@ func TestClusterTrackerCluster(t *testing.T) {
     "name": "test"
   }
 }`)
+		if err != nil {
+			t.Log(err)
+		}
 		cm := v12.Secret{
 			ObjectMeta: v1.ObjectMeta{
 				Name:      name,
@@ -54,7 +57,7 @@ func TestClusterTrackerCluster(t *testing.T) {
 
 		cxt := context.Background()
 		if _, err := RESTConfig(cxt, name, mgr.GetAPIReader(), objectKey); err != nil {
-			//t.Error(err)
+			t.Log(err)
 		}
 	})
 }

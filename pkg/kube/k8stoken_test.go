@@ -19,7 +19,6 @@ import (
 
 func TestK8sToken(t *testing.T) {
 	t.Run("K8sToken", func(t *testing.T) {
-		//token := NewTokenGenerator(initCxt, initKubernetesClient)
 		token := NewTokenGenerator(initCxt, initKubernetesClient)
 
 		if _, err := token.LookupOrCreateToken(); err != nil {

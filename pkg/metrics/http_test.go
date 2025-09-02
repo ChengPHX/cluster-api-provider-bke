@@ -40,10 +40,13 @@ func TestHttp(t *testing.T) {
 			t.Error(err)
 		}
 
-		startTime := time.Now().Add(-10 * time.Hour)
-		startTimeStr := time.Now().Add(-10 * time.Hour).String()
-		endTime := time.Now().Add(-5 * time.Hour)
-		endTimeStr := time.Now().Add(-5 * time.Hour).String()
+		startCTime := -10 * time.Hour
+		endCTime := -5 * time.Hour
+
+		startTime := time.Now().Add(startCTime)
+		startTimeStr := time.Now().Add(startCTime).String()
+		endTime := time.Now().Add(endCTime)
+		endTimeStr := time.Now().Add(endCTime).String()
 		calculateTimeDifference(startTimeStr, endTimeStr)
 
 		metricsGather := map[string][]map[string]string{}

@@ -15,6 +15,7 @@ package phaseutil
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"testing"
 
@@ -36,7 +37,7 @@ import (
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/annotation"
 )
 
-var initHostName, _ = os.Hostname()
+var initHostName string
 var initCluster = &clusterv1beta1.Cluster{
 	ObjectMeta: metav1.ObjectMeta{
 		Name:      "test",
@@ -47,7 +48,6 @@ var initCluster = &clusterv1beta1.Cluster{
 		Annotations: map[string]string{
 			annotation.StatusRecordAnnotationKey: "true",
 		},
-		UID: types.UID(initHostName),
 	},
 	Spec: clusterv1beta1.ClusterSpec{
 		ControlPlaneRef: &corev1.ObjectReference{
@@ -147,6 +147,12 @@ var initMachine = &clusterv1beta1.Machine{
 }
 
 func init() {
+	initHostName, err := os.Hostname()
+	if err != nil {
+		fmt.Println(err)
+	}
+	initCluster.UID = types.UID(initHostName)
+	initBkeCluster.Status.NodesStatus[0].Node.IP = initHostName
 	providerId := "bke://test/ZXVyZWthLW1lc2guc2N0b21lc2guc3ZjLmNsdXN0ZXIubG9jYWw="
 	initMachine.Spec.ProviderID = &providerId
 	kcp := &v1beta1.KubeadmControlPlane{
@@ -187,9 +193,14 @@ func init() {
 			},
 		},
 	}
-	initClient, initScheme = testutils.TestGetRuntimeFakeClient([]func(*runtime.Scheme) error{bootstrapv1.AddToScheme, bkev1beta1.AddToScheme, agentv1beta1.AddToScheme, clusterv1beta1.AddToScheme, v1beta1.AddToScheme}, initBkeCluster, initCluster, initMachine, &initBkeMachine, kcp, deployment, machineConfig)
+	initClient, initScheme = testutils.TestGetRuntimeFakeClient([]func(*runtime.Scheme) error{
+		bootstrapv1.AddToScheme,
+		bkev1beta1.AddToScheme,
+		agentv1beta1.AddToScheme,
+		clusterv1beta1.AddToScheme,
+		v1beta1.AddToScheme,
+	}, initBkeCluster, initCluster, initMachine, &initBkeMachine, kcp, deployment, machineConfig)
 	initMgr, _ = testutils.TestGetManagerClient(bkev1beta1.AddToScheme)
-	//initDynamic = testutils.TestGetSimpleDynamicClientWithCustomListKinds()
 }
 
 func TestPhaseUtilAddon(t *testing.T) {

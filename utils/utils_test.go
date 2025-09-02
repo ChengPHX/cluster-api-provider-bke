@@ -11,6 +11,7 @@
  * See the Mulan PSL v2 for more details.
  *
  */
+
 package utils
 
 import (
@@ -20,7 +21,7 @@ import (
 	"time"
 
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	
+
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 )
 
@@ -57,7 +58,8 @@ func TestUtils(t *testing.T) {
 		DeepCopy(bkeCluster)
 	})
 	t.Run("GroupRun", func(t *testing.T) {
-		GroupRun(2, func(m map[interface{}]error) {
+		thread := 2
+		GroupRun(thread, func(m map[interface{}]error) {
 			fmt.Println(m)
 		}, func(i interface{}) error {
 			return nil
@@ -82,7 +84,9 @@ func TestUtils(t *testing.T) {
 		CommonPrefixOfTwo("this", "is")
 	})
 	t.Run("min", func(t *testing.T) {
-		min(50, 100)
+		a := 50
+		b := 100
+		min(a, b)
 	})
 	t.Run("RemoveDuplicateElement", func(t *testing.T) {
 		RemoveDuplicateElement(strs)
@@ -107,6 +111,8 @@ func TestUtils(t *testing.T) {
 		TimeFormat(time.Now())
 	})
 	t.Run("Random", func(t *testing.T) {
-		Random(1, 100)
+		min := 1
+		max := 100
+		Random(min, max)
 	})
 }

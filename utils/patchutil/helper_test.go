@@ -21,8 +21,8 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestPatchutil(t *testing.T) {
-	t.Run("predicates_patchutil_diff", func(t *testing.T) {
+func TestPatchutilPredicatesPatchutilDiff(t *testing.T) {
+	t.Run("predicatesPatchutilDiff", func(t *testing.T) {
 		type testStruct struct {
 			Name string `json:"name"`
 			Age  int    `json:"age"`
@@ -71,7 +71,8 @@ func TestPatchutil(t *testing.T) {
 			})
 		}
 	})
-
+}
+func TestPatchutilPredicatesPatchutilGetDiffPath(t *testing.T) {
 	t.Run("predicates_patchutil_getDiffPath", func(t *testing.T) {
 		pcontent := "/name"
 		var opPath json.RawMessage = []byte(`"/name"`)
