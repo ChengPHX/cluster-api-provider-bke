@@ -14,9 +14,10 @@
 package predicates
 
 import (
+	"testing"
+
 	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
-	"testing"
 )
 
 func TestPredicatesUtil(t *testing.T) {

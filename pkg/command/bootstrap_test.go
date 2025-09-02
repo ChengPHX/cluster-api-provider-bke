@@ -14,11 +14,12 @@
 package command
 
 import (
+	"testing"
+
 	"gopkg.openfuyao.cn/bkeagent/api/v1beta1"
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
-	"testing"
 )
 
 func TestCommandBootstrap(t *testing.T) {

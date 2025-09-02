@@ -14,6 +14,8 @@
 package deploymentutil
 
 import (
+	"testing"
+
 	"github.com/pkg/errors"
 	"gopkg.openfuyao.cn/bkeagent/testutils"
 	apps "k8s.io/api/apps/v1"
@@ -21,7 +23,6 @@ import (
 	v12 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	intstrutil "k8s.io/apimachinery/pkg/util/intstr"
-	"testing"
 )
 
 func TestDeploymentutil(t *testing.T) {

@@ -14,9 +14,10 @@
 package kube
 
 import (
+	"testing"
+
 	corev1 "k8s.io/api/core/v1"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"testing"
 )
 
 var initPod = []corev1.Pod{

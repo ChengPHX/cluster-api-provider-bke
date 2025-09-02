@@ -15,6 +15,8 @@ package webhooks
 
 import (
 	"context"
+	"testing"
+
 	"gopkg.openfuyao.cn/bkecommon"
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
@@ -24,7 +26,6 @@ import (
 	v12 "k8s.io/api/core/v1"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	ctrl "sigs.k8s.io/controller-runtime"
-	"testing"
 )
 
 func TestWebhooks(t *testing.T) {
@@ -33,7 +34,6 @@ func TestWebhooks(t *testing.T) {
 		ip := "127.0.0.1"
 		ip1 := "127.0.0.2"
 		ip2 := "127.0.0.3"
-		password := "127.0.0.1"
 		port := int32(123)
 		portStr := "6443"
 
@@ -101,22 +101,19 @@ func TestWebhooks(t *testing.T) {
 					},
 					Nodes: []confv1beta1.Node{
 						{
-							IP:       ip,
-							Password: password,
+							IP: ip,
 							Role: []string{
 								bkenode.MasterNodeRole,
 							},
 						},
 						{
-							IP:       ip1,
-							Password: password,
+							IP: ip1,
 							Role: []string{
 								bkenode.EtcdNodeRole,
 							},
 						},
 						{
-							IP:       ip2,
-							Password: password,
+							IP: ip2,
 							Role: []string{
 								bkenode.WorkerNodeRole,
 							},

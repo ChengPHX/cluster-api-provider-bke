@@ -15,12 +15,13 @@ package clustertracker
 
 import (
 	"context"
+	"os"
+	"testing"
+
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 	v12 "k8s.io/api/core/v1"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"os"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-	"testing"
 )
 
 func TestClusterTrackerCluster(t *testing.T) {

@@ -14,11 +14,12 @@
 package scriptshelper
 
 import (
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
 )
 
 func TestHelper(t *testing.T) {

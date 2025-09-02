@@ -12,36 +12,3 @@
  *
  */
 package phaseutil
-
-/*
-import (
-	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
-	bkessh "gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/remote"
-	"testing"
-)
-
-func TestPhaseUtilAgent(t *testing.T) {
-	t.Run("Agent", func(t *testing.T) {
-
-		if err, _, _ := PingBKEAgent(initCxt, initClient, initScheme, initBkeCluster); err != nil {
-			t.Error(err)
-		}
-
-		PushAgent([]bkessh.Host{}, []byte(""), "cn.pool.ntp.org:123")
-
-		cmdId := "command_id"
-		GetCommandStdOut(&agentv1beta1.Command{
-			Status: map[string]*agentv1beta1.CommandStatus{
-				"echo": &agentv1beta1.CommandStatus{
-					Conditions: []*agentv1beta1.Condition{
-						{
-							ID:     cmdId,
-							StdOut: []string{"echo"},
-						},
-					},
-				},
-			},
-		}, cmdId)
-	})
-}
-*/

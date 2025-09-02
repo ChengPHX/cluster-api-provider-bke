@@ -16,6 +16,11 @@ package kube
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
 	"go.etcd.io/etcd/server/v3/embed"
 	bkeaddon "gopkg.openfuyao.cn/bkecommon/cluster/addon"
 	"gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
@@ -37,10 +42,6 @@ import (
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/kubernetes/fake"
 	testing2 "k8s.io/client-go/testing"
-	"os"
-	"path/filepath"
-	"testing"
-	"time"
 )
 
 var initCluster = &bkev1beta1.BKECluster{

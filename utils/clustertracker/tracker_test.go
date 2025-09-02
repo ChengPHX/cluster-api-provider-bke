@@ -15,6 +15,9 @@ package clustertracker
 
 import (
 	"context"
+	"testing"
+	"time"
+
 	bkev1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
@@ -26,8 +29,6 @@ import (
 	"k8s.io/client-go/rest"
 	ctrl "sigs.k8s.io/controller-runtime"
 	client2 "sigs.k8s.io/controller-runtime/pkg/client"
-	"testing"
-	"time"
 )
 
 var initCluster = &bkev1beta1.BKECluster{

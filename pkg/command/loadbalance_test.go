@@ -14,11 +14,12 @@
 package command
 
 import (
+	"os"
+	"testing"
+
 	"gopkg.openfuyao.cn/bkeagent/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
-	"os"
-	"testing"
 )
 
 func TestCommandLoadbalance(t *testing.T) {

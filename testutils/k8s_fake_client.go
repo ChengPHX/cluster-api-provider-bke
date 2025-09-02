@@ -17,6 +17,8 @@ package testutils
 import (
 	"context"
 	"fmt"
+	"net/http"
+
 	"github.com/go-logr/logr"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/meta"
@@ -31,7 +33,6 @@ import (
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/record"
 	"k8s.io/klog/v2"
-	"net/http"
 	"sigs.k8s.io/controller-runtime/pkg/cache"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
@@ -67,7 +68,7 @@ func TestGetClientGoFakeClient(apiResources []*v1.APIResourceList) kubernetes.In
 		// 2. 获取 Discovery 接口并转换为 *fake.FakeDiscovery
 		fakeDiscovery, ok := clientset.Discovery().(*fake5.FakeDiscovery)
 		if !ok {
-			panic("Discovery() did not return *fake.FakeDiscovery")
+			fmt.Println("Discovery() did not return *fake.FakeDiscovery")
 		}
 		// 3. 注入 CRD API 资源数据
 		fakeDiscovery.Resources = apiResources
@@ -117,24 +118,6 @@ func TestGetManagerClient(addToScheme func(*runtime.Scheme) error, o ...client.O
 		scheme: scheme,
 		name:   "",
 	}
-	mgr.GetHTTPClient()
-	mgr.GetFieldIndexer()
-	mgr.GetEventRecorderFor("")
-	mgr.GetRESTMapper()
-	mgr.GetAPIReader()
-	mgr.GetLogger()
-	mgr.GetClient()
-	mgr.GetScheme()
-	mgr.GetCache()
-	mgr.GetClient()
-	mgr.GetControllerOptions()
-	mgr.GetWebhookServer()
-	mgr.GetName()
-	mgr.Add(nil)
-	mgr.Elected()
-	mgr.AddMetricsExtraHandler("", nil)
-	mgr.AddHealthzCheck("", nil)
-	mgr.AddReadyzCheck("", nil)
 	return mgr, scheme
 }
 

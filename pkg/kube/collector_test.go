@@ -14,12 +14,13 @@
 package kube
 
 import (
+	"os"
+	"testing"
+
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
 	corev1 "k8s.io/api/core/v1"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"os"
-	"testing"
 )
 
 var initNode = &corev1.Node{

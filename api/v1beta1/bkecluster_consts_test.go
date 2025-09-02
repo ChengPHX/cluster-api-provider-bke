@@ -14,9 +14,10 @@
 package v1beta1
 
 import (
+	"testing"
+
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
-	"testing"
 )
 
 func TestBkeClusterConsts(t *testing.T) {

@@ -15,9 +15,10 @@ package patchutil
 
 import (
 	"encoding/json"
+	"testing"
+
 	"github.com/evanphx/json-patch"
 	"github.com/stretchr/testify/assert"
-	"testing"
 )
 
 func TestPatchutil(t *testing.T) {

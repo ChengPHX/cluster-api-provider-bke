@@ -14,10 +14,11 @@
 package label
 
 import (
+	"testing"
+
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	v1 "k8s.io/api/core/v1"
 	v12 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"testing"
 )
 
 func TestLabel(t *testing.T) {

@@ -19,15 +19,5 @@ import (
 
 func TestPhaseUtilBocloud(t *testing.T) {
 	t.Run("Bocloud", func(t *testing.T) {
-		/*if err := DistributeKubeProxyKubeConfig(cxt, initClient, initBkeCluster, bkenode.Nodes{
-			{
-				Role: []string{},
-				IP:   initHostName,
-			},
-		}, &bkev1beta1.BKELogger{
-			Recorder: initMgr.GetEventRecorderFor("bke-cluster"),
-		}); err != nil {
-			t.Error(err)
-		}*/
 	})
 }

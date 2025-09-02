@@ -14,9 +14,10 @@
 package predicates
 
 import (
+	"testing"
+
 	"gopkg.openfuyao.cn/bkeagent/api/v1beta1"
 	"sigs.k8s.io/controller-runtime/pkg/event"
-	"testing"
 )
 
 func TestPredicatesCommand(t *testing.T) {
