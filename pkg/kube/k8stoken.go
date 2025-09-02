@@ -23,9 +23,7 @@ type Token struct {
 	Ctx                    context.Context
 }
 
-/*
- * new
- */
+// Used to generate a token structure
 func NewTokenGenerator(ctx context.Context, c kubernetes.Interface) *Token {
 	return &Token{
 		C:                      c,

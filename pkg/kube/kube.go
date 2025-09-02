@@ -189,7 +189,7 @@ func NewClientFromK8sToken(host, port, token string) (RemoteKubeClient, error) {
 	return NewClientFromRestConfig(context.Background(), config)
 }
 
-// client
+// Obtain access to the k8s client
 func (c *Client) KubeClient() (kubernetes.Interface, dynamic.Interface) {
 	return c.ClientSet, c.DynamicClient
 }

@@ -11,6 +11,7 @@
  * See the Mulan PSL v2 for more details.
  *
  */
+
 package phaseutil
 
 import (
@@ -156,7 +157,7 @@ func init() {
 	providerId := "bke://test/ZXVyZWthLW1lc2guc2N0b21lc2guc3ZjLmNsdXN0ZXIubG9jYWw="
 	initMachine.Spec.ProviderID = &providerId
 	initMgr, _ = testutils.TestGetManagerClient(bkev1beta1.AddToScheme)
-	
+
 	genClient()
 }
 
