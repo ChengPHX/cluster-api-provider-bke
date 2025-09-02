@@ -25,15 +25,16 @@ import (
 	client2 "sigs.k8s.io/controller-runtime/pkg/client"
 
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
+
+	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
 
-	bkev1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
-	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 )
 
-var initCluster = &bkev1beta1.BKECluster{
+var initCluster = &confv1beta1.BKECluster{
 	ObjectMeta: v12.ObjectMeta{
 		Name:      "bkecluster-sample",
 		Namespace: "kube-system",

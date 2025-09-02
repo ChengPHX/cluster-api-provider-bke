@@ -20,11 +20,10 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/rest"
-
+	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
+	
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
-
-	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
 )
 
 func TestContext(t *testing.T) {
