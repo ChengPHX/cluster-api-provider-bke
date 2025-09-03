@@ -27,9 +27,7 @@ import (
 
 var initAddonName = "test"
 var initBkeCluster = &bkev1beta1.BKECluster{
-	ObjectMeta: metav1.ObjectMeta{
-		Annotations: map[string]string{},
-	},
+	ObjectMeta: metav1.ObjectMeta{Annotations: map[string]string{}},
 	Spec: confv1beta1.BKEClusterSpec{
 		ClusterConfig: &confv1beta1.BKEConfig{
 			Cluster: confv1beta1.Cluster{

@@ -22,13 +22,11 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
+	commonv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 
-	commonv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
-
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
-
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 )
 
 var (

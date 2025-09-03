@@ -44,11 +44,7 @@ func TestStatusManager(t *testing.T) {
 		Spec: confv1beta1.BKEClusterSpec{
 			ClusterConfig: &confv1beta1.BKEConfig{
 				Nodes: []confv1beta1.Node{
-					{
-						Hostname: "localhost",
-						Port:     "1122",
-						Role:     role,
-					},
+					{Hostname: "localhost1", Port: "1122", Role: role},
 				},
 			},
 		},

@@ -11,7 +11,6 @@
  * See the Mulan PSL v2 for more details.
  *
  */
-
 package kube
 
 import (
@@ -22,7 +21,6 @@ import (
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
-	
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
 )
 
@@ -39,9 +37,7 @@ var initNode = &corev1.Node{
 			KernelVersion: "v1.29.1",
 		},
 		Addresses: []corev1.NodeAddress{
-			{
-				Address: "127.0.0.1",
-			},
+			{Address: "127.0.0.1"},
 		},
 		Conditions: []corev1.NodeCondition{
 			{
@@ -81,7 +77,6 @@ func TestCollector(t *testing.T) {
 	})
 
 	t.Run("CommandKeyWords", func(t *testing.T) {
-
 		cck := NewCertCommandKeyWords()
 		cck.certCommandExit("etcdComponentVolumeCertName", "etcd")
 		cck.certVolumeExit("etcdComponentVolumeCertName", "etcd")
