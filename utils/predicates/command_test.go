@@ -32,7 +32,7 @@ func TestPredicatesCommand(t *testing.T) {
 	})
 }
 func TestPredicatesCommandUpdateFunc1(t *testing.T) {
-	t.Run("UpdateFunc", func(t *testing.T) {
+	t.Run("CommandUpdateFunc1", func(t *testing.T) {
 		initCp.UpdateFunc(event.UpdateEvent{
 			ObjectOld: &v1beta1.Command{
 				Status: map[string]*v1beta1.CommandStatus{
@@ -49,7 +49,7 @@ func TestPredicatesCommandUpdateFunc1(t *testing.T) {
 	})
 }
 func TestPredicatesCommandUpdateFunc2(t *testing.T) {
-	t.Run("UpdateFunc", func(t *testing.T) {
+	t.Run("CommandUpdateFunc2", func(t *testing.T) {
 		initCp.UpdateFunc(event.UpdateEvent{
 			ObjectOld: &v1beta1.Command{
 				Status: map[string]*v1beta1.CommandStatus{
@@ -69,7 +69,7 @@ func TestPredicatesCommandUpdateFunc2(t *testing.T) {
 	})
 }
 func TestPredicatesCommandUpdateFunc3(t *testing.T) {
-	t.Run("UpdateFunc", func(t *testing.T) {
+	t.Run("CommandUpdateFunc3", func(t *testing.T) {
 		initCp.UpdateFunc(event.UpdateEvent{
 			ObjectOld: &v1beta1.Command{
 				Status: map[string]*v1beta1.CommandStatus{

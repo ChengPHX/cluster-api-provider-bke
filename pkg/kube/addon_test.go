@@ -37,13 +37,12 @@ import (
 	"gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	bkemetrics "gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/metrics"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
-
-	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 )
 
 var (
@@ -156,7 +155,7 @@ func addKubeControllerManagerPod(podList *corev1.PodList) {
 	podList.Items = append(podList.Items, corev1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "kube-controller-manager-localhost",
-			Namespace: initNamespace,
+			Namespace: initObjectMeta.Namespace,
 			Labels:    map[string]string{},
 			Annotations: map[string]string{
 				"bkeagent.bocloud.com/etcd.advertise-client-urls": embed.DefaultListenClientURLs,
@@ -168,7 +167,7 @@ func addKubeControllerManagerPod(podList *corev1.PodList) {
 	}, corev1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "kube-controller-manager-node1",
-			Namespace: initNamespace,
+			Namespace: initObjectMeta.Namespace,
 			Labels:    map[string]string{},
 			Annotations: map[string]string{
 				"bkeagent.bocloud.com/etcd.advertise-client-urls": embed.DefaultListenClientURLs,
@@ -184,7 +183,7 @@ func addKubeApiserverPod(podList *corev1.PodList) {
 	podList.Items = append(podList.Items, corev1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "kube-apiserver-node1",
-			Namespace: initNamespace,
+			Namespace: initObjectMeta.Namespace,
 			Labels:    map[string]string{},
 			Annotations: map[string]string{
 				"bkeagent.bocloud.com/etcd.advertise-client-urls": embed.DefaultListenClientURLs,
@@ -196,7 +195,7 @@ func addKubeApiserverPod(podList *corev1.PodList) {
 	}, corev1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "kube-apiserver-localhost",
-			Namespace: initNamespace,
+			Namespace: initObjectMeta.Namespace,
 			Labels:    map[string]string{},
 			Annotations: map[string]string{
 				"bkeagent.bocloud.com/etcd.advertise-client-urls": embed.DefaultListenClientURLs,
@@ -211,7 +210,7 @@ func addEtcdPod(podList *corev1.PodList) {
 	podList.Items = append(podList.Items, corev1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "etcd-localhost",
-			Namespace: initNamespace,
+			Namespace: initObjectMeta.Namespace,
 			Labels:    map[string]string{},
 			Annotations: map[string]string{
 				"bkeagent.bocloud.com/etcd.advertise-client-urls": embed.DefaultListenClientURLs,
@@ -226,7 +225,7 @@ func addKubeSchedulerPod(podList *corev1.PodList) {
 	podList.Items = append(podList.Items, corev1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "kube-scheduler-node1",
-			Namespace: initNamespace,
+			Namespace: initObjectMeta.Namespace,
 			Labels:    map[string]string{},
 			Annotations: map[string]string{
 				"bkeagent.bocloud.com/etcd.advertise-client-urls": embed.DefaultListenClientURLs,
@@ -294,7 +293,7 @@ func initGetSecretsFun() {
 			obj := &corev1.Secret{
 				ObjectMeta: v1.ObjectMeta{
 					Name:      "management-admin",
-					Namespace: initNamespace,
+					Namespace: initObjectMeta.Namespace,
 					Labels:    map[string]string{},
 				},
 				Data: map[string][]byte{
