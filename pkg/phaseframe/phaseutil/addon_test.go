@@ -122,17 +122,18 @@ var initScheme *runtime.Scheme
 var initMgr *testutils.BocloudFakeManager
 var initDynamic *dynamic.Interface
 var initCxt = context.Background()
-var initMachine = &clusterv1beta1.Machine{
-	ObjectMeta: metav1.ObjectMeta{
-		Name:      initCluster.Name,
-		Namespace: initCluster.Namespace,
-		Labels: map[string]string{
-			clusterv1beta1.ClusterNameLabel: initBkeCluster.Name,
-		},
-		Annotations: map[string]string{
-			annotation.StatusRecordAnnotationKey: "true",
-		},
+var initObjectMeta = metav1.ObjectMeta{
+	Name:      initCluster.Name,
+	Namespace: initCluster.Namespace,
+	Labels: map[string]string{
+		clusterv1beta1.ClusterNameLabel: initBkeCluster.Name,
 	},
+	Annotations: map[string]string{
+		annotation.StatusRecordAnnotationKey: "true",
+	},
+}
+var initMachine = &clusterv1beta1.Machine{
+	ObjectMeta: initObjectMeta,
 	Spec: clusterv1beta1.MachineSpec{
 		Bootstrap: clusterv1beta1.Bootstrap{
 			ConfigRef: &corev1.ObjectReference{},
@@ -166,16 +167,7 @@ func genClient() {
 		},
 	}
 	machineConfig := &bootstrapv1.KubeadmConfig{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      initCluster.Name,
-			Namespace: initCluster.Namespace,
-			Labels: map[string]string{
-				clusterv1beta1.ClusterNameLabel: initBkeCluster.Name,
-			},
-			Annotations: map[string]string{
-				annotation.StatusRecordAnnotationKey: "true",
-			},
-		},
+		ObjectMeta: initObjectMeta,
 	}
 	deployment := &clusterv1beta1.MachineDeployment{
 		ObjectMeta: metav1.ObjectMeta{

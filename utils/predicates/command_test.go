@@ -23,6 +23,23 @@ import (
 
 var initCp = CommandUpdateCompleted()
 var initCs = &v1beta1.CommandStatus{}
+var initUe = event.UpdateEvent{
+	ObjectOld: &v1beta1.Command{
+		Status: map[string]*v1beta1.CommandStatus{
+			"abc": initCs,
+			"ef":  initCs,
+		},
+	},
+	ObjectNew: &v1beta1.Command{
+		Spec: v1beta1.CommandSpec{
+			NodeName: "test",
+		},
+		Status: map[string]*v1beta1.CommandStatus{
+			"abc": initCs,
+			"ef":  initCs,
+		},
+	},
+}
 
 func TestPredicatesCommand(t *testing.T) {
 	t.Run("predicates_command", func(t *testing.T) {
@@ -50,42 +67,11 @@ func TestPredicatesCommandUpdateFunc1(t *testing.T) {
 }
 func TestPredicatesCommandUpdateFunc2(t *testing.T) {
 	t.Run("CommandUpdateFunc2", func(t *testing.T) {
-		initCp.UpdateFunc(event.UpdateEvent{
-			ObjectOld: &v1beta1.Command{
-				Status: map[string]*v1beta1.CommandStatus{
-					"abc": initCs,
-					"ef":  initCs,
-				},
-			},
-			ObjectNew: &v1beta1.Command{
-				Spec: v1beta1.CommandSpec{
-					NodeName: "test",
-				},
-				Status: map[string]*v1beta1.CommandStatus{
-					"abc": initCs,
-				},
-			},
-		})
+		initCp.UpdateFunc(initUe)
 	})
 }
 func TestPredicatesCommandUpdateFunc3(t *testing.T) {
 	t.Run("CommandUpdateFunc3", func(t *testing.T) {
-		initCp.UpdateFunc(event.UpdateEvent{
-			ObjectOld: &v1beta1.Command{
-				Status: map[string]*v1beta1.CommandStatus{
-					"abc": initCs,
-					"ef":  initCs,
-				},
-			},
-			ObjectNew: &v1beta1.Command{
-				Spec: v1beta1.CommandSpec{
-					NodeName: "test",
-				},
-				Status: map[string]*v1beta1.CommandStatus{
-					"abc": initCs,
-					"ef":  initCs,
-				},
-			},
-		})
+		initCp.UpdateFunc(initUe)
 	})
 }

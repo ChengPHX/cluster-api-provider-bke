@@ -41,7 +41,7 @@ var (
 				Nodes: []bkecommonv1beta1.Node{
 					{
 						Hostname: "cluster",
-						Port:     "22",
+						Port:     "1122",
 						Role: []string{
 							bkenode.MasterWorkerNodeRole,
 							bkenode.EtcdNodeRole,

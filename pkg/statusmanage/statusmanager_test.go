@@ -46,7 +46,7 @@ func TestStatusManager(t *testing.T) {
 				Nodes: []confv1beta1.Node{
 					{
 						Hostname: "localhost",
-						Port:     "22",
+						Port:     "1122",
 						Role:     role,
 					},
 				},

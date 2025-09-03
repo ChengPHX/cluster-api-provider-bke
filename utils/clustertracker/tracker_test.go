@@ -31,10 +31,12 @@ import (
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
 )
 
+var initBkeClusterNamespace = "kube-system"
+var initNodePort = "6443"
 var initCluster = &confv1beta1.BKECluster{
 	ObjectMeta: v12.ObjectMeta{
 		Name:      "bkecluster-sample",
-		Namespace: "kube-system",
+		Namespace: initBkeClusterNamespace,
 	},
 	Spec: confv1beta1.BKEClusterSpec{
 		ClusterConfig: &confv1beta1.BKEConfig{
@@ -51,7 +53,7 @@ var initCluster = &confv1beta1.BKECluster{
 				{
 					Role:     []string{bkenode.MasterWorkerNodeRole},
 					IP:       "localhost",
-					Port:     "6443",
+					Port:     initNodePort,
 					Username: "root",
 					Password: "root#11",
 				},
