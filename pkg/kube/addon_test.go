@@ -37,12 +37,12 @@ import (
 	"gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 
-	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	bkemetrics "gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/metrics"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 )
 
 var initGpuYaml = `apiVersion: bke.bocloud.com/v1beta1
