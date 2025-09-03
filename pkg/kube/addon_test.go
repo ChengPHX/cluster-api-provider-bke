@@ -42,7 +42,6 @@ import (
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
 
 	"gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
-	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 )
 
@@ -58,7 +57,7 @@ var (
 
 	initCluster = &bkev1beta1.BKECluster{
 		ObjectMeta: initObjectMeta,
-		Spec: confv1beta1.BKEClusterSpec{
+		Spec: v1beta1.BKEClusterSpec{
 			ClusterConfig: &v1beta1.BKEConfig{
 				Cluster: v1beta1.Cluster{
 					ImageRepo: v1beta1.Repo{

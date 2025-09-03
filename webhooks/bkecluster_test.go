@@ -24,11 +24,12 @@ import (
 
 	"gopkg.openfuyao.cn/bkecommon"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
+
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
-	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 )
 
 var (
@@ -38,9 +39,9 @@ var (
 	initIp2        = "127.0.0.3"
 	initPort       = int32(123)
 	initPortStr    = "6443"
-	initBkeCluster = &bkev1beta1.BKECluster{
+	initBkeCluster = &v1beta1.BKECluster{
 		Status: confv1beta1.BKEClusterStatus{
-			ClusterHealthState: bkev1beta1.Healthy,
+			ClusterHealthState: v1beta1.Healthy,
 		},
 		ObjectMeta: v1.ObjectMeta{
 			Annotations: map[string]string{
