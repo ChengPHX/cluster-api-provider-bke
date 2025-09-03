@@ -18,19 +18,21 @@ import (
 	"context"
 	"testing"
 
-	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
-	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
-	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+
+	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
+
+	commonv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 )
 
 var (
 	bn = bkeNodes{
 		spec:   bkenode.Nodes{{}},
-		status: confv1beta1.NodesStates{},
+		status: commonv1beta1.NodesStates{},
 	}
 	cxt        = context.Background()
 	bkeCluster = &bkev1beta1.BKECluster{
@@ -38,17 +40,17 @@ var (
 			Name:      "bke-cluster",
 			Namespace: "kube-system",
 		},
-		Spec: confv1beta1.BKEClusterSpec{
-			ClusterConfig: &confv1beta1.BKEConfig{
-				Cluster: confv1beta1.Cluster{
-					ImageRepo: confv1beta1.Repo{
+		Spec: commonv1beta1.BKEClusterSpec{
+			ClusterConfig: &commonv1beta1.BKEConfig{
+				Cluster: commonv1beta1.Cluster{
+					ImageRepo: commonv1beta1.Repo{
 						Domain: "deploy.bocloud.k8s",
 						Port:   "40443",
 						Prefix: "kubernetes",
 					},
 					KubernetesVersion: "v1.23.17",
 				},
-				Nodes: []confv1beta1.Node{
+				Nodes: []commonv1beta1.Node{
 					{
 						Hostname: "cluster",
 						Port:     "22",
@@ -106,8 +108,8 @@ func TestMergeClusterDeleteCombinedBKECluster(t *testing.T) {
 }
 func TestMergeClusterDeduplicatePhaseStatus(t *testing.T) {
 	t.Run("DeduplicatePhaseStatus", func(t *testing.T) {
-		ph := confv1beta1.PhaseStatus{
-			{Name: confv1beta1.BKEClusterPhase("asdf")},
+		ph := commonv1beta1.PhaseStatus{
+			{Name: commonv1beta1.BKEClusterPhase("asdf")},
 		}
 		deduplicatePhaseStatus(ph)
 		getLastFailedEnsureClusterIndices(ph, 1)

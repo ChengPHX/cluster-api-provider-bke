@@ -17,27 +17,28 @@ package condition
 import (
 	"testing"
 
-	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+	bkecommonv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 )
 
 var (
-	addonName = "test"
-	cluster   = &bkev1beta1.BKECluster{
-		Spec: confv1beta1.BKEClusterSpec{
-			ClusterConfig: &confv1beta1.BKEConfig{
-				Cluster: confv1beta1.Cluster{
-					ImageRepo: confv1beta1.Repo{
+	addonName     = "test"
+	imageRepoPort = "40443"
+	cluster       = &bkev1beta1.BKECluster{
+		Spec: bkecommonv1beta1.BKEClusterSpec{
+			ClusterConfig: &bkecommonv1beta1.BKEConfig{
+				Cluster: bkecommonv1beta1.Cluster{
+					ImageRepo: bkecommonv1beta1.Repo{
 						Domain: "deploy.bocloud.k8s",
 						//Ip:     "10.10.21.61",
-						Port:   "40443",
+						Port:   imageRepoPort,
 						Prefix: "kubernetes",
 					},
 					KubernetesVersion: "v1.23.17",
 				},
-				Nodes: []confv1beta1.Node{
+				Nodes: []bkecommonv1beta1.Node{
 					{
 						Hostname: "cluster",
 						Port:     "22",
@@ -51,8 +52,8 @@ var (
 				CustomExtra: nil,
 			},
 		},
-		Status: confv1beta1.BKEClusterStatus{
-			Conditions: []confv1beta1.ClusterCondition{
+		Status: bkecommonv1beta1.BKEClusterStatus{
+			Conditions: []bkecommonv1beta1.ClusterCondition{
 				{
 					Type:      bkev1beta1.ClusterAddonCondition,
 					AddonName: addonName,
@@ -61,7 +62,7 @@ var (
 		},
 	}
 	cct    = bkev1beta1.ClusterAddonCondition
-	cs     = confv1beta1.ConditionStatus("complate")
+	cs     = bkecommonv1beta1.ConditionStatus("complate")
 	reason = ""
 )
 
