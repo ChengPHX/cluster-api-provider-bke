@@ -22,6 +22,9 @@ import (
 	"time"
 
 	"go.etcd.io/etcd/server/v3/embed"
+	bkeaddon "gopkg.openfuyao.cn/bkecommon/cluster/addon"
+	"gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -33,16 +36,12 @@ import (
 	"k8s.io/client-go/kubernetes/fake"
 	testing2 "k8s.io/client-go/testing"
 
-	bkeaddon "gopkg.openfuyao.cn/bkecommon/cluster/addon"
-	"gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
-	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
-
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	bkemetrics "gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/metrics"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
-	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 )
 
 var initGpuYaml = `apiVersion: bke.bocloud.com/v1beta1
