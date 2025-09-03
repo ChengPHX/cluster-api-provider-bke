@@ -68,7 +68,6 @@ var (
 				Cluster: v1beta1.Cluster{
 					ImageRepo: v1beta1.Repo{
 						Domain: "deploy.bocloud.k8s",
-						//Ip:     "172.28.8.237",
 						Port:   "40443",
 						Prefix: "kubernetes",
 					},

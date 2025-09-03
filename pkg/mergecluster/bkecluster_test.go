@@ -18,15 +18,14 @@ import (
 	"context"
 	"testing"
 
+	commonv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	commonv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
-	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
-
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 )
 
 var (
@@ -60,8 +59,8 @@ var (
 			},
 		},
 	}
+	initClient client.Client
 )
-var initClient client.Client
 
 func init() {
 	initClient, _ = testutils.TestGetRuntimeFakeClient(

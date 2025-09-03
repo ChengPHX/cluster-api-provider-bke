@@ -16,14 +16,13 @@ package clusterutil
 import (
 	"testing"
 
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-
 	"gopkg.openfuyao.cn/bkecommon"
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/annotation"
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/annotation"
 )
 
 var initAddonName = "test"
