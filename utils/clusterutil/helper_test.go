@@ -16,41 +16,39 @@ package clusterutil
 import (
 	"testing"
 
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
 	"gopkg.openfuyao.cn/bkecommon"
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/annotation"
 )
 
 var initAddonName = "test"
-var initBkeCluster = &bkev1beta1.BKECluster{
-	ObjectMeta: metav1.ObjectMeta{Annotations: map[string]string{}},
-	Spec: confv1beta1.BKEClusterSpec{
-		ClusterConfig: &confv1beta1.BKEConfig{
-			Cluster: confv1beta1.Cluster{
-				ImageRepo: confv1beta1.Repo{
-					Domain: "deploy.bocloud.k8s",
-					//Ip:     "10.10.21.61",
-					Port:   "40443",
-					Prefix: "kubernetes",
-				},
-				KubernetesVersion: "v1.23.17",
+var initBkeClusterSpec = confv1beta1.BKEClusterSpec{
+	ClusterConfig: &confv1beta1.BKEConfig{
+		Cluster: confv1beta1.Cluster{
+			ImageRepo: confv1beta1.Repo{
+				Domain: "deploy.bocloud.k8s",
+				Port:   "6443",
+				Prefix: "kubernetes",
 			},
-			Nodes: []confv1beta1.Node{
-				{
-					Hostname: "cluster",
-					Port:     "22",
-					Role: []string{
-						bkenode.MasterWorkerNodeRole,
-						bkenode.EtcdNodeRole,
-					},
-				},
+			KubernetesVersion: "v1.23.17",
+		},
+		Nodes: []confv1beta1.Node{
+			{
+				Hostname: "cluster",
+				Port:     "1122",
+				Role:     []string{bkenode.MasterWorkerNodeRole, bkenode.EtcdNodeRole},
 			},
 		},
 	},
+}
+var initBkeCluster = &bkev1beta1.BKECluster{
+	ObjectMeta: metav1.ObjectMeta{Annotations: map[string]string{}},
+	Spec:       initBkeClusterSpec,
 	Status: confv1beta1.BKEClusterStatus{
 		Conditions: []confv1beta1.ClusterCondition{
 			{

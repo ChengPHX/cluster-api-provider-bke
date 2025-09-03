@@ -17,10 +17,11 @@ import (
 	"testing"
 
 	"go.uber.org/zap"
-	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
-	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+
+	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
@@ -36,7 +37,6 @@ var initBkeCluster = &bkev1beta1.BKECluster{
 			Cluster: confv1beta1.Cluster{
 				ImageRepo: confv1beta1.Repo{
 					Domain: "deploy.bocloud.k8s",
-					//Ip:     "10.10.21.61",
 					Port:   "40443",
 					Prefix: "kubernetes",
 				},
