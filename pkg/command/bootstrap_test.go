@@ -18,9 +18,29 @@ import (
 
 	"gopkg.openfuyao.cn/bkeagent/api/v1beta1"
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+	"k8s.io/apimachinery/pkg/runtime"
+
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 )
+
+var initMgr *testutils.BocloudFakeManager
+var initScheme *runtime.Scheme
+var initRs BaseCommand
+var initCommandName = "command-echo"
+
+func init() {
+	initMgr, initScheme = testutils.TestGetManagerClient(v1beta1.AddToScheme, &v1beta1.Command{})
+	initRs = BaseCommand{
+		commandName: "test",
+		ClusterName: "bkecluster",
+		Unique:      true,
+		Client:      initMgr.GetClient(),
+		NameSpace:   "kube-system",
+		Scheme:      initScheme,
+		Command:     initCommand,
+	}
+}
 
 func TestCommandBootstrap(t *testing.T) {
 	t.Run("Bootstrap", func(t *testing.T) {
@@ -33,9 +53,8 @@ func TestCommandBootstrap(t *testing.T) {
 			},
 		}
 
-		mgr, scheme := testutils.TestGetManagerClient(v1beta1.AddToScheme, &v1beta1.Command{})
-		bs.Client = mgr.GetClient()
-		bs.Scheme = scheme
+		bs.Client = initMgr.GetClient()
+		bs.Scheme = initScheme
 		bs.NameSpace = "kube-system"
 
 		if err := bs.New(); err != nil {

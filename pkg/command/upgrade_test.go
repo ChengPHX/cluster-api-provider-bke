@@ -16,26 +16,19 @@ package command
 import (
 	"testing"
 
-	"gopkg.openfuyao.cn/bkeagent/api/v1beta1"
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 )
 
 func TestCommandUpgrade(t *testing.T) {
 	t.Run("Upgrade", func(t *testing.T) {
 
 		rs := Upgrade{
-			BKEConfig: "test",
+			BaseCommand: initRs,
+			BKEConfig:   "test",
 			Node: &confv1beta1.Node{
 				IP: "localhost",
 			},
 		}
-
-		mgr, scheme := testutils.TestGetManagerClient(v1beta1.AddToScheme, &v1beta1.Command{})
-		rs.Client = mgr.GetClient()
-		rs.Scheme = scheme
-		rs.NameSpace = "kube-system"
-		rs.Command = &v1beta1.Command{}
 
 		if err := rs.New(); err != nil {
 			t.Error(err)

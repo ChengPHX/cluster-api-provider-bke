@@ -11,34 +11,37 @@
  * See the Mulan PSL v2 for more details.
  *
  */
+
 package condition
 
 import (
 	"testing"
 
-	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+	bkecommonv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
+
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 )
 
-func TestCondition(t *testing.T) {
-	addonName := "test"
-	cluster := &bkev1beta1.BKECluster{
-		Spec: confv1beta1.BKEClusterSpec{
-			ClusterConfig: &confv1beta1.BKEConfig{
-				Cluster: confv1beta1.Cluster{
-					ImageRepo: confv1beta1.Repo{
+var (
+	addonName     = "test"
+	imageRepoPort = "40443"
+	cluster       = &bkev1beta1.BKECluster{
+		Spec: bkecommonv1beta1.BKEClusterSpec{
+			ClusterConfig: &bkecommonv1beta1.BKEConfig{
+				Cluster: bkecommonv1beta1.Cluster{
+					ImageRepo: bkecommonv1beta1.Repo{
 						Domain: "deploy.bocloud.k8s",
-						Ip:     "10.10.21.61",
-						Port:   "40443",
+						//Ip:     "10.10.21.61",
+						Port:   imageRepoPort,
 						Prefix: "kubernetes",
 					},
 					KubernetesVersion: "v1.23.17",
 				},
-				Nodes: []confv1beta1.Node{
+				Nodes: []bkecommonv1beta1.Node{
 					{
 						Hostname: "cluster",
-						Port:     "22",
+						Port:     "1122",
 						Role: []string{
 							bkenode.MasterWorkerNodeRole,
 							bkenode.EtcdNodeRole,
@@ -49,8 +52,8 @@ func TestCondition(t *testing.T) {
 				CustomExtra: nil,
 			},
 		},
-		Status: confv1beta1.BKEClusterStatus{
-			Conditions: []confv1beta1.ClusterCondition{
+		Status: bkecommonv1beta1.BKEClusterStatus{
+			Conditions: []bkecommonv1beta1.ClusterCondition{
 				{
 					Type:      bkev1beta1.ClusterAddonCondition,
 					AddonName: addonName,
@@ -58,22 +61,30 @@ func TestCondition(t *testing.T) {
 			},
 		},
 	}
-	cct := bkev1beta1.ClusterAddonCondition
-	cs := confv1beta1.ConditionStatus("complate")
-	reason := ""
-	message := ""
+	cct    = bkev1beta1.ClusterAddonCondition
+	cs     = bkecommonv1beta1.ConditionStatus("complate")
+	reason = ""
+)
+
+func TestConditionConditionMark(t *testing.T) {
+
 	t.Run("ConditionMark", func(t *testing.T) {
-		ConditionMark(cluster, cct, cs, reason, message)
+		ConditionMark(cluster, cct, cs, reason, reason)
 	})
+}
+func TestConditionAddonConditionMark(t *testing.T) {
 
 	t.Run("AddonConditionMark", func(t *testing.T) {
-		AddonConditionMark(cluster, cct, cs, reason, message, addonName)
+		AddonConditionMark(cluster, cct, cs, reason, reason, addonName)
 	})
+}
+func TestConditionHasConditionStatus(t *testing.T) {
 
 	t.Run("HasConditionStatus", func(t *testing.T) {
 		HasConditionStatus(cct, cluster, cs)
 	})
-
+}
+func TestConditionRemoveCondition(t *testing.T) {
 	t.Run("RemoveCondition", func(t *testing.T) {
 		RemoveCondition(cct, cluster)
 	})

@@ -18,16 +18,17 @@ import (
 	"os"
 	"testing"
 
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 	v12 "k8s.io/api/core/v1"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 )
 
 func TestClusterTrackerCluster(t *testing.T) {
 	t.Run("Cluster", func(t *testing.T) {
 
-		os.Setenv("KUBERNETES_MASTER", "dd")
+		err := os.Setenv("KUBERNETES_MASTER", "dd")
 		name := "bke-config-kubeconfig"
 		byteKey := []byte(`{
   "apiVersion": "v1",
@@ -36,6 +37,9 @@ func TestClusterTrackerCluster(t *testing.T) {
     "name": "test"
   }
 }`)
+		if err != nil {
+			t.Log(err)
+		}
 		cm := v12.Secret{
 			ObjectMeta: v1.ObjectMeta{
 				Name:      name,
@@ -53,7 +57,7 @@ func TestClusterTrackerCluster(t *testing.T) {
 
 		cxt := context.Background()
 		if _, err := RESTConfig(cxt, name, mgr.GetAPIReader(), objectKey); err != nil {
-			//t.Error(err)
+			t.Log(err)
 		}
 	})
 }

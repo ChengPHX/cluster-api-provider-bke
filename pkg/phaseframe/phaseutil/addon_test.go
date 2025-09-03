@@ -11,19 +11,18 @@
  * See the Mulan PSL v2 for more details.
  *
  */
+
 package phaseutil
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"testing"
 
 	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
-	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/annotation"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -33,9 +32,13 @@ import (
 	bootstrapv1 "sigs.k8s.io/cluster-api/bootstrap/kubeadm/api/v1beta1"
 	"sigs.k8s.io/cluster-api/controlplane/kubeadm/api/v1beta1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/annotation"
 )
 
-var initHostName, _ = os.Hostname()
+var initHostName string
 var initCluster = &clusterv1beta1.Cluster{
 	ObjectMeta: metav1.ObjectMeta{
 		Name:      "test",
@@ -46,7 +49,6 @@ var initCluster = &clusterv1beta1.Cluster{
 		Annotations: map[string]string{
 			annotation.StatusRecordAnnotationKey: "true",
 		},
-		UID: types.UID(initHostName),
 	},
 	Spec: clusterv1beta1.ClusterSpec{
 		ControlPlaneRef: &corev1.ObjectReference{
@@ -64,8 +66,8 @@ var initCluster = &clusterv1beta1.Cluster{
 }
 var initBkeCluster = &bkev1beta1.BKECluster{
 	ObjectMeta: metav1.ObjectMeta{
-		Name:      "test",
-		Namespace: "kube-system",
+		Name:      initCluster.Name,
+		Namespace: initCluster.Namespace,
 		Annotations: map[string]string{
 			annotation.StatusRecordAnnotationKey:        "true",
 			annotation.NodeBootWaitTimeOutAnnotationKey: "1s",
@@ -84,10 +86,7 @@ var initBkeCluster = &bkev1beta1.BKECluster{
 				{
 					Hostname: "localhost",
 					Port:     "22",
-					Role: []string{
-						bkenode.MasterWorkerNodeRole,
-						bkenode.EtcdNodeRole,
-					},
+					Role:     []string{bkenode.MasterWorkerNodeRole, bkenode.EtcdNodeRole},
 				},
 			},
 		},
@@ -114,8 +113,8 @@ var initBkeCluster = &bkev1beta1.BKECluster{
 }
 var initBkeMachine = bkev1beta1.BKEMachine{
 	ObjectMeta: metav1.ObjectMeta{
-		Name:      "test",
-		Namespace: "kube-system",
+		Name:      initCluster.Name,
+		Namespace: initCluster.Namespace,
 	},
 }
 var initClient client.Client
@@ -123,17 +122,18 @@ var initScheme *runtime.Scheme
 var initMgr *testutils.BocloudFakeManager
 var initDynamic *dynamic.Interface
 var initCxt = context.Background()
-var initMachine = &clusterv1beta1.Machine{
-	ObjectMeta: metav1.ObjectMeta{
-		Name:      "test",
-		Namespace: "kube-system",
-		Labels: map[string]string{
-			clusterv1beta1.ClusterNameLabel: initBkeCluster.Name,
-		},
-		Annotations: map[string]string{
-			annotation.StatusRecordAnnotationKey: "true",
-		},
+var initObjectMeta = metav1.ObjectMeta{
+	Name:      initCluster.Name,
+	Namespace: initCluster.Namespace,
+	Labels: map[string]string{
+		clusterv1beta1.ClusterNameLabel: initBkeCluster.Name,
 	},
+	Annotations: map[string]string{
+		annotation.StatusRecordAnnotationKey: "true",
+	},
+}
+var initMachine = &clusterv1beta1.Machine{
+	ObjectMeta: initObjectMeta,
 	Spec: clusterv1beta1.MachineSpec{
 		Bootstrap: clusterv1beta1.Bootstrap{
 			ConfigRef: &corev1.ObjectReference{},
@@ -146,30 +146,33 @@ var initMachine = &clusterv1beta1.Machine{
 }
 
 func init() {
+	initHostName, err := os.Hostname()
+	if err != nil {
+		fmt.Println(err)
+	}
+	initCluster.UID = types.UID(initHostName)
+	initBkeCluster.Status.NodesStatus[0].Node.IP = initHostName
 	providerId := "bke://test/ZXVyZWthLW1lc2guc2N0b21lc2guc3ZjLmNsdXN0ZXIubG9jYWw="
 	initMachine.Spec.ProviderID = &providerId
+	initMgr, _ = testutils.TestGetManagerClient(bkev1beta1.AddToScheme)
+
+	genClient()
+}
+
+func genClient() {
 	kcp := &v1beta1.KubeadmControlPlane{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      "test",
-			Namespace: "kube-system",
+			Name:      initCluster.Name,
+			Namespace: initCluster.Namespace,
 		},
 	}
 	machineConfig := &bootstrapv1.KubeadmConfig{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "test",
-			Namespace: "kube-system",
-			Labels: map[string]string{
-				clusterv1beta1.ClusterNameLabel: initBkeCluster.Name,
-			},
-			Annotations: map[string]string{
-				annotation.StatusRecordAnnotationKey: "true",
-			},
-		},
+		ObjectMeta: initObjectMeta,
 	}
 	deployment := &clusterv1beta1.MachineDeployment{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      "test",
-			Namespace: "kube-system",
+			Name:      initCluster.Name,
+			Namespace: initCluster.Namespace,
 			Labels: map[string]string{
 				clusterv1beta1.ClusterNameLabel: "test",
 			},
@@ -186,9 +189,14 @@ func init() {
 			},
 		},
 	}
-	initClient, initScheme = testutils.TestGetRuntimeFakeClient([]func(*runtime.Scheme) error{bootstrapv1.AddToScheme, bkev1beta1.AddToScheme, agentv1beta1.AddToScheme, clusterv1beta1.AddToScheme, v1beta1.AddToScheme}, initBkeCluster, initCluster, initMachine, &initBkeMachine, kcp, deployment, machineConfig)
-	initMgr, _ = testutils.TestGetManagerClient(bkev1beta1.AddToScheme)
-	//initDynamic = testutils.TestGetSimpleDynamicClientWithCustomListKinds()
+
+	initClient, initScheme = testutils.TestGetRuntimeFakeClient([]func(*runtime.Scheme) error{
+		bootstrapv1.AddToScheme,
+		bkev1beta1.AddToScheme,
+		agentv1beta1.AddToScheme,
+		clusterv1beta1.AddToScheme,
+		v1beta1.AddToScheme,
+	}, initBkeCluster, initCluster, initMachine, &initBkeMachine, kcp, deployment, machineConfig)
 }
 
 func TestPhaseUtilAddon(t *testing.T) {

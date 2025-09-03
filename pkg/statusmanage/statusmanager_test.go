@@ -11,6 +11,7 @@
  * See the Mulan PSL v2 for more details.
  *
  */
+
 package statusmanage
 
 import (
@@ -19,13 +20,18 @@ import (
 
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/annotation"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 func TestStatusManager(t *testing.T) {
-	hostName, _ := os.Hostname()
+	hostName, err := os.Hostname()
+	if err != nil {
+		t.Log(err)
+	}
+	role := []string{bkenode.MasterWorkerNodeRole, bkenode.EtcdNodeRole}
 
 	bkeCluster := &bkev1beta1.BKECluster{
 		ObjectMeta: metav1.ObjectMeta{
@@ -38,14 +44,7 @@ func TestStatusManager(t *testing.T) {
 		Spec: confv1beta1.BKEClusterSpec{
 			ClusterConfig: &confv1beta1.BKEConfig{
 				Nodes: []confv1beta1.Node{
-					{
-						Hostname: "localhost",
-						Port:     "22",
-						Role: []string{
-							bkenode.MasterWorkerNodeRole,
-							bkenode.EtcdNodeRole,
-						},
-					},
+					{Hostname: "localhost1", Port: "1122", Role: role},
 				},
 			},
 		},

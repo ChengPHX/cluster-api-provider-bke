@@ -16,9 +16,10 @@ package main
 import (
 	"testing"
 
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 	corev1 "k8s.io/api/core/v1"
 	ctrl "sigs.k8s.io/controller-runtime"
+
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 )
 
 func TestMainEventAggregatorByMessageFunc(t *testing.T) {

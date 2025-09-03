@@ -16,8 +16,9 @@ package predicates
 import (
 	"testing"
 
-	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	"sigs.k8s.io/controller-runtime/pkg/event"
+
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 )
 
 func TestPredicatesBkeCluster(t *testing.T) {

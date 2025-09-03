@@ -15,171 +15,165 @@ package webhooks
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"gopkg.openfuyao.cn/bkecommon"
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
-	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 	v12 "k8s.io/api/core/v1"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	ctrl "sigs.k8s.io/controller-runtime"
+
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 )
+
+var (
+	initCxt        = context.Background()
+	initIp         = "127.0.0.1"
+	initIp1        = "127.0.0.2"
+	initIp2        = "127.0.0.3"
+	initPort       = int32(123)
+	initPortStr    = "6443"
+	initBkeCluster = &v1beta1.BKECluster{
+		Status: confv1beta1.BKEClusterStatus{
+			ClusterHealthState: v1beta1.Healthy,
+		},
+		ObjectMeta: v1.ObjectMeta{
+			Annotations: map[string]string{
+				bkecommon.BKEClusterFromAnnotationKey: bkecommon.BKEClusterFromAnnotationValueBKE,
+			},
+		},
+		Spec: confv1beta1.BKEClusterSpec{
+			ControlPlaneEndpoint: confv1beta1.APIEndpoint{
+				Host: initIp,
+				Port: initPort,
+			},
+			ClusterConfig: &confv1beta1.BKEConfig{
+				CustomExtra: map[string]string{
+					"containerd": "containerd-1-7-1.tar.gz",
+				},
+				Cluster: confv1beta1.Cluster{
+					HTTPRepo: confv1beta1.Repo{
+						Ip:   initIp,
+						Port: initPortStr,
+					},
+					ImageRepo: confv1beta1.Repo{
+						Ip:     initIp,
+						Prefix: "kubernetes",
+						Port:   initPortStr,
+					},
+					NTPServer:         "ntp.aliyun.com:123",
+					KubernetesVersion: "v1.29.1",
+				},
+				Nodes: []confv1beta1.Node{
+					{
+						IP: initIp,
+						Role: []string{
+							bkenode.MasterNodeRole,
+						},
+					},
+					{
+						IP: initIp1,
+						Role: []string{
+							bkenode.EtcdNodeRole,
+						},
+					},
+					{
+						IP: initIp2,
+						Role: []string{
+							bkenode.WorkerNodeRole,
+						},
+					},
+				},
+			},
+		},
+	}
+	initCm = v12.ConfigMap{
+		ObjectMeta: v1.ObjectMeta{
+			Name:      "bke-config",
+			Namespace: "cluster-system",
+		},
+		Data: map[string]string{
+			"yumRepoPort":     initPortStr,
+			"imageRepoPort":   initPortStr,
+			"imageRepoPrefix": "ad",
+			"ntpServer":       "ntp.aliyun.com:123",
+			"containerd":      "containerd",
+			"host":            "ad",
+		},
+	}
+	initMgr     = &testutils.BocloudFakeManager{}
+	initManager ctrl.Manager
+)
+
+func init() {
+	initMgr, _ := testutils.TestGetManagerClient(v1beta1.AddToScheme, &initCm)
+
+	options := ctrl.Options{
+		Scheme: initMgr.GetScheme(),
+		Logger: initMgr.GetLogger(),
+	}
+	var err error
+	initManager, err = ctrl.NewManager(initMgr.GetConfig(), options)
+	if err != nil {
+		fmt.Println(err)
+	}
+}
 
 func TestWebhooks(t *testing.T) {
 	t.Run("BKECluster", func(t *testing.T) {
-		cxt := context.Background()
-		ip := "127.0.0.1"
-		ip1 := "127.0.0.2"
-		ip2 := "127.0.0.3"
-		port := int32(123)
-		portStr := "6443"
-
-		cm := v12.ConfigMap{
-			ObjectMeta: v1.ObjectMeta{
-				Name:      "bke-config",
-				Namespace: "cluster-system",
-			},
-			Data: map[string]string{
-				"yumRepoPort":     portStr,
-				"imageRepoPort":   portStr,
-				"imageRepoPrefix": "ad",
-				"ntpServer":       "ntp.aliyun.com:123",
-				"containerd":      "containerd",
-				"host":            "ad",
-			},
-		}
-		mgr, _ := testutils.TestGetManagerClient(v1beta1.AddToScheme, &cm)
-
-		options := ctrl.Options{
-			Scheme: mgr.GetScheme(),
-			Logger: mgr.GetLogger(),
-		}
-		manager, err := ctrl.NewManager(mgr.GetConfig(), options)
-		if err != nil {
-			t.Error(err)
-		}
 		hook := BKECluster{
-			Client: mgr.GetClient(),
+			Client: initMgr.GetClient(),
 		}
-		if err := hook.SetupWebhookWithManager(manager); err != nil {
+		if err := hook.SetupWebhookWithManager(initManager); err != nil {
 			t.Error(err)
 		}
 
-		bkeCluster := &bkev1beta1.BKECluster{
-			Status: confv1beta1.BKEClusterStatus{
-				ClusterHealthState: bkev1beta1.Healthy,
-			},
-			ObjectMeta: v1.ObjectMeta{
-				Annotations: map[string]string{
-					bkecommon.BKEClusterFromAnnotationKey: bkecommon.BKEClusterFromAnnotationValueBKE,
-				},
-			},
-			Spec: confv1beta1.BKEClusterSpec{
-				ControlPlaneEndpoint: confv1beta1.APIEndpoint{
-					Host: ip,
-					Port: port,
-				},
-				ClusterConfig: &confv1beta1.BKEConfig{
-					CustomExtra: map[string]string{
-						"containerd": "containerd-1-7-1.tar.gz",
-					},
-					Cluster: confv1beta1.Cluster{
-						HTTPRepo: confv1beta1.Repo{
-							Ip:   ip,
-							Port: portStr,
-						},
-						ImageRepo: confv1beta1.Repo{
-							Ip:     ip,
-							Prefix: "kubernetes",
-							Port:   portStr,
-						},
-						NTPServer:         "ntp.aliyun.com:123",
-						KubernetesVersion: "v1.29.1",
-					},
-					Nodes: []confv1beta1.Node{
-						{
-							IP: ip,
-							Role: []string{
-								bkenode.MasterNodeRole,
-							},
-						},
-						{
-							IP: ip1,
-							Role: []string{
-								bkenode.EtcdNodeRole,
-							},
-						},
-						{
-							IP: ip2,
-							Role: []string{
-								bkenode.WorkerNodeRole,
-							},
-						},
-					},
-				},
-			},
-		}
-
-		if err := hook.Default(cxt, bkeCluster); err != nil {
+		if err := hook.Default(initCxt, initBkeCluster); err != nil {
 			t.Error(err)
 		}
 
-		if _, err := hook.ValidateCreate(cxt, bkeCluster); err != nil {
+		if _, err := hook.ValidateCreate(initCxt, initBkeCluster); err != nil {
 			t.Error(err)
 		}
 
-		//bkeClusterOld := &bkev1beta1.BKECluster{
-		//	ObjectMeta: v1.ObjectMeta{
-		//		Annotations: map[string]string{
-		//			bkecommon.BKEClusterFromAnnotationKey: bkecommon.BKEClusterFromAnnotationValueBKE,
-		//		},
-		//	},
-		//	Spec: confv1beta1.BKEClusterSpec{
-		//		ClusterConfig: &confv1beta1.BKEConfig{
-		//			Cluster: confv1beta1.Cluster{
-		//				KubernetesVersion: "v1.29.1",
-		//			},
-		//		},
-		//	},
-		//}
-		bkeClusterNew := bkeCluster.DeepCopy()
+		bkeClusterNew := initBkeCluster.DeepCopy()
 		bkeClusterNew.Spec.ClusterConfig.Cluster.KubernetesVersion = "v1.29.2"
-		if _, err := hook.ValidateUpdate(cxt, bkeCluster, bkeClusterNew); err != nil {
+		if _, err := hook.ValidateUpdate(initCxt, initBkeCluster, bkeClusterNew); err != nil {
 			t.Error(err)
 		}
 
-		if _, err := hook.ValidateDelete(cxt, bkeCluster); err != nil {
+		if _, err := hook.ValidateDelete(initCxt, initBkeCluster); err != nil {
 			t.Error(err)
 		}
 
-		if err := hook.ValidateBKEClustersNodesUnique(bkeCluster); err != nil {
+		if err := hook.ValidateBKEClustersNodesUnique(initBkeCluster); err != nil {
 			t.Error(err)
 		}
 
-		if err := hook.ValidateControlPlaneEndpoint(bkeCluster); err != nil {
+		if err := hook.ValidateControlPlaneEndpoint(initBkeCluster); err != nil {
 			t.Error(err)
 		}
 
-		if err := hook.validateVersionUpdate(bkeClusterNew, bkeCluster); err != nil {
+		if err := hook.validateVersionUpdate(bkeClusterNew, initBkeCluster); err != nil {
 			t.Error(err)
 		}
 
-		if err := hook.validateDryRun(bkeClusterNew, bkeCluster); err != nil {
+		if err := hook.validateDryRun(bkeClusterNew, initBkeCluster); err != nil {
 			t.Error(err)
 		}
 
-		if err := hook.validateStandBKECluster(bkeClusterNew, bkeCluster); err != nil {
+		if err := hook.validateStandBKECluster(bkeClusterNew, initBkeCluster); err != nil {
 			t.Error(err)
 		}
 
-		if err := hook.validateNonStandBKECluster(bkeClusterNew, bkeCluster); err != nil {
+		if err := hook.validateNonStandBKECluster(bkeClusterNew, initBkeCluster); err != nil {
 			t.Error(err)
 		}
 
-		if err := hook.validateFieldUpdate(bkeClusterNew, bkeCluster, [][]string{}); err != nil {
+		if err := hook.validateFieldUpdate(bkeClusterNew, initBkeCluster, [][]string{}); err != nil {
 			t.Error(err)
 		}
 	})

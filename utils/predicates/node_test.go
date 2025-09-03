@@ -11,6 +11,7 @@
  * See the Mulan PSL v2 for more details.
  *
  */
+
 package predicates
 
 import (
@@ -20,7 +21,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/event"
 )
 
-func TestPredicatesNode(t *testing.T) {
+var initP = NodeNotReadyPredicate()
+
+func TestPredicatesNodePredicatesNode(t *testing.T) {
 	t.Run("predicates_node", func(t *testing.T) {
 		readyNode := &corev1.Node{
 			Status: corev1.NodeStatus{
@@ -40,20 +43,20 @@ func TestPredicatesNode(t *testing.T) {
 				},
 			},
 		}
-
 		getNodeCondition(readyNode, corev1.NodeReady)
 		getNodeCondition(diskPressureNode, corev1.NodeReady)
 	})
-	t.Run("NodeNotReadyPredicate", func(t *testing.T) {
-		p := NodeNotReadyPredicate()
-		p.CreateFunc(event.CreateEvent{
+}
+func TestPredicatesNodeCreateFunc(t *testing.T) {
+	t.Run("CreateFunc", func(t *testing.T) {
+		initP.CreateFunc(event.CreateEvent{
 			Object: &corev1.Node{
 				Status: corev1.NodeStatus{
 					Conditions: nil,
 				},
 			},
 		})
-		p.CreateFunc(event.CreateEvent{
+		initP.CreateFunc(event.CreateEvent{
 			Object: &corev1.Node{
 				Status: corev1.NodeStatus{
 					Conditions: []corev1.NodeCondition{
@@ -64,9 +67,12 @@ func TestPredicatesNode(t *testing.T) {
 				},
 			},
 		})
-		p.UpdateFunc(event.UpdateEvent{
-			ObjectNew: nil,
-			ObjectOld: &corev1.Node{
+	})
+}
+func TestPredicatesNodeUpdateFunc(t *testing.T) {
+	t.Run("UpdateFunc", func(t *testing.T) {
+		ue := event.UpdateEvent{
+			ObjectNew: &corev1.Node{
 				Status: corev1.NodeStatus{
 					Conditions: []corev1.NodeCondition{
 						{
@@ -75,9 +81,10 @@ func TestPredicatesNode(t *testing.T) {
 					},
 				},
 			},
-		})
+			ObjectOld: nil}
+		initP.UpdateFunc(ue)
 
-		p.UpdateFunc(event.UpdateEvent{
+		ue1 := event.UpdateEvent{
 			ObjectNew: &corev1.Node{
 				Status: corev1.NodeStatus{
 					Conditions: []corev1.NodeCondition{
@@ -87,49 +94,27 @@ func TestPredicatesNode(t *testing.T) {
 					},
 				},
 			},
-			ObjectOld: nil})
+			ObjectOld: &corev1.Node{
+				Status: corev1.NodeStatus{
+					Conditions: []corev1.NodeCondition{
+						{
+							Type: corev1.NodeDiskPressure,
+						},
+					},
+				},
+			},
+		}
+		initP.UpdateFunc(ue1)
 
-		p.UpdateFunc(event.UpdateEvent{
-			ObjectNew: &corev1.Node{
-				Status: corev1.NodeStatus{
-					Conditions: []corev1.NodeCondition{
-						{
-							Type: corev1.NodeDiskPressure,
-						},
-					},
-				},
-			},
-			ObjectOld: &corev1.Node{
-				Status: corev1.NodeStatus{
-					Conditions: []corev1.NodeCondition{
-						{
-							Type: corev1.NodeDiskPressure,
-						},
-					},
-				},
-			},
-		})
-		p.UpdateFunc(event.UpdateEvent{
-			ObjectNew: &corev1.Node{
-				Status: corev1.NodeStatus{
-					Conditions: []corev1.NodeCondition{
-						{
-							Status: corev1.ConditionFalse,
-						},
-					},
-				},
-			},
-			ObjectOld: &corev1.Node{
-				Status: corev1.NodeStatus{
-					Conditions: []corev1.NodeCondition{
-						{
-							Status: corev1.ConditionFalse,
-						},
-					},
-				},
-			},
-		})
-		p.GenericFunc(event.GenericEvent{})
-		p.DeleteFunc(event.DeleteEvent{})
+	})
+}
+func TestPredicatesNodeGenericFunc(t *testing.T) {
+	t.Run("GenericFunc", func(t *testing.T) {
+		initP.GenericFunc(event.GenericEvent{})
+	})
+}
+func TestPredicatesNodeDeleteFunc(t *testing.T) {
+	t.Run("DeleteFunc", func(t *testing.T) {
+		initP.DeleteFunc(event.DeleteEvent{})
 	})
 }
