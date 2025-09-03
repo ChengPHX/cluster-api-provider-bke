@@ -153,7 +153,7 @@ func (f *BocloudFakeManager) GetHTTPClient() *http.Client { return nil }
 // GetFieldIndexer Implement interface
 func (f *BocloudFakeManager) GetFieldIndexer() client.FieldIndexer { return nil }
 
-// Implement interface GetEventRecorderFor
+// GetEventRecorderFor Implement interface
 func (f *BocloudFakeManager) GetEventRecorderFor(name string) record.EventRecorder {
 	// 1. 创建事件广播器
 	eventBroadcaster := record.NewBroadcaster()
