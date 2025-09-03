@@ -19,7 +19,7 @@ import (
 	"testing"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	
+
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
@@ -34,6 +34,7 @@ func TestStatusManager(t *testing.T) {
 	if err != nil {
 		t.Log(err)
 	}
+	role := []string{bkenode.MasterWorkerNodeRole, bkenode.EtcdNodeRole}
 
 	bkeCluster := &bkev1beta1.BKECluster{
 		ObjectMeta: metav1.ObjectMeta{
@@ -49,10 +50,7 @@ func TestStatusManager(t *testing.T) {
 					{
 						Hostname: "localhost",
 						Port:     "22",
-						Role: []string{
-							bkenode.MasterWorkerNodeRole,
-							bkenode.EtcdNodeRole,
-						},
+						Role:     role,
 					},
 				},
 			},

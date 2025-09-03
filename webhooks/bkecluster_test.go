@@ -24,91 +24,91 @@ import (
 
 	"gopkg.openfuyao.cn/bkecommon"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
-
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
-	
-	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 
+	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 )
 
-var initCxt = context.Background()
-var initIp = "127.0.0.1"
-var initIp1 = "127.0.0.2"
-var initIp2 = "127.0.0.3"
-var initPort = int32(123)
-var initPortStr = "6443"
-var initBkeCluster = &bkev1beta1.BKECluster{
-	Status: confv1beta1.BKEClusterStatus{
-		ClusterHealthState: bkev1beta1.Healthy,
-	},
-	ObjectMeta: v1.ObjectMeta{
-		Annotations: map[string]string{
-			bkecommon.BKEClusterFromAnnotationKey: bkecommon.BKEClusterFromAnnotationValueBKE,
+var (
+	initCxt        = context.Background()
+	initIp         = "127.0.0.1"
+	initIp1        = "127.0.0.2"
+	initIp2        = "127.0.0.3"
+	initPort       = int32(123)
+	initPortStr    = "6443"
+	initBkeCluster = &bkev1beta1.BKECluster{
+		Status: confv1beta1.BKEClusterStatus{
+			ClusterHealthState: bkev1beta1.Healthy,
 		},
-	},
-	Spec: confv1beta1.BKEClusterSpec{
-		ControlPlaneEndpoint: confv1beta1.APIEndpoint{
-			Host: initIp,
-			Port: initPort,
-		},
-		ClusterConfig: &confv1beta1.BKEConfig{
-			CustomExtra: map[string]string{
-				"containerd": "containerd-1-7-1.tar.gz",
-			},
-			Cluster: confv1beta1.Cluster{
-				HTTPRepo: confv1beta1.Repo{
-					Ip:   initIp,
-					Port: initPortStr,
-				},
-				ImageRepo: confv1beta1.Repo{
-					Ip:     initIp,
-					Prefix: "kubernetes",
-					Port:   initPortStr,
-				},
-				NTPServer:         "ntp.aliyun.com:123",
-				KubernetesVersion: "v1.29.1",
-			},
-			Nodes: []confv1beta1.Node{
-				{
-					IP: initIp,
-					Role: []string{
-						bkenode.MasterNodeRole,
-					},
-				},
-				{
-					IP: initIp1,
-					Role: []string{
-						bkenode.EtcdNodeRole,
-					},
-				},
-				{
-					IP: initIp2,
-					Role: []string{
-						bkenode.WorkerNodeRole,
-					},
-				},
+		ObjectMeta: v1.ObjectMeta{
+			Annotations: map[string]string{
+				bkecommon.BKEClusterFromAnnotationKey: bkecommon.BKEClusterFromAnnotationValueBKE,
 			},
 		},
-	},
-}
-var initCm = v12.ConfigMap{
-	ObjectMeta: v1.ObjectMeta{
-		Name:      "bke-config",
-		Namespace: "cluster-system",
-	},
-	Data: map[string]string{
-		"yumRepoPort":     initPortStr,
-		"imageRepoPort":   initPortStr,
-		"imageRepoPrefix": "ad",
-		"ntpServer":       "ntp.aliyun.com:123",
-		"containerd":      "containerd",
-		"host":            "ad",
-	},
-}
-var initMgr = &testutils.BocloudFakeManager{}
-var initManager ctrl.Manager
+		Spec: confv1beta1.BKEClusterSpec{
+			ControlPlaneEndpoint: confv1beta1.APIEndpoint{
+				Host: initIp,
+				Port: initPort,
+			},
+			ClusterConfig: &confv1beta1.BKEConfig{
+				CustomExtra: map[string]string{
+					"containerd": "containerd-1-7-1.tar.gz",
+				},
+				Cluster: confv1beta1.Cluster{
+					HTTPRepo: confv1beta1.Repo{
+						Ip:   initIp,
+						Port: initPortStr,
+					},
+					ImageRepo: confv1beta1.Repo{
+						Ip:     initIp,
+						Prefix: "kubernetes",
+						Port:   initPortStr,
+					},
+					NTPServer:         "ntp.aliyun.com:123",
+					KubernetesVersion: "v1.29.1",
+				},
+				Nodes: []confv1beta1.Node{
+					{
+						IP: initIp,
+						Role: []string{
+							bkenode.MasterNodeRole,
+						},
+					},
+					{
+						IP: initIp1,
+						Role: []string{
+							bkenode.EtcdNodeRole,
+						},
+					},
+					{
+						IP: initIp2,
+						Role: []string{
+							bkenode.WorkerNodeRole,
+						},
+					},
+				},
+			},
+		},
+	}
+	initCm = v12.ConfigMap{
+		ObjectMeta: v1.ObjectMeta{
+			Name:      "bke-config",
+			Namespace: "cluster-system",
+		},
+		Data: map[string]string{
+			"yumRepoPort":     initPortStr,
+			"imageRepoPort":   initPortStr,
+			"imageRepoPrefix": "ad",
+			"ntpServer":       "ntp.aliyun.com:123",
+			"containerd":      "containerd",
+			"host":            "ad",
+		},
+	}
+	initMgr     = &testutils.BocloudFakeManager{}
+	initManager ctrl.Manager
+)
 
 func init() {
 	initMgr, _ := testutils.TestGetManagerClient(v1beta1.AddToScheme, &initCm)

@@ -39,7 +39,7 @@ var (
 	cxt        = context.Background()
 	bkeCluster = &bkev1beta1.BKECluster{
 		ObjectMeta: v1.ObjectMeta{
-			Name:      "bkecluster",
+			Name:      "bke-cluster",
 			Namespace: "kube-system",
 		},
 		Spec: confv1beta1.BKEClusterSpec{

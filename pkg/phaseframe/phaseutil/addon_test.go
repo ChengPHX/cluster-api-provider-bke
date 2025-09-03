@@ -86,10 +86,7 @@ var initBkeCluster = &bkev1beta1.BKECluster{
 				{
 					Hostname: "localhost",
 					Port:     "22",
-					Role: []string{
-						bkenode.MasterWorkerNodeRole,
-						bkenode.EtcdNodeRole,
-					},
+					Role:     []string{bkenode.MasterWorkerNodeRole, bkenode.EtcdNodeRole},
 				},
 			},
 		},

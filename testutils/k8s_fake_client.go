@@ -46,7 +46,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 )
 
-// Obtain controller-runtime to simulate access to k8s client
+// TestGetRuntimeFakeClient Obtain controller-runtime to simulate access to k8s client
 func TestGetRuntimeFakeClient(addToScheme []func(*runtime.Scheme) error,
 	initObjs ...client.Object) (client.Client, *runtime.Scheme) {
 	runtimeScheme := runtime.NewScheme()
@@ -71,7 +71,7 @@ func TestGetRuntimeFakeClient(addToScheme []func(*runtime.Scheme) error,
 	return fakeClient, runtimeScheme
 }
 
-// Obtain client-go to simulate access to k8s client
+// TestGetClientGoFakeClient Obtain client-go to simulate access to k8s client
 func TestGetClientGoFakeClient(apiResources []*v1.APIResourceList) kubernetes.Interface {
 	clientset := fake2.NewSimpleClientset()
 
@@ -87,7 +87,7 @@ func TestGetClientGoFakeClient(apiResources []*v1.APIResourceList) kubernetes.In
 	return clientset
 }
 
-// Obtain client-go dynamic to simulate access to k8s client
+// TestGetSimpleDynamicClientWithCustomListKinds Obtain client-go dynamic to simulate access to k8s client
 func TestGetSimpleDynamicClientWithCustomListKinds(
 	addToScheme func(*runtime.Scheme) error,
 	listKinds map[schema.GroupVersionResource]string,
@@ -113,7 +113,7 @@ func TestGetSimpleDynamicClientWithCustomListKinds(
 	return fakeClient, dynamicSscheme
 }
 
-// Get custom manager to simulate accessing k8s client
+// TestGetManagerClient Get custom manager to simulate accessing k8s client
 func TestGetManagerClient(addToScheme func(*runtime.Scheme) error,
 	o ...client.Object) (*BocloudFakeManager, *runtime.Scheme) {
 	scheme := runtime.NewScheme()
@@ -140,17 +140,17 @@ func TestGetManagerClient(addToScheme func(*runtime.Scheme) error,
 	return mgr, scheme
 }
 
-// Custom fackmanager structure
+// BocloudFakeManager Custom fackmanager structure
 type BocloudFakeManager struct {
 	client client.Client
 	name   string
 	scheme *runtime.Scheme
 }
 
-// Implement interface GetHTTPClient
+// GetHTTPClient Implement interface
 func (f *BocloudFakeManager) GetHTTPClient() *http.Client { return nil }
 
-// Implement interface GetFieldIndexer
+// GetFieldIndexer Implement interface
 func (f *BocloudFakeManager) GetFieldIndexer() client.FieldIndexer { return nil }
 
 // Implement interface GetEventRecorderFor
@@ -165,74 +165,74 @@ func (f *BocloudFakeManager) GetEventRecorderFor(name string) record.EventRecord
 	)
 }
 
-// Implement interface GetRESTMapper
+// GetRESTMapper Implement interface
 func (f *BocloudFakeManager) GetRESTMapper() meta.RESTMapper { return nil }
 
-// Implement interface GetAPIReader
+// GetAPIReader Implement interface
 func (f *BocloudFakeManager) GetAPIReader() client.Reader { return f.client }
 
-// Implement interface Add
+// Add Implement interface
 func (f *BocloudFakeManager) Add(runnable fake3.Runnable) error { return nil }
 
-// Implement interface Elected
+// Elected Implement interface
 func (f *BocloudFakeManager) Elected() <-chan struct{} { return nil }
 
-// Implement interface AddMetricsExtraHandler
+// AddMetricsExtraHandler Implement interface
 func (f *BocloudFakeManager) AddMetricsExtraHandler(path string, handler http.Handler) error {
 	return nil
 }
 
-// Implement interface GetLogger
+// GetLogger Implement interface
 func (f *BocloudFakeManager) GetLogger() logr.Logger {
 	return klog.NewKlogr()
 }
 
-// Implement interface GetClient
+// GetClient Implement interface
 func (f *BocloudFakeManager) GetClient() client.Client {
 	return f.client
 }
 
-// Implement interface GetScheme
+// GetScheme Implement interface
 func (f *BocloudFakeManager) GetScheme() *runtime.Scheme {
 	return f.scheme
 }
 
-// Implement interface GetCache
+// GetCache Implement interface
 func (f *BocloudFakeManager) GetCache() cache.Cache {
 	return nil
 }
 
-// Implement interface Start
+// Start Implement interface
 func (f *BocloudFakeManager) Start(ctx context.Context) error {
 	return nil
 }
 
-// Implement interface GetConfig
+// GetConfig Implement interface
 func (f *BocloudFakeManager) GetConfig() *rest.Config {
 	return &rest.Config{}
 }
 
-// Implement interface GetControllerOptions
+// GetControllerOptions Implement interface
 func (f *BocloudFakeManager) GetControllerOptions() config.Controller {
 	return config.Controller{}
 }
 
-// Implement interface AddHealthzCheck
+// AddHealthzCheck Implement interface
 func (f *BocloudFakeManager) AddHealthzCheck(name string, check healthz.Checker) error {
 	return nil
 }
 
-// Implement interface AddReadyzCheck
+// AddReadyzCheck Implement interface
 func (f *BocloudFakeManager) AddReadyzCheck(name string, check healthz.Checker) error {
 	return nil
 }
 
-// Implement interface GetWebhookServer
+// GetWebhookServer Implement interface
 func (f *BocloudFakeManager) GetWebhookServer() webhook.Server {
 	return nil
 }
 
-// Implement interface GetName
+// GetName Implement interface
 func (f *BocloudFakeManager) GetName() string {
 	return f.name
 }

@@ -23,14 +23,14 @@ type Token struct {
 	Ctx                    context.Context
 }
 
-// Used to generate a token structure
+// NewTokenGenerator 用于创建一个Kubernetes服务账户令牌生成器 的实例。该生成器可用于在指定命名空间中为服务账户创建具有特定集群角色权限的令牌。
 func NewTokenGenerator(ctx context.Context, c kubernetes.Interface) *Token {
 	return &Token{
-		C:                      c,
-		ServiceAccountName:     "management-admin",
-		ClusterRoleBindingRole: "cluster-admin",
-		Namespace:              "kube-system",
-		Ctx:                    ctx,
+		C:                      c,                  // 传入的K8s客户端
+		ServiceAccountName:     "management-admin", // 默认服务账户名
+		ClusterRoleBindingRole: "cluster-admin",    // 默认集群管理员角色
+		Namespace:              "kube-system",      // 默认系统命名空间
+		Ctx:                    ctx,                // 传入的上下文
 	}
 }
 

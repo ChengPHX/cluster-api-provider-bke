@@ -71,7 +71,7 @@ func TestPredicatesNodeCreateFunc(t *testing.T) {
 }
 func TestPredicatesNodeUpdateFunc(t *testing.T) {
 	t.Run("UpdateFunc", func(t *testing.T) {
-		initP.UpdateFunc(event.UpdateEvent{
+		ue := event.UpdateEvent{
 			ObjectNew: &corev1.Node{
 				Status: corev1.NodeStatus{
 					Conditions: []corev1.NodeCondition{
@@ -81,9 +81,10 @@ func TestPredicatesNodeUpdateFunc(t *testing.T) {
 					},
 				},
 			},
-			ObjectOld: nil})
+			ObjectOld: nil}
+		initP.UpdateFunc(ue)
 
-		initP.UpdateFunc(event.UpdateEvent{
+		ue1 := event.UpdateEvent{
 			ObjectNew: &corev1.Node{
 				Status: corev1.NodeStatus{
 					Conditions: []corev1.NodeCondition{
@@ -102,7 +103,8 @@ func TestPredicatesNodeUpdateFunc(t *testing.T) {
 					},
 				},
 			},
-		})
+		}
+		initP.UpdateFunc(ue1)
 
 	})
 }

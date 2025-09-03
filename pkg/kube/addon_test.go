@@ -34,111 +34,116 @@ import (
 	testing2 "k8s.io/client-go/testing"
 
 	bkeaddon "gopkg.openfuyao.cn/bkecommon/cluster/addon"
-	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
-
 	"gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
-	
-	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
-	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	bkemetrics "gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/metrics"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
+
+	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 )
 
-var initNamespace = "kube-system"
-var initAddress = "localhost"
-var initCluster = &bkev1beta1.BKECluster{
-	ObjectMeta: v1.ObjectMeta{
-		Name:      "bkecluster-sample",
-		Namespace: initNamespace,
-	},
-	Spec: confv1beta1.BKEClusterSpec{
-		ClusterConfig: &v1beta1.BKEConfig{
-			Cluster: v1beta1.Cluster{
-				ImageRepo: v1beta1.Repo{
-					Domain: "deploy.bocloud.k8s",
-					//Ip:     "172.28.8.237",
-					Port:   "40443",
-					Prefix: "kubernetes",
-				},
-				KubernetesVersion: "v1.29.1",
-			},
-			Nodes: []v1beta1.Node{
-				{
-					Role:     []string{bkenode.MasterWorkerNodeRole},
-					IP:       initAddress,
-					Port:     "6443",
-					Username: "root",
-					Password: "root#11",
-				},
-			},
-			Addons:      nil,
-			CustomExtra: nil,
-		},
-	},
-}
+var (
+	initNamespace  = "kube-system"
+	initAddress    = "localhost"
+	initObjectMeta = v1.ObjectMeta{
+		Name:        "bkecluster-sample",
+		Namespace:   initNamespace,
+		Labels:      map[string]string{},
+		Annotations: map[string]string{},
+	}
 
-var gpuAddon = v1beta1.Product{
-	Name:    "kube-gpu",
-	Version: "1.0.0",
-	Block:   false,
-	Param: map[string]string{
-		"excludeIps": "127.0.0.1-127.0.0.3",
-	},
-}
-var gpuYaml = `apiVersion: bke.bocloud.com/v1beta1
+	initCluster = &bkev1beta1.BKECluster{
+		ObjectMeta: initObjectMeta,
+		Spec: confv1beta1.BKEClusterSpec{
+			ClusterConfig: &v1beta1.BKEConfig{
+				Cluster: v1beta1.Cluster{
+					ImageRepo: v1beta1.Repo{
+						Domain: "deploy.bocloud.k8s",
+						//Ip:     "172.28.8.237",
+						Port:   "40443",
+						Prefix: "kubernetes",
+					},
+					KubernetesVersion: "v1.29.1",
+				},
+				Nodes: []v1beta1.Node{
+					{
+						Role:     []string{bkenode.MasterWorkerNodeRole},
+						IP:       initAddress,
+						Port:     "6443",
+						Username: "root",
+						Password: "root#11",
+					},
+				},
+				Addons:      nil,
+				CustomExtra: nil,
+			},
+		},
+	}
+
+	initGpuAddon = v1beta1.Product{
+		Name:    "kube-gpu",
+		Version: "1.0.0",
+		Block:   false,
+		Param: map[string]string{
+			"excludeIps": "127.0.0.1-127.0.0.3",
+		},
+	}
+	initGpuYaml = `apiVersion: bke.bocloud.com/v1beta1
 kind: BKECluster
 metadata:
   name: bkecluster-sample
 spec:
   # TODO(user): Add fields here
 `
-var uns = unstructured.Unstructured{
-	Object: map[string]interface{}{
-		"apiVersion": "bke.bocloud.com/v1beta1",
-		"kind":       "BKECluster",
-		"metadata": map[string]interface{}{
-			"name":      "bkecluster-1",
-			"namespace": "default",
+	initUns = unstructured.Unstructured{
+		Object: map[string]interface{}{
+			"apiVersion": "bke.bocloud.com/v1beta1",
+			"kind":       "BKECluster",
+			"metadata": map[string]interface{}{
+				"name":      "bkecluster-1",
+				"namespace": "default",
+			},
 		},
-	},
-}
+	}
 
-var initCxt = context.Background()
-var initListKinds = map[schema.GroupVersionResource]string{
-	{Group: "bke.bocloud.com", Version: "v1beta1", Resource: "bkeclusters"}: "BKEClusterList",
-}
-var initApiResource = []*v1.APIResourceList{
-	{
-		GroupVersion: "bke.bocloud.com/v1beta1",
-		APIResources: []v1.APIResource{
-			{
-				Name:       "bkeclusters",
-				Namespaced: false,
-				Kind:       "BKECluster",
-				Verbs:      []string{"create", "delete", "get", "list"},
+	initCxt       = context.Background()
+	initListKinds = map[schema.GroupVersionResource]string{
+		{Group: "bke.bocloud.com", Version: "v1beta1", Resource: "bkeclusters"}: "BKEClusterList",
+	}
+	initApiResource = []*v1.APIResourceList{
+		{
+			GroupVersion: "bke.bocloud.com/v1beta1",
+			APIResources: []v1.APIResource{
+				{
+					Name:       "bkeclusters",
+					Namespaced: false,
+					Kind:       "BKECluster",
+					Verbs:      []string{"create", "delete", "get", "list"},
+				},
 			},
 		},
-	},
-	{
-		GroupVersion: "v1",
-		APIResources: []v1.APIResource{
-			{
-				Name:       "management-admin",
-				Namespaced: true,
-				Kind:       "Secret",
-				Verbs:      []string{"create", "delete", "get", "list"},
+		{
+			GroupVersion: "v1",
+			APIResources: []v1.APIResource{
+				{
+					Name:       "management-admin",
+					Namespaced: true,
+					Kind:       "Secret",
+					Verbs:      []string{"create", "delete", "get", "list"},
+				},
 			},
 		},
-	},
-}
-var initKubernetesClient kubernetes.Interface
-var initDynamiClient dynamic.Interface
-var initMgr *testutils.BocloudFakeManager
-var initClient *Client
-var initLog = log.SugareLogger
+	}
+	initKubernetesClient kubernetes.Interface
+	initDynamiClient     dynamic.Interface
+	initMgr              *testutils.BocloudFakeManager
+	initClient           *Client
+	initLog              = log.SugareLogger
+)
 
 func initKubernetesClientFun() {
 	initKubernetesClient = testutils.TestGetClientGoFakeClient(initApiResource)
@@ -339,7 +344,7 @@ func init() {
 		BKELog:        bkeLog,
 	}
 
-	gpuFilePath := filepath.Join(constant.K8sManifestsDir, gpuAddon.Name, gpuAddon.Version)
+	gpuFilePath := filepath.Join(constant.K8sManifestsDir, initGpuAddon.Name, initGpuAddon.Version)
 	if _, err := os.Stat(gpuFilePath); os.IsNotExist(err) {
 		err := os.MkdirAll(gpuFilePath, initPerm)
 		if err != nil {
@@ -347,9 +352,9 @@ func init() {
 		}
 	}
 
-	gpuYamlFile := filepath.Join(gpuFilePath, fmt.Sprintf("%s.yaml", gpuAddon.Name))
+	gpuYamlFile := filepath.Join(gpuFilePath, fmt.Sprintf("%s.yaml", initGpuAddon.Name))
 
-	err := os.WriteFile(gpuYamlFile, []byte(gpuYaml), initPerm)
+	err := os.WriteFile(gpuYamlFile, []byte(initGpuYaml), initPerm)
 	if err != nil {
 		fmt.Println(err)
 	}
@@ -357,16 +362,16 @@ func init() {
 func TestKube(t *testing.T) {
 	t.Run("AddonRecorder", func(t *testing.T) {
 		at := &bkeaddon.AddonTransfer{
-			Addon:   &gpuAddon,
+			Addon:   &initGpuAddon,
 			Operate: bkeaddon.CreateAddon,
 		}
 		ar := NewAddonRecorder(at)
 
-		ar.Record(&uns)
+		ar.Record(&initUns)
 	})
 
 	t.Run("NewAddonObject", func(t *testing.T) {
-		NewAddonObject(&uns)
+		NewAddonObject(&initUns)
 	})
 
 	t.Run("Task", func(t *testing.T) {
@@ -395,7 +400,7 @@ func TestKube(t *testing.T) {
 		key := fmt.Sprintf("%s/%s", initCluster.GetNamespace(), initCluster.GetName())
 		bkemetrics.MetricRegister.Register(key)
 		err := initClient.InstallAddon(initCluster, &bkeaddon.AddonTransfer{
-			Addon:   &gpuAddon,
+			Addon:   &initGpuAddon,
 			Operate: bkeaddon.CreateAddon,
 		}, nil)
 		if err != nil {
@@ -404,12 +409,12 @@ func TestKube(t *testing.T) {
 	})
 
 	t.Run("getBocDefaultParam", func(t *testing.T) {
-		if _, err := getBocDefaultParam(initCluster, &gpuAddon); err != nil {
+		if _, err := getBocDefaultParam(initCluster, &initGpuAddon); err != nil {
 			t.Error(err)
 		}
 	})
 	t.Run("parseFabricParam", func(t *testing.T) {
-		if _, err := parseFabricParam(&gpuAddon); err != nil {
+		if _, err := parseFabricParam(&initGpuAddon); err != nil {
 			t.Error(err)
 		}
 	})
