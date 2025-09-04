@@ -14,8 +14,9 @@
 package kube
 
 import (
-	"k8s.io/apimachinery/pkg/api/meta"
 	"testing"
+
+	"k8s.io/apimachinery/pkg/api/meta"
 )
 
 func TestCoverter(t *testing.T) {

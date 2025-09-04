@@ -14,17 +14,17 @@
 package command
 
 import (
-	"gopkg.openfuyao.cn/bkeagent/api/v1beta1"
-	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 	"os"
 	"testing"
+
+	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 )
 
 func TestCommandLoadbalance(t *testing.T) {
 	t.Run("Loadbalance", func(t *testing.T) {
 
 		rs := HA{
+			BaseCommand:  initRs,
 			ImageRepo:    "harbor.openfuyao.com/openfuyao",
 			ManifestsDir: os.TempDir(),
 			MasterNodes: bkenode.Nodes{
@@ -36,12 +36,6 @@ func TestCommandLoadbalance(t *testing.T) {
 			ControlPlaneEndpointVIP:  "localhost",
 			IngressVIP:               "localhost",
 		}
-
-		mgr, scheme := testutils.TestGetManagerClient(v1beta1.AddToScheme, &v1beta1.Command{})
-		rs.Client = mgr.GetClient()
-		rs.Scheme = scheme
-		rs.NameSpace = "kube-system"
-		rs.Command = &v1beta1.Command{}
 
 		if err := rs.New(); err != nil {
 			t.Error(err)

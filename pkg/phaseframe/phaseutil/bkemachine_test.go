@@ -11,12 +11,15 @@
  * See the Mulan PSL v2 for more details.
  *
  */
+
 package phaseutil
 
 import (
-	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
-	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	"testing"
+
+	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 )
 
 var initNode = confv1beta1.Node{}
@@ -28,11 +31,11 @@ func TestPhaseUtilBkeMachine(t *testing.T) {
 		IsControlPlaneBKEMachine(&initBkeMachine)
 
 		if _, err := GetControlPlaneBKEMachines(initCxt, initClient, initBkeCluster); err != nil {
-			//t.Error(err)
+			t.Log(err)
 		}
 
 		if _, err := GetControlPlaneInitBKEMachine(initCxt, initClient, initBkeCluster); err != nil {
-			//t.Error(err)
+			t.Log(err)
 		}
 
 	})

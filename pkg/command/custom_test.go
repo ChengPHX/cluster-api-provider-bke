@@ -14,31 +14,20 @@
 package command
 
 import (
-	"gopkg.openfuyao.cn/bkeagent/api/v1beta1"
-	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
-	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 	"testing"
+
+	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
 )
 
 func TestCommandCustom(t *testing.T) {
 	t.Run("Custom", func(t *testing.T) {
 
 		rs := Custom{
+			BaseCommand: initRs,
 			CommandName: "command-echo",
 			CommandSpec: &agentv1beta1.CommandSpec{},
-			Nodes: bkenode.Nodes{
-				{
-					IP: "localhost",
-				},
-			},
+			Nodes:       initNodes,
 		}
-
-		mgr, scheme := testutils.TestGetManagerClient(v1beta1.AddToScheme, &v1beta1.Command{})
-		rs.Client = mgr.GetClient()
-		rs.Scheme = scheme
-		rs.NameSpace = "kube-system"
-		rs.Command = &v1beta1.Command{}
 
 		if err := rs.New(); err != nil {
 			t.Error(err)

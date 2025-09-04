@@ -14,8 +14,9 @@
 package v1beta1
 
 import (
-	clusterv1beta1 "sigs.k8s.io/cluster-api/api/v1beta1"
 	"testing"
+
+	clusterv1beta1 "sigs.k8s.io/cluster-api/api/v1beta1"
 )
 
 func TestBkeMachine(t *testing.T) {

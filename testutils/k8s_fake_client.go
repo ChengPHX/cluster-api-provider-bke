@@ -12,11 +12,17 @@
  *
  */
 
+/*
+ * 模拟客户端
+ *
+ */
 package testutils
 
 import (
 	"context"
 	"fmt"
+	"net/http"
+
 	"github.com/go-logr/logr"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/meta"
@@ -31,7 +37,6 @@ import (
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/record"
 	"k8s.io/klog/v2"
-	"net/http"
 	"sigs.k8s.io/controller-runtime/pkg/cache"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
@@ -41,25 +46,32 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 )
 
-func TestGetRuntimeFakeClient(addToScheme []func(*runtime.Scheme) error, initObjs ...client.Object) (client.Client, *runtime.Scheme) {
-	scheme := runtime.NewScheme()
-	corev1.AddToScheme(scheme)
+// TestGetRuntimeFakeClient Obtain controller-runtime to simulate access to k8s client
+func TestGetRuntimeFakeClient(addToScheme []func(*runtime.Scheme) error,
+	initObjs ...client.Object) (client.Client, *runtime.Scheme) {
+	runtimeScheme := runtime.NewScheme()
+	corev1.AddToScheme(runtimeScheme)
 
 	if addToScheme != nil && len(addToScheme) > 0 {
 		for i := range addToScheme {
-			if err := addToScheme[i](scheme); err != nil {
+			if err := addToScheme[i](runtimeScheme); err != nil {
 				fmt.Println("Failed to register builder schemes", err)
 			}
 		}
 	}
 	var fakeClient client.Client
 	if len(initObjs) > 0 {
-		fakeClient = fake.NewClientBuilder().WithScheme(scheme).WithObjects(initObjs...).WithStatusSubresource(initObjs...).Build()
+		fakeClient = fake.NewClientBuilder().
+			WithScheme(runtimeScheme).
+			WithObjects(initObjs...).
+			WithStatusSubresource(initObjs...).Build()
 	} else {
-		fakeClient = fake.NewClientBuilder().WithScheme(scheme).Build()
+		fakeClient = fake.NewClientBuilder().WithScheme(runtimeScheme).Build()
 	}
-	return fakeClient, scheme
+	return fakeClient, runtimeScheme
 }
+
+// TestGetClientGoFakeClient Obtain client-go to simulate access to k8s client
 func TestGetClientGoFakeClient(apiResources []*v1.APIResourceList) kubernetes.Interface {
 	clientset := fake2.NewSimpleClientset()
 
@@ -67,35 +79,43 @@ func TestGetClientGoFakeClient(apiResources []*v1.APIResourceList) kubernetes.In
 		// 2. 获取 Discovery 接口并转换为 *fake.FakeDiscovery
 		fakeDiscovery, ok := clientset.Discovery().(*fake5.FakeDiscovery)
 		if !ok {
-			panic("Discovery() did not return *fake.FakeDiscovery")
+			fmt.Println("Discovery() did not return *fake.FakeDiscovery")
 		}
 		// 3. 注入 CRD API 资源数据
 		fakeDiscovery.Resources = apiResources
 	}
 	return clientset
 }
-func TestGetSimpleDynamicClientWithCustomListKinds(addToScheme func(*runtime.Scheme) error, listKinds map[schema.GroupVersionResource]string, initObjs ...runtime.Object) (dynamic.Interface, *runtime.Scheme) {
-	scheme := runtime.NewScheme()
-	if err := corev1.AddToScheme(scheme); err != nil {
+
+// TestGetSimpleDynamicClientWithCustomListKinds Obtain client-go dynamic to simulate access to k8s client
+func TestGetSimpleDynamicClientWithCustomListKinds(
+	addToScheme func(*runtime.Scheme) error,
+	listKinds map[schema.GroupVersionResource]string,
+	initObjs ...runtime.Object) (dynamic.Interface, *runtime.Scheme) {
+	dynamicSscheme := runtime.NewScheme()
+	if err := corev1.AddToScheme(dynamicSscheme); err != nil {
 		fmt.Println("Failed to register corev1 schemes", err)
 		return nil, nil
 	}
 	if addToScheme != nil {
-		if err := addToScheme(scheme); err != nil {
+		if err := addToScheme(dynamicSscheme); err != nil {
 			fmt.Println("Failed to register builder schemes", err)
 		}
 	}
 	var fakeClient dynamic.Interface
 
 	if listKinds != nil && len(listKinds) > 0 && len(initObjs) > 0 {
-		fakeClient = fake1.NewSimpleDynamicClientWithCustomListKinds(scheme, listKinds, initObjs...)
+		fakeClient = fake1.NewSimpleDynamicClientWithCustomListKinds(dynamicSscheme, listKinds, initObjs...)
 	} else {
-		fakeClient = fake1.NewSimpleDynamicClientWithCustomListKinds(scheme, listKinds)
+		fakeClient = fake1.NewSimpleDynamicClientWithCustomListKinds(dynamicSscheme, listKinds)
 	}
 
-	return fakeClient, scheme
+	return fakeClient, dynamicSscheme
 }
-func TestGetManagerClient(addToScheme func(*runtime.Scheme) error, o ...client.Object) (*BocloudFakeManager, *runtime.Scheme) {
+
+// TestGetManagerClient Get custom manager to simulate accessing k8s client
+func TestGetManagerClient(addToScheme func(*runtime.Scheme) error,
+	o ...client.Object) (*BocloudFakeManager, *runtime.Scheme) {
 	scheme := runtime.NewScheme()
 	if err := corev1.AddToScheme(scheme); err != nil {
 		fmt.Println("Failed to register corev1 schemes", err)
@@ -117,35 +137,23 @@ func TestGetManagerClient(addToScheme func(*runtime.Scheme) error, o ...client.O
 		scheme: scheme,
 		name:   "",
 	}
-	mgr.GetHTTPClient()
-	mgr.GetFieldIndexer()
-	mgr.GetEventRecorderFor("")
-	mgr.GetRESTMapper()
-	mgr.GetAPIReader()
-	mgr.GetLogger()
-	mgr.GetClient()
-	mgr.GetScheme()
-	mgr.GetCache()
-	mgr.GetClient()
-	mgr.GetControllerOptions()
-	mgr.GetWebhookServer()
-	mgr.GetName()
-	mgr.Add(nil)
-	mgr.Elected()
-	mgr.AddMetricsExtraHandler("", nil)
-	mgr.AddHealthzCheck("", nil)
-	mgr.AddReadyzCheck("", nil)
 	return mgr, scheme
 }
 
+// BocloudFakeManager Custom fackmanager structure
 type BocloudFakeManager struct {
 	client client.Client
 	name   string
 	scheme *runtime.Scheme
 }
 
-func (f *BocloudFakeManager) GetHTTPClient() *http.Client          { return nil }
+// GetHTTPClient Implement interface
+func (f *BocloudFakeManager) GetHTTPClient() *http.Client { return nil }
+
+// GetFieldIndexer Implement interface
 func (f *BocloudFakeManager) GetFieldIndexer() client.FieldIndexer { return nil }
+
+// GetEventRecorderFor Implement interface
 func (f *BocloudFakeManager) GetEventRecorderFor(name string) record.EventRecorder {
 	// 1. 创建事件广播器
 	eventBroadcaster := record.NewBroadcaster()
@@ -156,44 +164,75 @@ func (f *BocloudFakeManager) GetEventRecorderFor(name string) record.EventRecord
 		corev1.EventSource{Component: name},
 	)
 }
-func (f *BocloudFakeManager) GetRESTMapper() meta.RESTMapper    { return nil }
-func (f *BocloudFakeManager) GetAPIReader() client.Reader       { return f.client }
+
+// GetRESTMapper Implement interface
+func (f *BocloudFakeManager) GetRESTMapper() meta.RESTMapper { return nil }
+
+// GetAPIReader Implement interface
+func (f *BocloudFakeManager) GetAPIReader() client.Reader { return f.client }
+
+// Add Implement interface
 func (f *BocloudFakeManager) Add(runnable fake3.Runnable) error { return nil }
-func (f *BocloudFakeManager) Elected() <-chan struct{}          { return nil }
+
+// Elected Implement interface
+func (f *BocloudFakeManager) Elected() <-chan struct{} { return nil }
+
+// AddMetricsExtraHandler Implement interface
 func (f *BocloudFakeManager) AddMetricsExtraHandler(path string, handler http.Handler) error {
-	//return f.AddMetricsExtraHandler(path, handler)
 	return nil
 }
+
+// GetLogger Implement interface
 func (f *BocloudFakeManager) GetLogger() logr.Logger {
 	return klog.NewKlogr()
 }
+
+// GetClient Implement interface
 func (f *BocloudFakeManager) GetClient() client.Client {
 	return f.client
 }
+
+// GetScheme Implement interface
 func (f *BocloudFakeManager) GetScheme() *runtime.Scheme {
 	return f.scheme
 }
+
+// GetCache Implement interface
 func (f *BocloudFakeManager) GetCache() cache.Cache {
 	return nil
 }
+
+// Start Implement interface
 func (f *BocloudFakeManager) Start(ctx context.Context) error {
 	return nil
 }
+
+// GetConfig Implement interface
 func (f *BocloudFakeManager) GetConfig() *rest.Config {
 	return &rest.Config{}
 }
+
+// GetControllerOptions Implement interface
 func (f *BocloudFakeManager) GetControllerOptions() config.Controller {
 	return config.Controller{}
 }
+
+// AddHealthzCheck Implement interface
 func (f *BocloudFakeManager) AddHealthzCheck(name string, check healthz.Checker) error {
 	return nil
 }
+
+// AddReadyzCheck Implement interface
 func (f *BocloudFakeManager) AddReadyzCheck(name string, check healthz.Checker) error {
 	return nil
 }
+
+// GetWebhookServer Implement interface
 func (f *BocloudFakeManager) GetWebhookServer() webhook.Server {
 	return nil
 }
+
+// GetName Implement interface
 func (f *BocloudFakeManager) GetName() string {
 	return f.name
 }

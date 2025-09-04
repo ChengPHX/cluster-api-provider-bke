@@ -14,71 +14,81 @@
 package deploymentutil
 
 import (
+	"testing"
+
 	"github.com/pkg/errors"
-	"gopkg.openfuyao.cn/bkeagent/testutils"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 	apps "k8s.io/api/apps/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	v12 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	intstrutil "k8s.io/apimachinery/pkg/util/intstr"
-	"testing"
 )
 
-func TestDeploymentutil(t *testing.T) {
-	uid := types.UID("a5ab267f-c20c-41b1-8fb6-dc7153dd0991")
+var initUid = types.UID("a5ab267f-c20c-41b1-8fb6-dc7153dd0991")
+var initDeployment = apps.Deployment{}
+var initRs = []*apps.ReplicaSet{}
 
-	rlfun := func(string, metav1.ListOptions) ([]*apps.ReplicaSet, error) {
-		return nil, errors.New("error")
-	}
-	deployment := apps.Deployment{
+func init() {
+	initDeployment = apps.Deployment{
 		ObjectMeta: v12.ObjectMeta{
 			Namespace: "kube-system",
 			Name:      "test",
 			Labels:    nil,
 		},
 	}
-	rs := []*apps.ReplicaSet{
+	initRs = []*apps.ReplicaSet{
 		{
 			ObjectMeta: v12.ObjectMeta{
-				UID: uid,
+				UID: initUid,
 			},
 		},
 	}
+}
+
+func TestDeploymentutilListReplicaSets(t *testing.T) {
+
 	t.Run("ListReplicaSets", func(t *testing.T) {
-		ListReplicaSets(&deployment, rlfun)
+		rlfun := func(string, metav1.ListOptions) ([]*apps.ReplicaSet, error) {
+			return nil, errors.New("error")
+		}
+
+		ListReplicaSets(&initDeployment, rlfun)
 
 		rlfun = func(string, metav1.ListOptions) ([]*apps.ReplicaSet, error) {
-			return rs, nil
+			return initRs, nil
 		}
-		deployment = apps.Deployment{
+		initDeployment = apps.Deployment{
 			ObjectMeta: v12.ObjectMeta{
 				Namespace: "kube-system",
 				Name:      "test",
 				Labels:    map[string]string{},
-				UID:       uid,
+				UID:       initUid,
 			},
 		}
-		ListReplicaSets(&deployment, rlfun)
+		ListReplicaSets(&initDeployment, rlfun)
 	})
+}
+func TestDeploymentutilFindNewReplicaSet(t *testing.T) {
 
 	t.Run("FindNewReplicaSet", func(t *testing.T) {
-		FindNewReplicaSet(&deployment, rs)
+		FindNewReplicaSet(&initDeployment, initRs)
 	})
 
-	appClient := testutils.TestGetClientGoFakeClient().AppsV1()
+	appClient := testutils.TestGetClientGoFakeClient(nil).AppsV1()
 	t.Run("GetNewReplicaSet", func(t *testing.T) {
-		GetNewReplicaSet(&deployment, appClient)
+		GetNewReplicaSet(&initDeployment, appClient)
 	})
 
 	t.Run("IsRollingUpdate", func(t *testing.T) {
-		IsRollingUpdate(&deployment)
+		IsRollingUpdate(&initDeployment)
 	})
 
 	t.Run("MaxUnavailable", func(t *testing.T) {
 		replicas := int32(1)
 		maxSurge := intstrutil.FromInt32(0)
 		maxUnavailable := intstrutil.FromInt32(0)
-		deployment.Spec = apps.DeploymentSpec{
+		initDeployment.Spec = apps.DeploymentSpec{
 			Replicas: &replicas,
 			Strategy: apps.DeploymentStrategy{
 				Type: apps.RollingUpdateDeploymentStrategyType,
@@ -88,11 +98,12 @@ func TestDeploymentutil(t *testing.T) {
 				},
 			},
 		}
-		MaxUnavailable(deployment)
+		MaxUnavailable(initDeployment)
 	})
+}
+func TestDeploymentutil(t *testing.T) {
 
 	t.Run("ReplicaSetsByCreationTimestamp", func(t *testing.T) {
-
 		uid1 := types.UID("8a302e31-19ab-48ef-852f-58553cb0e698")
 		uid2 := types.UID("a2a05dea-3248-4509-8eb7-707d6d5a04fe")
 		rs := ReplicaSetsByCreationTimestamp{
@@ -114,12 +125,14 @@ func TestDeploymentutil(t *testing.T) {
 				ObjectMeta: v12.ObjectMeta{
 					Name:      "rs3",
 					Namespace: "kube-system",
-					UID:       uid,
+					UID:       initUid,
 				},
 			},
 		}
 		rs.Len()
-		rs.Swap(0, 2)
-		rs.Less(0, 2)
+		i := 0
+		j := 2
+		rs.Swap(i, j)
+		rs.Less(i, j)
 	})
 }

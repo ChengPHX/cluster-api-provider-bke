@@ -14,11 +14,12 @@
 package phaseutil
 
 import (
+	"fmt"
 	"testing"
 )
 
 func TestOauth(t *testing.T) {
 	t.Run("Oauth", func(t *testing.T) {
-		//checkDefaultUserExisted(initMgr)
+		fmt.Println("wait...")
 	})
 }

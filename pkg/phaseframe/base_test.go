@@ -14,59 +14,55 @@
 package phaseframe
 
 import (
+	"testing"
+
 	"go.uber.org/zap"
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
-	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
-	"testing"
+
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 )
+
+var initBkeCluster = &bkev1beta1.BKECluster{
+	ObjectMeta: v1.ObjectMeta{
+		Name:      "bkecluster",
+		Namespace: "kube-system",
+	},
+	Spec: confv1beta1.BKEClusterSpec{
+		ClusterConfig: &confv1beta1.BKEConfig{
+			Cluster: confv1beta1.Cluster{
+				ImageRepo: confv1beta1.Repo{
+					Domain: "deploy.bocloud.k8s",
+					Port:   "40443",
+					Prefix: "kubernetes",
+				},
+				KubernetesVersion: "v1.23.17",
+			},
+			Nodes: []confv1beta1.Node{
+				{
+					Hostname: "cluster",
+					Port:     "22",
+					Role:     []string{bkenode.MasterWorkerNodeRole, bkenode.EtcdNodeRole},
+				},
+			},
+			Addons:      nil,
+			CustomExtra: nil,
+		},
+	},
+}
+var initNewBkeCluster = &bkev1beta1.BKECluster{
+	ObjectMeta: initBkeCluster.ObjectMeta,
+}
 
 func TestPhaseFrameBase(t *testing.T) {
 	t.Run("BasePhase", func(t *testing.T) {
-		bkeCluster := &bkev1beta1.BKECluster{
-			ObjectMeta: v1.ObjectMeta{
-				Name:      "bkecluster",
-				Namespace: "kube-system",
-			},
-			Spec: confv1beta1.BKEClusterSpec{
-				ClusterConfig: &confv1beta1.BKEConfig{
-					Cluster: confv1beta1.Cluster{
-						ImageRepo: confv1beta1.Repo{
-							Domain: "deploy.bocloud.k8s",
-							Ip:     "10.10.21.61",
-							Port:   "40443",
-							Prefix: "kubernetes",
-						},
-						KubernetesVersion: "v1.23.17",
-					},
-					Nodes: []confv1beta1.Node{
-						{
-							Hostname: "cluster",
-							Port:     "22",
-							Role: []string{
-								bkenode.MasterWorkerNodeRole,
-								bkenode.EtcdNodeRole,
-							},
-						},
-					},
-					Addons:      nil,
-					CustomExtra: nil,
-				},
-			},
-		}
-		newBkeCluster := &bkev1beta1.BKECluster{
-			ObjectMeta: v1.ObjectMeta{
-				Name:      "bkecluster",
-				Namespace: "kube-system",
-			},
-		}
-
-		client, scheme := testutils.TestGetRuntimeFakeClient([]func(*runtime.Scheme) error{bkev1beta1.AddToScheme}, bkeCluster)
+		client, scheme := testutils.TestGetRuntimeFakeClient([]func(*runtime.Scheme) error{
+			bkev1beta1.AddToScheme}, initBkeCluster)
 		cxt := &PhaseContext{
-			BKECluster: bkeCluster,
+			BKECluster: initBkeCluster,
 			Client:     client,
 			Scheme:     scheme,
 			Log: &bkev1beta1.BKELogger{
@@ -98,25 +94,19 @@ func TestPhaseFrameBase(t *testing.T) {
 			t.Error(err)
 		}
 
-		bp.DefaultNeedExecute(bkeCluster, newBkeCluster)
+		bp.DefaultNeedExecute(initBkeCluster, initNewBkeCluster)
 
-		bp.NormalNeedExecute(bkeCluster, newBkeCluster)
+		bp.NormalNeedExecute(initBkeCluster, initNewBkeCluster)
 
-		//bp.Execute()
-
-		bp.NeedExecute(bkeCluster, newBkeCluster)
+		bp.NeedExecute(initBkeCluster, initNewBkeCluster)
 
 		if err := bp.ExecutePostHook(nil); err != nil {
 			t.Error(err)
 		}
 
-		bp.RegisterPreHooks(func(p Phase) error {
-			return nil
-		})
+		bp.RegisterPreHooks(func(p Phase) error { return nil })
 
-		bp.RegisterPostHooks(func(p Phase, err error) error {
-			return nil
-		})
+		bp.RegisterPostHooks(func(p Phase, err error) error { return nil })
 
 		bp.CName()
 		bp.SetCName("test")

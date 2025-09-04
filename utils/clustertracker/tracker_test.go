@@ -15,32 +15,35 @@ package clustertracker
 
 import (
 	"context"
-	bkev1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+	"testing"
+	"time"
+
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
 	v12 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/rest"
 	ctrl "sigs.k8s.io/controller-runtime"
 	client2 "sigs.k8s.io/controller-runtime/pkg/client"
-	"testing"
-	"time"
+
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
 )
 
-var initCluster = &bkev1beta1.BKECluster{
+var initBkeClusterNamespace = "kube-system"
+var initNodePort = "6443"
+var initCluster = &confv1beta1.BKECluster{
 	ObjectMeta: v12.ObjectMeta{
 		Name:      "bkecluster-sample",
-		Namespace: "kube-system",
+		Namespace: initBkeClusterNamespace,
 	},
 	Spec: confv1beta1.BKEClusterSpec{
 		ClusterConfig: &confv1beta1.BKEConfig{
 			Cluster: confv1beta1.Cluster{
 				ImageRepo: confv1beta1.Repo{
 					Domain: "deploy.bocloud.k8s",
-					Ip:     "172.28.8.237",
+					//Ip:     "172.28.8.237",
 					Port:   "40443",
 					Prefix: "kubernetes",
 				},
@@ -50,7 +53,7 @@ var initCluster = &bkev1beta1.BKECluster{
 				{
 					Role:     []string{bkenode.MasterWorkerNodeRole},
 					IP:       "localhost",
-					Port:     "6443",
+					Port:     initNodePort,
 					Username: "root",
 					Password: "root#11",
 				},
@@ -100,15 +103,12 @@ func TestClusterTrackerTracker(t *testing.T) {
 		cct.clusterAccessorExists(objectKey)
 		ac, _ := cct.loadAccessor(objectKey)
 		cct.storeAccessor(objectKey, ac)
-		//cct.getClusterAccessor(objectKey)
 
 		cct.newClusterAccessor(cxt, objectKey, bkeLog, Index{})
 		cct.runningOnWorkloadCluster(cxt, client, objectKey)
 		cct.createHTTPClientAndMapper(restConfig, objectKey)
 		cct.createUncachedClient(restConfig, objectKey, nil, mgr.GetRESTMapper())
 		cct.createCachedClient(cxt, restConfig, objectKey, nil, mgr.GetRESTMapper(), []Index{}, bkeLog)
-		//cct.deleteAccessor(cxt, objectKey)
-		//cct.healthCheckCluster(cxt, nil)
 
 		hci := healthCheckInput{}
 
@@ -116,7 +116,8 @@ func TestClusterTrackerTracker(t *testing.T) {
 
 		AllowTrackerRemoteCluster((*v1beta1.BKECluster)(initCluster))
 
-		newClientWithTimeout(client, 10*time.Second)
+		timeout := 10 * time.Second // 10秒钟
+		newClientWithTimeout(client, timeout)
 
 	})
 }
