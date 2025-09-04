@@ -17,7 +17,7 @@ import (
 	"testing"
 
 	"github.com/pkg/errors"
-	"gopkg.openfuyao.cn/bkeagent/testutils"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 	apps "k8s.io/api/apps/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	v12 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -75,7 +75,7 @@ func TestDeploymentutilFindNewReplicaSet(t *testing.T) {
 		FindNewReplicaSet(&initDeployment, initRs)
 	})
 
-	appClient := testutils.TestGetClientGoFakeClient().AppsV1()
+	appClient := testutils.TestGetClientGoFakeClient(nil).AppsV1()
 	t.Run("GetNewReplicaSet", func(t *testing.T) {
 		GetNewReplicaSet(&initDeployment, appClient)
 	})
