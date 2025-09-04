@@ -70,7 +70,10 @@ func (e *EnsureAddonDeploy) Execute() (_ ctrl.Result, err error) {
 	e.targetClusterClient = targetClusterClient
 	e.targetClusterClient.SetLogger(e.Ctx.Log.NormalLogger)
 	e.targetClusterClient.SetBKELogger(e.Ctx.Log)
-	e.remoteClient, e.remoteDynamicClient = targetClusterClient.KubeClient()
+	//e.remoteClient, e.remoteDynamicClient = targetClusterClient.KubeClient()
+	rc, rd := targetClusterClient.KubeClient()
+	e.remoteClient = rc.(*kubernetes.Clientset)
+	e.remoteDynamicClient = rd
 
 	if err = e.reconcileAddon(); err != nil {
 		return ctrl.Result{}, err
