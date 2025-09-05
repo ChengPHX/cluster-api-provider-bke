@@ -14,39 +14,26 @@
 package command
 
 import (
-	"gopkg.openfuyao.cn/bkeagent/api/v1beta1"
-	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 	"os"
 	"testing"
+
+	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 )
 
 func TestCommandCollect(t *testing.T) {
 	t.Run("Collect", func(t *testing.T) {
 
 		rs := Collect{
-			Node:                &confv1beta1.Node{},
+			BaseCommand: initRs,
+			Node: &confv1beta1.Node{
+				IP: "localhost",
+			},
 			EtcdCertificatesDir: os.TempDir(),
 			K8sCertificatesDir:  os.TempDir(),
 		}
 
-		rs.commandName = "test"
-		rs.ClusterName = "bkecluster"
-		mgr, scheme := testutils.TestGetManagerClient(v1beta1.AddToScheme, &v1beta1.Command{})
-		rs.Client = mgr.GetClient()
-		rs.Scheme = scheme
-		rs.NameSpace = "kube-system"
-		rs.Node = &confv1beta1.Node{
-			IP: "localhost",
-		}
-		rs.Command = &v1beta1.Command{}
-
 		if err := rs.New(); err != nil {
 			t.Error(err)
 		}
-
-		/*if err, _, _ := rs.Wait(); err != nil {
-			t.Error(err)
-		}*/
 	})
 }

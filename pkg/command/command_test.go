@@ -14,53 +14,56 @@
 package command
 
 import (
+	"testing"
+
 	"gopkg.openfuyao.cn/bkeagent/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"testing"
 )
 
-func TestCommand(t *testing.T) {
-	t.Run("BaseCommand", func(t *testing.T) {
-
-		mgr, scheme := testutils.TestGetManagerClient(v1beta1.AddToScheme, &v1beta1.Command{})
-
-		rs := BaseCommand{
-			Unique:    true,
-			Client:    mgr.GetClient(),
-			NameSpace: "kube-system",
-			Scheme:    scheme,
-		}
-
-		if err := rs.validate(); err != nil {
+func TestCommandValidate(t *testing.T) {
+	t.Run("validate", func(t *testing.T) {
+		if err := initRs.validate(); err != nil {
 			t.Error(err)
 		}
+	})
+}
+func TestCommandNewCommand(t *testing.T) {
+	t.Run("newCommand", func(t *testing.T) {
 
-		commandName := "command-echo"
 		labelKey := "key"
 		commandSpec := &v1beta1.CommandSpec{}
-		if err := rs.newCommand(commandName, labelKey, commandSpec); err != nil {
+		if err := initRs.newCommand(initCommandName, labelKey, commandSpec); err != nil {
 			t.Error(err)
 		}
+		initRs.setCommandName(initCommandName)
+	})
+}
 
-		rs.setCommandName(commandName)
-
-		if _, err := rs.GetCommand(); err != nil {
+func TestCommandGetCommand(t *testing.T) {
+	t.Run("getCommand", func(t *testing.T) {
+		if _, err := initRs.GetCommand(); err != nil {
 			t.Error(err)
 		}
+	})
+}
 
-		if err := rs.deleteCommand(); err != nil {
+func TestCommanDeleteCommand(t *testing.T) {
+	t.Run("deleteCommand", func(t *testing.T) {
+		if err := initRs.deleteCommand(); err != nil {
 			t.Error(err)
 		}
-
-		/*if err, _, _, _ := rs.waitCommandComplete(); err != nil {
-			t.Error(err)
-		}*/
-
-		rs.ClusterNameLabelSelectorRequirement()
+	})
+}
+func TestCommandMethod(t *testing.T) {
+	t.Run("GenerateDefaultCommandSpec", func(t *testing.T) {
+		initRs.ClusterNameLabelSelectorRequirement()
 
 		GenerateDefaultCommandSpec()
+	})
+}
+func TestCommand(t *testing.T) {
+	t.Run("BaseCommand", func(t *testing.T) {
 
 		command := v1beta1.Command{}
 		if err := ValidateCommand(&command); err != nil {
@@ -69,7 +72,7 @@ func TestCommand(t *testing.T) {
 
 		command.Spec = v1beta1.CommandSpec{
 			Suspend:  false,
-			NodeName: commandName,
+			NodeName: initCommandName,
 			NodeSelector: &metav1.LabelSelector{
 				MatchLabels: map[string]string{},
 			},

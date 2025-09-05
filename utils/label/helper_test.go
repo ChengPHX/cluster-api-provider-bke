@@ -14,18 +14,21 @@
 package label
 
 import (
+	"testing"
+
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	v1 "k8s.io/api/core/v1"
 	v12 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"testing"
 )
 
-func TestLabel(t *testing.T) {
-	pod := v1.Pod{
-		ObjectMeta: v12.ObjectMeta{
-			Labels: map[string]string{},
-		},
-	}
+var pod = v1.Pod{
+	ObjectMeta: v12.ObjectMeta{
+		Labels: map[string]string{},
+	},
+}
+var node = &v1.Node{}
+
+func TestLabelSetLabel(t *testing.T) {
 	t.Run("SetLabel", func(t *testing.T) {
 		SetLabel(&pod, "test", "test")
 	})
@@ -33,7 +36,9 @@ func TestLabel(t *testing.T) {
 	t.Run("SetBKEMachineLabel", func(t *testing.T) {
 		SetBKEMachineLabel(&pod, bkenode.MasterNodeRole, "test")
 	})
+}
 
+func TestLabelCheckBKEMachineLabel(t *testing.T) {
 	t.Run("CheckBKEMachineLabel", func(t *testing.T) {
 		pod.Labels = nil
 		CheckBKEMachineLabel(&pod)
@@ -51,6 +56,8 @@ func TestLabel(t *testing.T) {
 		}
 		CheckBKEMachineLabel(&pod)
 	})
+}
+func TestLabelRemoveBKEMachineLabel(t *testing.T) {
 	t.Run("RemoveBKEMachineLabel", func(t *testing.T) {
 		RemoveBKEMachineLabel(&pod, bkenode.MasterNodeRole)
 
@@ -60,8 +67,8 @@ func TestLabel(t *testing.T) {
 		pod.Labels = map[string]string{}
 		RemoveBKEMachineLabel(&pod, bkenode.MasterNodeRole)
 	})
-
-	node := &v1.Node{}
+}
+func TestLabelIsMasterNode(t *testing.T) {
 	t.Run("IsMasterNode", func(t *testing.T) {
 		IsMasterNode(node)
 
@@ -79,6 +86,8 @@ func TestLabel(t *testing.T) {
 		}
 		IsWorkerNode(node)
 	})
+}
+func TestLabelSetMasterRoleLabel(t *testing.T) {
 
 	t.Run("SetMasterRoleLabel", func(t *testing.T) {
 		node.Labels = nil
@@ -95,6 +104,8 @@ func TestLabel(t *testing.T) {
 		node.Labels = map[string]string{}
 		SetWorkerRoleLabel(node)
 	})
+}
+func TestLabelSetBocVersionLabel(t *testing.T) {
 
 	t.Run("SetBocVersionLabel", func(t *testing.T) {
 		version := "1.0.0"

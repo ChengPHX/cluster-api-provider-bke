@@ -14,8 +14,9 @@
 package v1beta1
 
 import (
-	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	"testing"
+
+	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 )
 
 func TestBkeClusterTypes(t *testing.T) {

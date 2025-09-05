@@ -14,9 +14,10 @@
 package kube
 
 import (
+	"testing"
+
 	corev1 "k8s.io/api/core/v1"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"testing"
 )
 
 var initPod = []corev1.Pod{
@@ -35,29 +36,31 @@ func TestHealth(t *testing.T) {
 	t.Run("Health", func(t *testing.T) {
 
 		if err := initClient.CheckComponentHealth(initNode); err != nil {
-			//t.Error(err)
+			t.Log(err)
 		}
 
-		if err := initClient.CheckAllComponentsHealth(); err != nil {
-			//t.Error(err)
+		if err := initClient.CheckAllComponentsHealth(initCluster, initLog); err != nil {
+			t.Log(err)
 		}
 		if err := initClient.CheckClusterHealth(initCluster, ""); err != nil {
-			//t.Error(err)
+			t.Log(err)
 		}
 
 		if err := initClient.processComponentCheck(initComponentCheck); err != nil {
-			//t.Error(err)
+			t.Log(err)
 		}
 
 		if _, err := initClient.getPods(initCluster.Namespace); err != nil {
-			//t.Error(err)
+			t.Log(err)
 		}
 
-		if err := initClient.verifyComponentPods(initPod, initComponentCheck.Prefixes[0], initComponentCheck.Namespace); err != nil {
-			//t.Error(err)
+		if err := initClient.verifyComponentPods(initPod,
+			initComponentCheck.Prefixes[0],
+			initComponentCheck.Namespace); err != nil {
+			t.Log(err)
 		}
 		if err := initClient.NodeHealthCheck(initNode, initNode.Status.NodeInfo.KubeletVersion, initLog); err != nil {
-			//t.Error(err)
+			t.Log(err)
 		}
 		NodeReady(initNode)
 	})
