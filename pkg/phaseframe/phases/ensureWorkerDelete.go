@@ -165,7 +165,6 @@ func (e *EnsureWorkerDelete) reconcileWorkerDelete() (req ctrl.Result, err error
 	drainer := phaseutil.NewDrainer(ctx, clientSet, dynamicClient, true, log)
 	// 缩容前对节点进行驱逐(dry-run)，代替cluster-api的驱逐功能为了获取日志，将驱逐成功的node保留到machineToNodeDeleteMap
 	for machineName, machineAndNode := range machineToNodeDeleteMap {
-		//remoteNode, err := phaseutil.GetRemoteNodeByBKENode(ctx, clientSet, machineAndNode.Node)
 		remoteNode, err := phaseutil.GetRemoteNodeByBKENode(ctx, clientSet.(*kubernetes.Clientset), machineAndNode.Node)
 		if err != nil {
 			if apierrors.IsNotFound(err) {

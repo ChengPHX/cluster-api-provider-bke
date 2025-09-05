@@ -126,7 +126,6 @@ func (e *EnsureMasterUpgrade) rolloutUpgrade() (ctrl.Result, error) {
 
 	clientSet, _, _ := kube.GetTargetClusterClient(ctx, c, bkeCluster)
 	for _, node := range needUpgradeNodes {
-		//remoteNode, err := phaseutil.GetRemoteNodeByBKENode(ctx, clientSet, node)
 		remoteNode, err := phaseutil.GetRemoteNodeByBKENode(ctx, clientSet.(*kubernetes.Clientset), node)
 		if err != nil {
 			log.Error(constant.WorkerUpgradeFailedReason, "get remote cluster Node resource failed, err: %v", err)

@@ -265,14 +265,12 @@ func (e *EnsureCluster) ensureRemoteBKEConfigCM() error {
 	ctx, c, bkeCluster, _, log := e.Ctx.Untie()
 
 	clientSet, _ := e.remoteClient.KubeClient()
-	//config, err := phaseutil.GetRemoteBKEConfigCM(ctx, clientSet)
 	config, err := phaseutil.GetRemoteBKEConfigCM(ctx, clientSet.(*kubernetes.Clientset))
 	if err != nil {
 		log.Error(constant.InternalErrorReason, "failed to get BKECluster %q remote cluster bke-config cm, err: %v", utils.ClientObjNS(bkeCluster), err)
 		return err
 	}
 	if config == nil {
-		//if err = phaseutil.MigrateBKEConfigCM(ctx, c, clientSet); err != nil {
 		if err = phaseutil.MigrateBKEConfigCM(ctx, c, clientSet.(*kubernetes.Clientset)); err != nil {
 			log.Error(constant.InternalErrorReason, "failed to migrate BKECluster %q bke-config cm to remote cluster, err：%v", utils.ClientObjNS(bkeCluster), err)
 			return err
@@ -386,7 +384,6 @@ func (e *EnsureCluster) setNodeLabel() error {
 	clientSet, _ := e.remoteClient.KubeClient()
 	for i := range nodes.Items {
 		node := &nodes.Items[i]
-		//if err = e.applyLabelsToNode(clientSet, node, setNodeLablesMap); err != nil {
 		if err = e.applyLabelsToNode(clientSet.(*kubernetes.Clientset), node, setNodeLablesMap); err != nil {
 			return err
 		}
