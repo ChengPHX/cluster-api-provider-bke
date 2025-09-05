@@ -910,7 +910,7 @@ func (e *EnsureClusterManage) initBocloudClusterEnv() error {
 		errInfo := fmt.Sprintf("failed to init bocloud cluster env on flow nodes %q, err: %v", failed, err)
 		condition.ConditionMark(bkeCluster, bkev1beta1.BocloudClusterEnvInitCondition, confv1beta1.ConditionFalse, constant.BocloudClusterEnvInitFailedReason, errInfo)
 		log.Error(constant.CommandExecFailedReason, errInfo)
-		return errors.Errorf(errInfo)
+		return errors.New(errInfo)
 	}
 
 	condition.ConditionMark(bkeCluster, bkev1beta1.BocloudClusterEnvInitCondition, confv1beta1.ConditionTrue, constant.BocloudClusterEnvInitSuccessReason, "init bocloud cluster env success")

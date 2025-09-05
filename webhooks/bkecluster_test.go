@@ -41,6 +41,8 @@ var (
 			ClusterHealthState: v1beta1.Healthy,
 		},
 		ObjectMeta: v1.ObjectMeta{
+			Name:      "bke-config",
+			Namespace: "cluster-system",
 			Annotations: map[string]string{
 				bkecommon.BKEClusterFromAnnotationKey: bkecommon.BKEClusterFromAnnotationValueBKE,
 			},
@@ -109,7 +111,7 @@ var (
 )
 
 func init() {
-	initMgr, _ := testutils.TestGetManagerClient(v1beta1.AddToScheme, &initCm)
+	initMgr, _ = testutils.TestGetManagerClient(v1beta1.AddToScheme, &initCm)
 
 	options := ctrl.Options{
 		Scheme: initMgr.GetScheme(),
