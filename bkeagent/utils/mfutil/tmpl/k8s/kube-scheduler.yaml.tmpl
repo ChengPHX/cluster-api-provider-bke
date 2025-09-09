@@ -25,7 +25,7 @@ spec:
     - name: kube-scheduler
       image: {{ . | imageRepo }}{{ . | imageInfo }}
       command:
-        - kube-scheduler
+        - /kube-scheduler
         - --bind-address=0.0.0.0
         - --leader-elect=true
         - --kubeconfig=/etc/kubernetes/admin.conf

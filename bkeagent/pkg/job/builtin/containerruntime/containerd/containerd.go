@@ -4,12 +4,14 @@ import (
 	"archive/tar"
 	"compress/gzip"
 	_ "embed"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"text/template"
 
@@ -44,6 +46,92 @@ func New(exec exec.Executor) plugin.Plugin {
 
 func (cp *ContainerdPlugin) Name() string {
 	return Name
+}
+
+func (cp *ContainerdPlugin) getPlatform() string {
+	switch runtime.GOARCH {
+	case "amd64":
+		return "linux/amd64"
+	case "arm64":
+		return "linux/arm64"
+	case "arm":
+		return "linux/arm/v7"
+	default:
+		return "linux/amd64"
+	}
+}
+
+func executeTemplateWithFile(tplContent, tplName string, data interface{}, file *os.File) error {
+	// 解析模板
+	tmpl, err := template.New(tplName).Parse(tplContent)
+	if err != nil {
+		return fmt.Errorf("parse template %s failed: %w", tplName, err)
+	}
+
+	// 执行模板
+	if err := tmpl.Execute(file, data); err != nil {
+		return fmt.Errorf("execute template %s failed: %w", tplName, err)
+	}
+
+	return nil
+}
+
+func (cp *ContainerdPlugin) createHostsTOML(runtimeParam map[string]string) error {
+	repo := runtimeParam["repo"]
+	offline := runtimeParam["repoInsecure"]
+	certsDir := "/etc/containerd/certs.d"
+	registries := []string{repo}
+
+	if offline == "true" {
+		publicRegistries := strings.Split(runtimeParam["insecureRegistries"], ",")
+		registries = append(registries, publicRegistries...)
+		log.Info("Offline mode: configuring public registry redirects")
+	}
+
+	for _, registry := range registries {
+		registryDir := filepath.Join(certsDir, registry)
+		if err := os.MkdirAll(registryDir, utils.RwxRxRx); err != nil {
+			return fmt.Errorf("create %s dir failed: %v", registry, err)
+		}
+
+		data := struct {
+			Repo     string
+			Registry string
+			Offline  string
+		}{Repo: repo, Registry: registry, Offline: offline}
+
+		hostsTpl := `server = "https://{{.Registry}}"
+[host."https://{{.Repo}}"]
+  capabilities = ["pull", "resolve", "push"]
+  skip_verify = true
+`
+		hostsPath := filepath.Join(registryDir, "hosts.toml")
+		f, err := os.OpenFile(hostsPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, utils.RwRR)
+		if err != nil {
+			return fmt.Errorf("create %s hosts.toml failed: %v", registry, err)
+		}
+
+		if err := executeTemplateWithFile(hostsTpl, "baseHosts", data, f); err != nil {
+			if closeErr := f.Close(); closeErr != nil {
+				return errors.Join(
+					fmt.Errorf("process template for %s failed: %w", registry, err),
+					fmt.Errorf("close file failed: %w", closeErr),
+				)
+			}
+			return fmt.Errorf("process template for %s failed: %w", registry, err)
+		}
+
+		if err = f.Close(); err != nil {
+			return fmt.Errorf("close hosts.toml fail: %v", err)
+		}
+		log.Infof("Created base hosts.toml: %s", hostsPath)
+	}
+
+	if offline == "true" {
+		log.Infof("Offline mode configured: public traffic redirects to %s", repo)
+	}
+
+	return nil
 }
 
 func (cp *ContainerdPlugin) Param() map[string]plugin.PluginParam {
@@ -143,10 +231,16 @@ func (cp *ContainerdPlugin) Execute(commands []string) ([]string, error) {
 			}
 		}
 	}
+	runtimeParam["platform"] = cp.getPlatform()
 
 	// Render configuration file
 	if err = writeConfigToDisk(runtimeParam); err != nil {
 		return nil, err
+	}
+	// Write hosts.toml
+	if err = cp.createHostsTOML(runtimeParam); err != nil {
+		log.Errorf("Failed to create hosts.toml: %v", err)
+		return result, err
 	}
 	// enable and start containerd
 	out, err := cp.exec.ExecuteCommandWithCombinedOutput("sh", "-c", "systemctl enable containerd")
