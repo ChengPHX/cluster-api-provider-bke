@@ -27,6 +27,7 @@ import (
 
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
+	"k8s.io/apimachinery/pkg/runtime"
 )
 
 var (
@@ -71,19 +72,22 @@ var (
 				},
 				Nodes: []confv1beta1.Node{
 					{
-						IP: initIp,
+						IP:       initIp,
+						Password: "Admin@1233",
 						Role: []string{
 							bkenode.MasterNodeRole,
 						},
 					},
 					{
-						IP: initIp1,
+						IP:       initIp1,
+						Password: "Beyond#11",
 						Role: []string{
 							bkenode.EtcdNodeRole,
 						},
 					},
 					{
-						IP: initIp2,
+						IP:       initIp2,
+						Password: "mesh#11",
 						Role: []string{
 							bkenode.WorkerNodeRole,
 						},
@@ -111,7 +115,7 @@ var (
 )
 
 func init() {
-	initMgr, _ = testutils.TestGetManagerClient(v1beta1.AddToScheme, &initCm)
+	initMgr, _ = testutils.TestGetManagerClient([]func(*runtime.Scheme) error{v1beta1.AddToScheme}, &initCm)
 
 	options := ctrl.Options{
 		Scheme: initMgr.GetScheme(),

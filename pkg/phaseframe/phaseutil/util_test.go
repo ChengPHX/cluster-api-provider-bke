@@ -33,7 +33,6 @@ var initBkeNodes = bkenode.Nodes{}
 
 func TestPhaseUtil(t *testing.T) {
 	t.Run("Util", func(t *testing.T) {
-
 		NodeInfo(initNode)
 		NodeRoleString(initNode)
 		IsMasterNode(&initNode)

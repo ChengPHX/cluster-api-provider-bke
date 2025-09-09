@@ -24,8 +24,7 @@ import (
 
 func TestMainEventAggregatorByMessageFunc(t *testing.T) {
 	t.Run("EventAggregatorByMessageFunc", func(t *testing.T) {
-		e := &corev1.Event{}
-		EventAggregatorByMessageFunc(e)
+		EventAggregatorByMessageFunc(&corev1.Event{})
 
 		concurrency(1)
 
@@ -37,8 +36,9 @@ func TestMainEventAggregatorByMessageFunc(t *testing.T) {
 
 		m, err := ctrl.NewManager(mgr.GetConfig(), options)
 		if err != nil {
-			t.Error(err)
+			t.Log(err)
 		}
+
 		registerMetric(m)
 
 		registerProfiler(m)

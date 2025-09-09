@@ -114,16 +114,18 @@ func TestGetSimpleDynamicClientWithCustomListKinds(
 }
 
 // TestGetManagerClient Get custom manager to simulate accessing k8s client
-func TestGetManagerClient(addToScheme func(*runtime.Scheme) error,
+func TestGetManagerClient(addToScheme []func(*runtime.Scheme) error,
 	o ...client.Object) (*BocloudFakeManager, *runtime.Scheme) {
 	scheme := runtime.NewScheme()
 	if err := corev1.AddToScheme(scheme); err != nil {
 		fmt.Println("Failed to register corev1 schemes", err)
 		return nil, nil
 	}
-	if addToScheme != nil {
-		if err := addToScheme(scheme); err != nil {
-			fmt.Println("Failed to register builder schemes", err)
+	if addToScheme != nil && len(addToScheme) > 0 {
+		for i := range addToScheme {
+			if err := addToScheme[i](scheme); err != nil {
+				fmt.Println("Failed to register builder schemes", err)
+			}
 		}
 	}
 	var fakeClient client.Client

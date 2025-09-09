@@ -14,9 +14,17 @@
 
 package log
 
-import "testing"
+import (
+	"os"
+	"testing"
+
+	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
+)
 
 func TestLog(t *testing.T) {
+	overySugareLogger()
+
 	t.Run("Debug", func(t *testing.T) {
 		Debug("this is test")
 	})
@@ -42,7 +50,7 @@ func TestLog(t *testing.T) {
 		Errorf("this is %s", "test")
 	})
 
-	t.Run("Errorf", func(t *testing.T) {
+	t.Run("With", func(t *testing.T) {
 		With("this is %s", "test")
 	})
 
@@ -53,4 +61,56 @@ func TestLog(t *testing.T) {
 	t.Run("WriteTo", func(t *testing.T) {
 		WriteTo()
 	})
+
+	t.Run("Panic", func(t *testing.T) {
+		defer func() {
+			if r := recover(); r != nil {
+				t.Logf("get panic: %v", r)
+			}
+		}()
+		Panic("this is test")
+	})
+
+	t.Run("Panicf", func(t *testing.T) {
+		defer func() {
+			if r := recover(); r != nil {
+				t.Logf("get panic: %v", r)
+			}
+		}()
+		Panicf("this is %s", "test")
+	})
+
+	t.Run("Fatal", func(t *testing.T) {
+		defer func() {
+			if r := recover(); r != nil {
+				t.Logf("get panic: %v", r)
+			}
+		}()
+
+		Fatal("this is test")
+	})
+
+	t.Run("Fatalf", func(t *testing.T) {
+		defer func() {
+			if r := recover(); r != nil {
+				t.Logf("get panic: %v", r)
+			}
+		}()
+		Fatalf("this is %s", "test")
+	})
+}
+func overySugareLogger() {
+	// 1. 重定向 zap 的 exit 行为
+	opts := zap.WithFatalHook(zapcore.WriteThenPanic) // 将 fatal 转为 panic
+
+	// 2. 创建测试专用 logger
+	newlog := zap.New(
+		zapcore.NewCore(
+			zapcore.NewConsoleEncoder(zap.NewDevelopmentEncoderConfig()),
+			zapcore.AddSync(os.Stdout),
+			zapcore.DebugLevel,
+		),
+		opts,
+	)
+	SugareLogger = newlog.Sugar()
 }

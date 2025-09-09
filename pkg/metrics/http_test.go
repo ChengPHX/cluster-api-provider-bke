@@ -40,14 +40,13 @@ func TestHttp(t *testing.T) {
 			t.Error(err)
 		}
 
-		startCTime := -10 * time.Hour // 早10个小时
-		endCTime := -5 * time.Hour    // 早5个小时
+		startTime := time.Now()
+		endTime := time.Now()
+		calculateTimeDifference("", endTime.String())
+		calculateTimeDifference(startTime.String(), "")
 
-		startTime := time.Now().Add(startCTime)
-		startTimeStr := time.Now().Add(startCTime).String()
-		endTime := time.Now().Add(endCTime)
-		endTimeStr := time.Now().Add(endCTime).String()
-		calculateTimeDifference(startTimeStr, endTimeStr)
+		startTime = time.Now().Add(-10 * time.Hour)
+		calculateTimeDifference(startTime.String(), endTime.String())
 
 		metricsGather := map[string][]map[string]string{}
 		filterMetricsData(metricsGather, startTime, endTime)

@@ -338,10 +338,11 @@ var fileMode = 0644
 var initPerm = os.FileMode(fileMode)
 
 func init() {
+	nodes := initNodes()
 	initKubernetesClientFun()
 	initDynamiClient, _ = testutils.TestGetSimpleDynamicClientWithCustomListKinds(bkev1beta1.AddToScheme,
 		initListKinds, initCluster)
-	initMgr, _ = testutils.TestGetManagerClient(bkev1beta1.AddToScheme)
+	initMgr, _ = testutils.TestGetManagerClient([]func(*runtime.Scheme) error{bkev1beta1.AddToScheme}, nodes)
 
 	bkeLog := bkev1beta1.NewBKELogger(initLog, initMgr.GetEventRecorderFor("bke-cluster"), initCluster)
 	initClient = &Client{
@@ -368,6 +369,32 @@ func init() {
 		fmt.Println(err)
 	}
 }
+func initNodes() *corev1.Node {
+	return &corev1.Node{
+		ObjectMeta: v1.ObjectMeta{
+			Name: "node1",
+			Labels: map[string]string{
+				corev1.LabelHostname:      "",
+				label.NodeRoleMasterLabel: "",
+			},
+		},
+		Status: corev1.NodeStatus{
+			NodeInfo: corev1.NodeSystemInfo{
+				KernelVersion: "v1.29.1",
+			},
+			Addresses: []corev1.NodeAddress{
+				{Address: "127.0.0.1"},
+			},
+			Conditions: []corev1.NodeCondition{
+				{
+					Type:   corev1.NodeReady,
+					Status: corev1.ConditionTrue,
+				},
+			},
+		},
+	}
+}
+
 func TestKube(t *testing.T) {
 	t.Run("AddonRecorder", func(t *testing.T) {
 		at := &bkeaddon.AddonTransfer{

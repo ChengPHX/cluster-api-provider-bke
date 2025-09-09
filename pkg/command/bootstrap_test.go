@@ -30,7 +30,7 @@ var initRs BaseCommand
 var initCommandName = "command-echo"
 
 func init() {
-	initMgr, initScheme = testutils.TestGetManagerClient(v1beta1.AddToScheme, &v1beta1.Command{})
+	initMgr, initScheme = testutils.TestGetManagerClient([]func(*runtime.Scheme) error{v1beta1.AddToScheme}, &v1beta1.Command{})
 	initRs = BaseCommand{
 		commandName: "test",
 		ClusterName: "bkecluster",

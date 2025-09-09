@@ -32,6 +32,10 @@ import (
 	bootstrapv1 "sigs.k8s.io/cluster-api/bootstrap/kubeadm/api/v1beta1"
 	"sigs.k8s.io/cluster-api/controlplane/kubeadm/api/v1beta1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	clusterschema "k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/client-go/kubernetes"
+	"gopkg.openfuyao.cn/bkecommon"
 
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
@@ -118,9 +122,10 @@ var initBkeMachine = bkev1beta1.BKEMachine{
 	},
 }
 var initClient client.Client
+var initClientset kubernetes.Interface
 var initScheme *runtime.Scheme
 var initMgr *testutils.BocloudFakeManager
-var initDynamic *dynamic.Interface
+var initDynamic dynamic.Interface
 var initCxt = context.Background()
 var initObjectMeta = metav1.ObjectMeta{
 	Name:      initCluster.Name,
@@ -146,7 +151,8 @@ var initMachine = &clusterv1beta1.Machine{
 }
 
 func init() {
-	initHostName, err := os.Hostname()
+	var err error
+	initHostName, err = os.Hostname()
 	if err != nil {
 		fmt.Println(err)
 	}
@@ -154,11 +160,44 @@ func init() {
 	initBkeCluster.Status.NodesStatus[0].Node.IP = initHostName
 	providerId := "bke://test/ZXVyZWthLW1lc2guc2N0b21lc2guc3ZjLmNsdXN0ZXIubG9jYWw="
 	initMachine.Spec.ProviderID = &providerId
-	initMgr, _ = testutils.TestGetManagerClient(bkev1beta1.AddToScheme)
+	initMgr, _ = testutils.TestGetManagerClient([]func(*runtime.Scheme) error{bkev1beta1.AddToScheme})
 
 	genClient()
+	genClientset()
+	genDynamic()
 }
-
+func genClientset() {
+	initApiResource := []*metav1.APIResourceList{
+		{
+			GroupVersion: "v1",
+			APIResources: []metav1.APIResource{
+				{
+					Name:       bkecommon.BKEClusterConfigFileName,
+					Namespaced: true,
+					Kind:       "Configmap",
+					Verbs:      []string{"create", "delete", "get", "list"},
+				},
+			},
+		},
+	}
+	initClientset = testutils.TestGetClientGoFakeClient(initApiResource)
+}
+func genDynamic() {
+	user := &unstructured.Unstructured{
+		Object: map[string]interface{}{
+			"apiVersion": "users.openfuyao.com/v1alpha1",
+			"kind":       "User",
+			"metadata": map[string]interface{}{
+				"name":      "bkecluster-user",
+				"namespace": "default",
+			},
+		},
+	}
+	listKinds := map[clusterschema.GroupVersionResource]string{
+		{Group: "users.openfuyao.com", Version: "v1alpha1", Resource: "users"}: "UserList",
+	}
+	initDynamic, _ = testutils.TestGetSimpleDynamicClientWithCustomListKinds(bkev1beta1.AddToScheme, listKinds, user)
+}
 func genClient() {
 	kcp := &v1beta1.KubeadmControlPlane{
 		ObjectMeta: metav1.ObjectMeta{

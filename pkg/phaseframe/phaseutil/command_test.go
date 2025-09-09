@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 )
@@ -25,8 +26,18 @@ import (
 func TestPhaseUtilCommand(t *testing.T) {
 	t.Run("Command", func(t *testing.T) {
 
-		cmd := agentv1beta1.Command{}
-		var failedNods []string
+		cmd := agentv1beta1.Command{
+			Status: map[string]*agentv1beta1.CommandStatus{
+				"dd": &agentv1beta1.CommandStatus{
+					Conditions: []*agentv1beta1.Condition{
+						{
+							Status: metav1.ConditionFalse,
+						},
+					},
+				},
+			},
+		}
+		failedNods := []string{"dd"}
 		l := &bkev1beta1.BKELogger{}
 		reason := ""
 		if _, err := LogCommandFailed(cmd, failedNods, l, reason); err != nil {

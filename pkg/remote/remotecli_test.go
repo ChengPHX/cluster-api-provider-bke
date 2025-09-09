@@ -12,3 +12,24 @@
  *
  */
 package remote
+
+import (
+	"testing"
+)
+
+func TestRemoteCli(t *testing.T) {
+	t.Run("RemoteCli", func(t *testing.T) {
+		h := Host{
+			Port:     "22",
+			Address:  "127.0.0.1",
+			User:     "root",
+			Password: "beyond#11",
+			SSHKey:   "dddd",
+		}
+
+		if _, err := NewRemoteClient(&h); err != nil {
+			t.Log(err)
+		}
+
+	})
+}

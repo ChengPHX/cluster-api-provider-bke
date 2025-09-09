@@ -12,3 +12,25 @@
  *
  */
 package phaseutil
+
+import (
+	"context"
+	"testing"
+)
+
+func TestUpgrade(t *testing.T) {
+
+	t.Run("Write", func(t *testing.T) {
+
+		wt := writer{
+			logFunc: func(reason, msg string, args ...interface{}) {
+
+			},
+		}
+		wt.Write([]byte("this is test"))
+	})
+
+	t.Run("NewDrainer", func(t *testing.T) {
+		NewDrainer(context.Background(), nil, nil, true, nil)
+	})
+}

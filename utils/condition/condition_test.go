@@ -32,7 +32,6 @@ var (
 				Cluster: bkecommonv1beta1.Cluster{
 					ImageRepo: bkecommonv1beta1.Repo{
 						Domain: "deploy.bocloud.k8s",
-						//Ip:     "10.10.21.61",
 						Port:   imageRepoPort,
 						Prefix: "kubernetes",
 					},
