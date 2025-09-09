@@ -89,7 +89,9 @@ func TestClusterTrackerTracker(t *testing.T) {
 		}
 		setDefaultOptions(&ccto)
 
-		mgr, err := ctrl.NewManager(restConfig, ctrl.Options{})
+		mgr, err := ctrl.NewManager(restConfig, ctrl.Options{
+			MetricsBindAddress: ":38080",
+		})
 		if err != nil {
 			t.Error(err)
 		}

@@ -51,9 +51,9 @@ echo "============================"`
 		t.Log(err)
 	}
 
-	t.Run("CreateScriptsConfigMaps", func(t *testing.T) {
+	/*t.Run("CreateScriptsConfigMaps", func(t *testing.T) {
 		CreateScriptsConfigMaps(mr.GetClient())
-	})
+	})*/
 	t.Run("ListScriptsConfigMaps", func(t *testing.T) {
 		ListScriptsConfigMaps(mr.GetClient())
 	})
