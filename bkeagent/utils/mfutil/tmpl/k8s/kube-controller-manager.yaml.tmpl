@@ -12,7 +12,7 @@ spec:
     - name: kube-controller-manager
       image: {{ . | imageRepo }}{{ . | imageInfo }}
       command:
-        - kube-controller-manager
+        - /kube-controller-manager
         - --v=0
         - --authentication-kubeconfig=/etc/kubernetes/admin.conf
         - --authorization-kubeconfig=/etc/kubernetes/admin.conf

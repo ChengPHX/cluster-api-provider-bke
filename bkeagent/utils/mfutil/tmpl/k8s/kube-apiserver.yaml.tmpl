@@ -11,7 +11,7 @@ spec:
     - name: kube-apiserver
       image: {{ . | imageRepo }}{{ . | imageInfo }}
       command:
-        - kube-apiserver
+        - /kube-apiserver
         - --advertise-address={{ . | advertiseAddress }}
         - --allow-privileged=true
         - --client-ca-file=/etc/kubernetes/pki/ca.crt

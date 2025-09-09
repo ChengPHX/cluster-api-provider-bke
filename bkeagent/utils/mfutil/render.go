@@ -16,7 +16,6 @@ import (
 
 	"github.com/blang/semver/v4"
 	"github.com/pkg/errors"
-	"gopkg.openfuyao.cn/bkecommon/cluster/imagehelper"
 	bkeinit "gopkg.openfuyao.cn/bkecommon/cluster/initialize"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	bkenet "gopkg.openfuyao.cn/bkecommon/utils/net"
@@ -462,7 +461,7 @@ func apiServerFuncMap() *template.FuncMap {
 			return cfg.BkeConfig.Cluster.APIServer.Port
 		},
 		"imageInfo": func(cfg *BootScope) string {
-			return fmt.Sprintf("%s:%s", bkeinit.DefaultAPIServerImageName, cfg.BkeConfig.Cluster.KubernetesVersion)
+			return fmt.Sprintf("%s:of-%s", bkeinit.DefaultAPIServerImageName, cfg.BkeConfig.Cluster.KubernetesVersion)
 		},
 		"extraArgs": func(cfg *BootScope) []string {
 			if cfg.CurrentNode.APIServer != nil && cfg.CurrentNode.APIServer.ExtraArgs != nil {
@@ -505,12 +504,7 @@ func etcdFuncMap() *template.FuncMap {
 			return strings.Join(result, ",")
 		},
 		"imageInfo": func(cfg *BootScope) string {
-			exporter := imagehelper.NewImageExporter("", cfg.BkeConfig.Cluster.KubernetesVersion)
-			imageMap, err := exporter.ExportImageMap()
-			if err != nil {
-				return ""
-			}
-			return imageMap[bkeinit.DefaultEtcdImageName]
+			return fmt.Sprintf("%s:of-%s", bkeinit.DefaultEtcdImageName, bkeinit.DefaultEtcdImageTag)
 		},
 		"dataDir": func(cfg *BootScope) string {
 			if cfg.CurrentNode.Etcd != nil && cfg.CurrentNode.Etcd.DataDir != "" {
@@ -537,7 +531,7 @@ func etcdFuncMap() *template.FuncMap {
 func controllerFuncMap() *template.FuncMap {
 	return &template.FuncMap{
 		"imageInfo": func(cfg *BootScope) string {
-			return fmt.Sprintf("%s:%s", bkeinit.DefaultControllerManagerImageName, cfg.BkeConfig.Cluster.KubernetesVersion)
+			return fmt.Sprintf("%s:of-%s", bkeinit.DefaultControllerManagerImageName, cfg.BkeConfig.Cluster.KubernetesVersion)
 		},
 		"extraArgs": func(cfg *BootScope) []string {
 			if cfg.CurrentNode.ControllerManager != nil && cfg.CurrentNode.ControllerManager.ExtraArgs != nil {
@@ -566,7 +560,7 @@ func controllerFuncMap() *template.FuncMap {
 func schedulerFuncMap() *template.FuncMap {
 	return &template.FuncMap{
 		"imageInfo": func(cfg *BootScope) string {
-			return fmt.Sprintf("%s:%s", bkeinit.DefaultSchedulerImageName, cfg.BkeConfig.Cluster.KubernetesVersion)
+			return fmt.Sprintf("%s:of-%s", bkeinit.DefaultSchedulerImageName, cfg.BkeConfig.Cluster.KubernetesVersion)
 		},
 		"extraArgs": func(cfg *BootScope) []string {
 			if cfg.CurrentNode.Scheduler != nil && cfg.CurrentNode.Scheduler.ExtraArgs != nil {

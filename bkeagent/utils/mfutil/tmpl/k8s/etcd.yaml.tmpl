@@ -12,7 +12,7 @@ metadata:
 spec:
   containers:
   - command:
-    - etcd
+    - /etcd
     - --advertise-client-urls=https://{{ .HostIP }}:2379
     - --cert-file={{ .BkeConfig.Cluster.CertificatesDir }}/etcd/server.crt
     - --client-cert-auth=true
