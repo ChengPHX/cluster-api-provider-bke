@@ -13,16 +13,25 @@
  */
 package record
 
-/*import (
-	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+import (
 	"testing"
+	"time"
+
+	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/config"
 )
 
-func TestRecordNode(t *testing.T) {
-	t.Run("node", func(t *testing.T) {
-		bkeCluster := &bkev1beta1.BKECluster{}
-		NodeBootstrapFailedCountRecord(bkeCluster)
-		NodeBootstrapSuccessCountRecord(bkeCluster)
-		//NodeBootstrapDurationRecord(bkeCluster)
+func TestMetricsNode(t *testing.T) {
+	t.Run("MetricsNode", func(t *testing.T) {
+		node := confv1beta1.Node{}
+		NodeBootstrapDurationRecord(&initBkeCluster, node, time.Now(), "")
+		NodeBootstrapFailedCountRecord(&initBkeCluster)
+		NodeBootstrapSuccessCountRecord(&initBkeCluster)
+
+		config.E2EMode = true
+		NodeBootstrapDurationRecord(&initBkeCluster, node, time.Now(), "")
+		NodeBootstrapFailedCountRecord(&initBkeCluster)
+		NodeBootstrapSuccessCountRecord(&initBkeCluster)
 	})
-}*/
+}

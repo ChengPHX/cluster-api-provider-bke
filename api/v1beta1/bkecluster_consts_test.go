@@ -14,9 +14,12 @@
 package v1beta1
 
 import (
+	"testing"
+
+	"k8s.io/apimachinery/pkg/runtime"
+	
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
-	"testing"
 )
 
 func TestBkeClusterConsts(t *testing.T) {
@@ -24,7 +27,7 @@ func TestBkeClusterConsts(t *testing.T) {
 
 		bkeCluster := &BKECluster{}
 		tlog := log.Named("BkeCluster").With("ut", bkeCluster.Name, "consts", "consts")
-		mr, _ := testutils.TestGetManagerClient(AddToScheme)
+		mr, _ := testutils.TestGetManagerClient([]func(*runtime.Scheme) error{AddToScheme})
 		reason := "this is reason"
 		msg := "this is msg"
 		args := "this is reason"

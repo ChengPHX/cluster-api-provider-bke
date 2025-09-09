@@ -14,8 +14,9 @@
 package statusmanage
 
 import (
-	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	"testing"
+
+	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 )
 
 func TestStatusManagerecords(t *testing.T) {

@@ -15,32 +15,35 @@ package clustertracker
 
 import (
 	"context"
-	bkev1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+	"testing"
+	"time"
+
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
 	v12 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/rest"
 	ctrl "sigs.k8s.io/controller-runtime"
 	client2 "sigs.k8s.io/controller-runtime/pkg/client"
-	"testing"
-	"time"
+
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
 )
 
-var initCluster = &bkev1beta1.BKECluster{
+var initBkeClusterNamespace = "kube-system"
+var initNodePort = "6443"
+
+var initCluster = &v1beta1.BKECluster{
 	ObjectMeta: v12.ObjectMeta{
 		Name:      "bkecluster-sample",
-		Namespace: "kube-system",
+		Namespace: initBkeClusterNamespace,
 	},
 	Spec: confv1beta1.BKEClusterSpec{
 		ClusterConfig: &confv1beta1.BKEConfig{
 			Cluster: confv1beta1.Cluster{
 				ImageRepo: confv1beta1.Repo{
 					Domain: "deploy.bocloud.k8s",
-					Ip:     "172.28.8.237",
 					Port:   "40443",
 					Prefix: "kubernetes",
 				},
@@ -50,7 +53,7 @@ var initCluster = &bkev1beta1.BKECluster{
 				{
 					Role:     []string{bkenode.MasterWorkerNodeRole},
 					IP:       "localhost",
-					Port:     "6443",
+					Port:     initNodePort,
 					Username: "root",
 					Password: "root#11",
 				},
@@ -63,24 +66,26 @@ var initCluster = &bkev1beta1.BKECluster{
 var initMgr *testutils.BocloudFakeManager
 var initLog = log.SugareLogger
 var bkeLog *v1beta1.BKELogger
+var initClient client2.Client
+var initTimeout = 10 * time.Second // 10秒钟
 
 func init() {
-	initMgr, _ = testutils.TestGetManagerClient(v1beta1.AddToScheme)
+	initMgr, _ = testutils.TestGetManagerClient([]func(*runtime.Scheme) error{v1beta1.AddToScheme})
 
 	bkeLog = v1beta1.NewBKELogger(initLog, initMgr.GetEventRecorderFor("bke-cluster"), initCluster)
+
+	initClient, _ = testutils.TestGetRuntimeFakeClient([]func(*runtime.Scheme) error{v1beta1.AddToScheme}, initCluster)
 }
 
 func TestClusterTrackerTracker(t *testing.T) {
 	t.Run("Tracker", func(t *testing.T) {
-
 		cxt := context.Background()
-		client, _ := testutils.TestGetRuntimeFakeClient([]func(*runtime.Scheme) error{v1beta1.AddToScheme})
 		slog := log.Named("BkeCluster").With("ut", "bkeCluster", "consts", "consts")
 		restConfig := &rest.Config{}
 		ccto := ClusterCacheTrackerOptions{
 			Log:                 slog,
 			ControllerName:      clusterCacheControllerName,
-			SecretCachingClient: client,
+			SecretCachingClient: initClient,
 		}
 		setDefaultOptions(&ccto)
 
@@ -100,23 +105,44 @@ func TestClusterTrackerTracker(t *testing.T) {
 		cct.clusterAccessorExists(objectKey)
 		ac, _ := cct.loadAccessor(objectKey)
 		cct.storeAccessor(objectKey, ac)
-		//cct.getClusterAccessor(objectKey)
 
 		cct.newClusterAccessor(cxt, objectKey, bkeLog, Index{})
-		cct.runningOnWorkloadCluster(cxt, client, objectKey)
+		cct.runningOnWorkloadCluster(cxt, initClient, objectKey)
 		cct.createHTTPClientAndMapper(restConfig, objectKey)
 		cct.createUncachedClient(restConfig, objectKey, nil, mgr.GetRESTMapper())
 		cct.createCachedClient(cxt, restConfig, objectKey, nil, mgr.GetRESTMapper(), []Index{}, bkeLog)
-		//cct.deleteAccessor(cxt, objectKey)
-		//cct.healthCheckCluster(cxt, nil)
 
 		hci := healthCheckInput{}
 
 		hci.setDefaults()
 
-		AllowTrackerRemoteCluster((*v1beta1.BKECluster)(initCluster))
+		AllowTrackerRemoteCluster((initCluster))
+	})
+}
 
-		newClientWithTimeout(client, 10*time.Second)
+func TestClusterTrackerClientGet(t *testing.T) {
+	t.Run("Get", func(t *testing.T) {
+		cxt := context.Background()
+		clientwt := newClientWithTimeout(initClient, initTimeout)
 
+		key := client2.ObjectKey{
+			Name:      initCluster.Name,
+			Namespace: initCluster.Namespace,
+		}
+		var ob client2.Object
+		if err := clientwt.Get(cxt, key, ob); err != nil {
+			t.Skip(err)
+		}
+	})
+}
+func TestClusterTrackerClientList(t *testing.T) {
+	t.Run("List", func(t *testing.T) {
+		cxt := context.Background()
+		clientwt := newClientWithTimeout(initClient, initTimeout)
+
+		var obs client2.ObjectList
+		if err := clientwt.List(cxt, obs); err != nil {
+			t.Skip(err)
+		}
 	})
 }

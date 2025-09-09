@@ -24,7 +24,11 @@ func TestCombineout(t *testing.T) {
 		co.String()
 
 		cos := CombineOuts{
-			co,
+			{
+				Host:    co.Host,
+				Command: co.Command,
+				Out:     co.Out,
+			},
 		}
 		cos.String()
 

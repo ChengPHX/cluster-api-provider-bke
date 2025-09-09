@@ -14,20 +14,23 @@
 package phaseutil
 
 import (
+	"context"
 	"testing"
 )
 
-func TestPhaseUtilBocloud(t *testing.T) {
-	t.Run("Bocloud", func(t *testing.T) {
-		/*if err := DistributeKubeProxyKubeConfig(cxt, initClient, initBkeCluster, bkenode.Nodes{
-			{
-				Role: []string{},
-				IP:   initHostName,
+func TestUpgrade(t *testing.T) {
+
+	t.Run("Write", func(t *testing.T) {
+
+		wt := writer{
+			logFunc: func(reason, msg string, args ...interface{}) {
+
 			},
-		}, &bkev1beta1.BKELogger{
-			Recorder: initMgr.GetEventRecorderFor("bke-cluster"),
-		}); err != nil {
-			t.Error(err)
-		}*/
+		}
+		wt.Write([]byte("this is test"))
+	})
+
+	t.Run("NewDrainer", func(t *testing.T) {
+		NewDrainer(context.Background(), nil, nil, true, nil)
 	})
 }

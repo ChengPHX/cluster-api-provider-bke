@@ -11,13 +11,16 @@
  * See the Mulan PSL v2 for more details.
  *
  */
+
 package phaseutil
 
 import (
+	"testing"
+
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
+
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
-	"testing"
 )
 
 var initNodesStatus = confv1beta1.NodesStates{
@@ -30,7 +33,6 @@ var initBkeNodes = bkenode.Nodes{}
 
 func TestPhaseUtil(t *testing.T) {
 	t.Run("Util", func(t *testing.T) {
-
 		NodeInfo(initNode)
 		NodeRoleString(initNode)
 		IsMasterNode(&initNode)
@@ -57,9 +59,6 @@ func TestPhaseUtil(t *testing.T) {
 		GetNeedUpgradeWorkerNodes(initBkeCluster)
 		GetNeedLoadBalanceNodes(initBkeCluster)
 		GetBKEConfigCMData(initCxt, initClient)
-		//GetRemoteBKEConfigCM(initCxt, initMgr.GetClient())
-		//MigrateBKEConfigCM(initCxt, initMgr.GetClient())
-		//GetRemoteNodeByBKENode(initCxt, initBkeNodes)
 		GetReadyBootstrapNodes(initBkeCluster)
 
 		if _, err := GetClusterAPIClusterByBKECluster(initCxt, initClient, initBkeCluster); err != nil {

@@ -14,11 +14,52 @@
 package phaseutil
 
 import (
+	"crypto/sha256"
 	"testing"
 )
 
 func TestOauth(t *testing.T) {
-	t.Run("Oauth", func(t *testing.T) {
-		//checkDefaultUserExisted(initMgr)
+	uic := UserInfoConfig{
+		PasswdLength:  12,
+		SaltLength:    16,
+		Iterations:    100000,
+		KeyLength:     64,
+		EncryptMethod: sha256.New,
+	}
+
+	user := User{}
+	t.Run("checkDefaultUserExisted", func(t *testing.T) {
+		checkDefaultUserExisted(initDynamic, "admin")
+	})
+
+	t.Run("encryptPassword", func(t *testing.T) {
+		encryptPassword([]byte("dddddddddddddd"), uic)
+	})
+
+	t.Run("generateRandomIndex", func(t *testing.T) {
+		generateRandomIndex(64)
+	})
+	t.Run("generatePassword", func(t *testing.T) {
+		generatePassword(64)
+	})
+
+	t.Run("prepareUserInstance", func(t *testing.T) {
+		prepareUserInstance("admin", "admin")
+	})
+
+	t.Run("GenerateDefaultUserInfo", func(t *testing.T) {
+		GenerateDefaultUserInfo(initDynamic, uic)
+	})
+
+	t.Run("StructToUnstructured", func(t *testing.T) {
+		StructToUnstructured(uic)
+	})
+
+	t.Run("CreateUserInfo", func(t *testing.T) {
+		CreateUserInfo(initDynamic, &user)
+	})
+
+	t.Run("GetUserInfo", func(t *testing.T) {
+		GetUserInfo(initDynamic, "admin")
 	})
 }

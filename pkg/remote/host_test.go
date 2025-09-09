@@ -38,7 +38,15 @@ func TestHost(t *testing.T) {
 		h.Fields()
 
 		hs := Hosts{
-			h,
+			{
+				User:               h.User,
+				Password:           h.Password,
+				Address:            h.Address,
+				Port:               h.Port,
+				SSHKey:             h.SSHKey,
+				Extra:              h.Extra,
+				ExtraCustomCmdFunc: h.ExtraCustomCmdFunc,
+			},
 		}
 		hs.Remove(ip)
 	})

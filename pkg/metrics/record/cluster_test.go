@@ -13,17 +13,16 @@
  */
 package record
 
-/*
 import (
-	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	"testing"
+
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 )
 
-func TestRecordCluster(t *testing.T) {
-	t.Run("node", func(t *testing.T) {
-		bkeCluster := &bkev1beta1.BKECluster{}
-		addonName := "v1"
-		addonVersion := "v1"
-		AddonInstallRecord(bkeCluster, addonName, addonVersion, nil)()
+func TestMetricsCluster(t *testing.T) {
+	t.Run("MetricsCluster", func(t *testing.T) {
+		ClusterHealthyCountRecord(&initBkeCluster, bkev1beta1.ClusterReady)
+		ClusterHealthyCountRecord(&initBkeCluster, bkev1beta1.ClusterUnhealthy)
+		ClusterBootstrapDurationRecord(&initBkeCluster)
 	})
-}*/
+}
