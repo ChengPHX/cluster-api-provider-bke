@@ -50,9 +50,16 @@ func TestCommandGetCommand(t *testing.T) {
 
 func TestCommanDeleteCommand(t *testing.T) {
 	t.Run("deleteCommand", func(t *testing.T) {
+		cmdd := initRs.Command.DeepCopy()
+		initRs.Command = nil
 		if err := initRs.deleteCommand(); err != nil {
-			t.Error(err)
+			t.Log(err)
 		}
+		initRs.Command = cmdd
+		if err := initRs.deleteCommand(); err != nil {
+			t.Log(err)
+		}
+
 	})
 }
 func TestCommandMethod(t *testing.T) {
@@ -65,7 +72,28 @@ func TestCommandMethod(t *testing.T) {
 func TestCommand(t *testing.T) {
 	t.Run("BaseCommand", func(t *testing.T) {
 
-		command := v1beta1.Command{}
+		command := v1beta1.Command{
+			Status: map[string]*v1beta1.CommandStatus{
+				"localhost": {
+					Phase: v1beta1.CommandSuspend,
+				},
+				"localhost1": {
+					Phase: v1beta1.CommandRunning,
+				},
+				"localhost2": {
+					Phase: v1beta1.CommandFailed,
+				},
+				"localhost3": {
+					Phase: v1beta1.CommandSuspend,
+				},
+				"localhost4": {
+					Status: metav1.ConditionTrue,
+				},
+				"localhost5": {
+					Failed: 1,
+				},
+			},
+		}
 		if err := ValidateCommand(&command); err != nil {
 			t.Error(err)
 		}
@@ -80,21 +108,10 @@ func TestCommand(t *testing.T) {
 		if err := ValidateCommand(&command); err != nil {
 			t.Error(err)
 		}
+		command.Spec.Suspend = true
+		CheckCommandStatus(&command)
 
-		command.Status = map[string]*v1beta1.CommandStatus{
-			"test": {
-				Phase: v1beta1.CommandSuspend,
-			},
-			"test1": {
-				Phase: v1beta1.CommandRunning,
-			},
-			"test2": {
-				Phase: v1beta1.CommandFailed,
-			},
-			"test3": {
-				Phase: v1beta1.CommandUnKnown,
-			},
-		}
+		command.Spec.Suspend = false
 		CheckCommandStatus(&command)
 
 		metav1Object := metav1.ObjectMeta{

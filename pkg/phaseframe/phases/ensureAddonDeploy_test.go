@@ -63,6 +63,18 @@ var initNewBkeCluster = v1beta1.BKECluster{
 			CustomExtra: nil,
 		},
 	},
+	Status: confv1beta1.BKEClusterStatus{
+		NodesStatus: confv1beta1.NodesStates{
+			{
+				Node: confv1beta1.Node{
+					Role: []string{bkenode.WorkerNodeRole, bkenode.MasterNodeRole},
+					IP:   "127.0.0.1",
+				},
+
+				StateCode: 200,
+			},
+		},
+	},
 }
 var initOldBkeCluster = v1beta1.BKECluster{
 	ObjectMeta: v12.ObjectMeta{
@@ -93,6 +105,13 @@ var initCluster = v1beta12.Cluster{
 	ObjectMeta: v12.ObjectMeta{
 		Name:      "bkecluster",
 		Namespace: "kube-system",
+	},
+	Status: v1beta12.ClusterStatus{
+		Conditions: v1beta12.Conditions{
+			{
+				Status: corev1.ConditionTrue,
+			},
+		},
 	},
 }
 
@@ -131,7 +150,6 @@ func initKubeconfigSecret() *corev1.Secret {
 		},
 	}
 }
-
 func initK8sSecret() *corev1.Secret {
 	return &corev1.Secret{
 		ObjectMeta: v12.ObjectMeta{
@@ -191,8 +209,8 @@ func initNodes() *corev1.Node {
 func TestEnsureAddonDeploy(t *testing.T) {
 	t.Run("EnsureAddonDeploy", func(t *testing.T) {
 		pp := NewEnsureAddonDeploy(initPhaseContext)
-		_, err := pp.Execute()
-		if err != nil {
+
+		if _, err := pp.Execute(); err != nil {
 			t.Log(err)
 		}
 

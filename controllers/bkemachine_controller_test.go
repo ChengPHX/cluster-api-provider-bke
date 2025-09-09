@@ -70,7 +70,8 @@ func TestBKEMachineController(t *testing.T) {
 			t.Error(err)
 		}
 		initBkeMachineReconciler.reconcile(initCtx, &initMachine, &initCluster, &initBkeMachine, &initBkeCluster, initLog)
-		initBkeMachineReconciler.reconcileDelete(initCtx, &initMachine, &initCluster, &initBkeMachine, &initBkeCluster, initLog)
+		initBkeMachineReconciler.reconcileDelete(initCtx,
+			&initMachine, &initCluster, &initBkeMachine, &initBkeCluster, initLog)
 	})
 }
 
@@ -80,7 +81,7 @@ func TestBKEMachineControllerLog(t *testing.T) {
 
 	t.Run("LogCommandFailed", func(t *testing.T) {
 		command := agentv1beta1.Command{}
-		failedNods := []string{}
+		var failedNods []string
 		initBkeMachineReconciler.LogCommandFailed(command, &initBkeCluster, failedNods, initLog, "")
 	})
 
@@ -106,27 +107,33 @@ func TestBKEMachineControllerLog(t *testing.T) {
 		initBkeMachineReconciler.BKEClusterToBKEMachines(initCtx, &initBkeCluster)
 	})
 	t.Run("reconcileCommand", func(t *testing.T) {
-		initBkeMachineReconciler.reconcileCommand(initCtx, &initMachine, &initCluster, &initBkeMachine, &initBkeCluster, initLog)
+		initBkeMachineReconciler.reconcileCommand(initCtx, &initMachine,
+			&initCluster, &initBkeMachine, &initBkeCluster, initLog)
 	})
 
 	t.Run("reconcileBKEMachine", func(t *testing.T) {
-		initBkeMachineReconciler.reconcileBKEMachine(initCtx, &initBkeCluster, &initBkeMachine, n, initLog)
+		initBkeMachineReconciler.reconcileBKEMachine(initCtx,
+			&initBkeCluster, &initBkeMachine, n, initLog)
 	})
 
 	t.Run("filterAvailableNode", func(t *testing.T) {
-		initBkeMachineReconciler.filterAvailableNode(initCtx, bkeNodes, &initBkeCluster, command.MasterInitCommandLabel)
+		initBkeMachineReconciler.filterAvailableNode(initCtx, bkeNodes,
+			&initBkeCluster, command.MasterInitCommandLabel)
 	})
 
 	t.Run("checkTargetClusterNode", func(t *testing.T) {
-		initBkeMachineReconciler.checkTargetClusterNode(initCtx, &initBkeCluster, &initCluster, &initMachine, n, initLog)
+		initBkeMachineReconciler.checkTargetClusterNode(initCtx, &initBkeCluster,
+			&initCluster, &initMachine, n, initLog)
 	})
 
 	t.Run("markBKEMachineBootstrapReady", func(t *testing.T) {
-		initBkeMachineReconciler.markBKEMachineBootstrapReady(&initBkeCluster, &initBkeMachine, n, "", initLog)
+		initBkeMachineReconciler.markBKEMachineBootstrapReady(&initBkeCluster,
+			&initBkeMachine, n, "", initLog)
 	})
 
 	t.Run("patchOrGetRemoteNodeProviderID", func(t *testing.T) {
-		initBkeMachineReconciler.patchOrGetRemoteNodeProviderID(initCtx, &initBkeCluster, &n, "")
+		initBkeMachineReconciler.patchOrGetRemoteNodeProviderID(initCtx,
+			&initBkeCluster, &n, "")
 	})
 	t.Run("setMachineAddress", func(t *testing.T) {
 		setMachineAddress(&initBkeMachine, n)
@@ -135,9 +142,12 @@ func TestBKEMachineControllerLog(t *testing.T) {
 		setProviderID(&initBkeMachine, "")
 	})
 	t.Run("recordBootstrapPhaseEvent", func(t *testing.T) {
-		initBkeMachineReconciler.recordBootstrapPhaseEvent(&initCluster, &initBkeCluster, &n, v1beta1.JoinWorker, initLog)
-		initBkeMachineReconciler.recordBootstrapPhaseEvent(&initCluster, &initBkeCluster, &n, v1beta1.JoinControlPlane, initLog)
-		initBkeMachineReconciler.recordBootstrapPhaseEvent(&initCluster, &initBkeCluster, &n, v1beta1.InitControlPlane, initLog)
+		initBkeMachineReconciler.recordBootstrapPhaseEvent(&initCluster,
+			&initBkeCluster, &n, v1beta1.JoinWorker, initLog)
+		initBkeMachineReconciler.recordBootstrapPhaseEvent(&initCluster,
+			&initBkeCluster, &n, v1beta1.JoinControlPlane, initLog)
+		initBkeMachineReconciler.recordBootstrapPhaseEvent(&initCluster,
+			&initBkeCluster, &n, v1beta1.InitControlPlane, initLog)
 	})
 	t.Run("getBootstrapPhase", func(t *testing.T) {
 		initBkeMachineReconciler.getBootstrapPhase(initCtx, &initMachine, &initCluster)

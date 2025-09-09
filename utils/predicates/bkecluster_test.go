@@ -16,10 +16,10 @@ package predicates
 import (
 	"testing"
 
+	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/event"
 
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
-	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 func TestPredicatesBkeCluster(t *testing.T) {

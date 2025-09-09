@@ -22,7 +22,8 @@ import (
 
 var initNodes = bkenode.Nodes{
 	{
-		IP: "localhost",
+		IP:   "localhost",
+		Role: []string{bkenode.MasterNodeRole, bkenode.MasterWorkerNodeRole},
 	},
 }
 var initCommand = &v1beta1.Command{}

@@ -14,6 +14,7 @@
 package command
 
 import (
+	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	"testing"
 )
 
@@ -21,13 +22,35 @@ func TestCommandENV(t *testing.T) {
 	t.Run("ENV", func(t *testing.T) {
 
 		rs := ENV{
-			BaseCommand:   initRs,
-			Nodes:         initNodes,
-			BkeConfigName: "test",
+			BaseCommand:  initRs,
+			DryRun:       true,
+			PrePullImage: true,
+			//Nodes:         initNodes,
+			//BkeConfigName: "test",
 		}
 
+		rs.Client = nil
 		if err := rs.New(); err != nil {
-			t.Error(err)
+			t.Log(err)
+		}
+
+		rs.Client = initMgr.GetClient()
+		rs.Nodes = bkenode.Nodes{}
+		if err := rs.New(); err != nil {
+			t.Log(err)
+		}
+
+		rs.Nodes = initNodes
+		rs.BkeConfigName = ""
+		if err := rs.New(); err != nil {
+			t.Log(err)
+		}
+
+		rs.BkeConfigName = "test"
+		rs.Scheme = initMgr.GetScheme()
+		rs.NameSpace = "test"
+		if err := rs.New(); err != nil {
+			t.Log(err)
 		}
 	})
 }

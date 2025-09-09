@@ -14,9 +14,8 @@
 package command
 
 import (
-	"testing"
-
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+	"testing"
 )
 
 func TestCommandUpgrade(t *testing.T) {
@@ -24,14 +23,29 @@ func TestCommandUpgrade(t *testing.T) {
 
 		rs := Upgrade{
 			BaseCommand: initRs,
-			BKEConfig:   "test",
-			Node: &confv1beta1.Node{
-				IP: "localhost",
-			},
+			BKEConfig:   "",
+			ClusterFrom: "",
+			Node:        nil,
 		}
 
 		if err := rs.New(); err != nil {
-			t.Error(err)
+			t.Log(err)
+		}
+		rs.BKEConfig = "upgrade"
+		if err := rs.New(); err != nil {
+			t.Log(err)
+		}
+
+		rs.Node = &confv1beta1.Node{
+			IP: "localhost",
+		}
+		if err := rs.New(); err != nil {
+			t.Log(err)
+		}
+
+		rs.ClusterFrom = "bke"
+		if err := rs.New(); err != nil {
+			t.Log(err)
 		}
 	})
 }

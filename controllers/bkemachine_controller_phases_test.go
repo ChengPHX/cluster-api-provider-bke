@@ -24,26 +24,31 @@ import (
 func TestBKEMachineControllerPhases(t *testing.T) {
 	t.Run("reconcileBootstrap", func(t *testing.T) {
 		initBkeMachine.Labels = map[string]string{}
-		if _, err := initBkeMachineReconciler.reconcileBootstrap(initCtx, &initMachine, &initCluster, &initBkeMachine, &initBkeCluster, initLog); err != nil {
+		if _, err := initBkeMachineReconciler.reconcileBootstrap(initCtx,
+			&initMachine, &initCluster, &initBkeMachine, &initBkeCluster, initLog); err != nil {
 			t.Error(err)
 		}
 		initBkeMachine.Labels = map[string]string{label.WorkerNodeHost: "127.0.0.1"}
 	})
 	t.Run("BKEMachineControllerPhases", func(t *testing.T) {
 
-		if _, err := initBkeMachineReconciler.reconcileCommand(initCtx, &initMachine, &initCluster, &initBkeMachine, &initBkeCluster, initLog); err != nil {
+		if _, err := initBkeMachineReconciler.reconcileCommand(initCtx, &initMachine,
+			&initCluster, &initBkeMachine, &initBkeCluster, initLog); err != nil {
 			t.Error(err)
 		}
 
 		n := confv1beta1.Node{}
-		if err := initBkeMachineReconciler.reconcileBKEMachine(initCtx, &initBkeCluster, &initBkeMachine, n, initLog); err != nil {
+		if err := initBkeMachineReconciler.reconcileBKEMachine(initCtx, &initBkeCluster,
+			&initBkeMachine, n, initLog); err != nil {
 			t.Error(err)
 		}
 
-		if err := initBkeMachineReconciler.checkTargetClusterNode(initCtx, &initBkeCluster, nil, &initMachine, n, initLog); err != nil {
+		if err := initBkeMachineReconciler.checkTargetClusterNode(initCtx,
+			&initBkeCluster, nil, &initMachine, n, initLog); err != nil {
 			t.Log(err)
 		}
-		if _, err := initBkeMachineReconciler.patchOrGetRemoteNodeProviderID(initCtx, &initBkeCluster, &n, ""); err != nil {
+		if _, err := initBkeMachineReconciler.patchOrGetRemoteNodeProviderID(initCtx,
+			&initBkeCluster, &n, ""); err != nil {
 			t.Log(err)
 		}
 	})

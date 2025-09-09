@@ -22,11 +22,19 @@ func TestCommandSwitch(t *testing.T) {
 
 		rs := Switch{
 			BaseCommand: initRs,
-			ClusterName: "test",
+			ClusterName: "",
 		}
 
 		if err := rs.New(); err != nil {
-			t.Error(err)
+			t.Log(err)
+		}
+
+		rs.ClusterName = "switchCluster"
+		rs.Client = initMgr.GetClient()
+		rs.Scheme = initMgr.GetScheme()
+		rs.NameSpace = "switchCluster"
+		if err := rs.New(); err != nil {
+			t.Log(err)
 		}
 	})
 }

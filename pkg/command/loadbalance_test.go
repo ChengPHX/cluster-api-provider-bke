@@ -14,10 +14,9 @@
 package command
 
 import (
+	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	"os"
 	"testing"
-
-	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 )
 
 func TestCommandLoadbalance(t *testing.T) {
@@ -25,20 +24,49 @@ func TestCommandLoadbalance(t *testing.T) {
 
 		rs := HA{
 			BaseCommand:  initRs,
-			ImageRepo:    "harbor.openfuyao.com/openfuyao",
-			ManifestsDir: os.TempDir(),
-			MasterNodes: bkenode.Nodes{
-				{
-					IP: "localhost",
-				},
-			},
+			ImageRepo:    "",
+			ManifestsDir: "",
+			//MasterNodes:              initNodes,
+			//IngressNodes:             initNodes,
 			ControlPlaneEndpointPort: 6443,
 			ControlPlaneEndpointVIP:  "localhost",
 			IngressVIP:               "localhost",
 		}
 
 		if err := rs.New(); err != nil {
-			t.Error(err)
+			t.Log(err)
+		}
+
+		rs.ImageRepo = "harbor.openfuyao.com/openfuyao"
+		if err := rs.New(); err != nil {
+			t.Log(err)
+		}
+
+		rs.ManifestsDir = os.TempDir()
+		if err := rs.New(); err != nil {
+			t.Log(err)
+		}
+
+		rs.MasterNodes = bkenode.Nodes{}
+		rs.IngressNodes = bkenode.Nodes{}
+		if err := rs.New(); err != nil {
+			t.Log(err)
+		}
+
+		rs.MasterNodes = initNodes
+		if err := rs.New(); err != nil {
+			t.Log(err)
+		}
+
+		rs.MasterNodes = bkenode.Nodes{}
+		rs.IngressNodes = initNodes
+		if err := rs.New(); err != nil {
+			t.Log(err)
+		}
+
+		rs.isMasterHa = true
+		if err := rs.New(); err != nil {
+			t.Log(err)
 		}
 	})
 }

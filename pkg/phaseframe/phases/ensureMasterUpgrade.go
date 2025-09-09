@@ -17,7 +17,8 @@ import (
 	"sigs.k8s.io/cluster-api/util/conditions"
 	containerutil "sigs.k8s.io/cluster-api/util/container"
 	ctrl "sigs.k8s.io/controller-runtime"
-
+	"k8s.io/client-go/kubernetes"
+	
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/command"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/kube"
@@ -28,7 +29,6 @@ import (
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/annotation"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
 	l "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
-	"k8s.io/client-go/kubernetes"
 )
 
 const (

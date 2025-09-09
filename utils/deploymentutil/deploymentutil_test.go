@@ -17,12 +17,13 @@ import (
 	"testing"
 
 	"github.com/pkg/errors"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 	apps "k8s.io/api/apps/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	v12 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	intstrutil "k8s.io/apimachinery/pkg/util/intstr"
+
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 )
 
 var initUid = types.UID("a5ab267f-c20c-41b1-8fb6-dc7153dd0991")

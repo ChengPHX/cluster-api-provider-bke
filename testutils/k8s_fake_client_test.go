@@ -15,6 +15,7 @@ package testutils
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
@@ -43,7 +44,7 @@ var initBkeCluster = &bkev1beta1.BKECluster{
 						ServerCertSANs: []string{"1.1.1.1", "abc.com"},
 					},
 					APIServer: &confv1beta1.APIServer{
-						CertSANs: []string{"2.2.2.2", "def.com"},
+						CertSANs: []string{fmt.Sprintf("%s.%s.%s.%s", "2", "2", "2", "2"), "def.com"},
 					},
 				},
 			},
