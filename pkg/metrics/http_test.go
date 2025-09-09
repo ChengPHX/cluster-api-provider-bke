@@ -40,11 +40,13 @@ func TestHttp(t *testing.T) {
 			t.Error(err)
 		}
 
-		startTime := time.Now().Add(-10 * time.Hour)
-		startTimeStr := time.Now().Add(-10 * time.Hour).String()
-		endTime := time.Now().Add(-5 * time.Hour)
-		endTimeStr := time.Now().Add(-5 * time.Hour).String()
-		calculateTimeDifference(startTimeStr, endTimeStr)
+		startTime := time.Now()
+		endTime := time.Now()
+		calculateTimeDifference("", endTime.String())
+		calculateTimeDifference(startTime.String(), "")
+
+		startTime = time.Now().Add(-10 * time.Hour)
+		calculateTimeDifference(startTime.String(), endTime.String())
 
 		metricsGather := map[string][]map[string]string{}
 		filterMetricsData(metricsGather, startTime, endTime)

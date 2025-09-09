@@ -14,12 +14,14 @@
 package kube
 
 import (
-	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
-	corev1 "k8s.io/api/core/v1"
-	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"os"
 	"testing"
+
+	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+	corev1 "k8s.io/api/core/v1"
+	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
 )
 
 var initNode = &corev1.Node{
@@ -35,9 +37,7 @@ var initNode = &corev1.Node{
 			KernelVersion: "v1.29.1",
 		},
 		Addresses: []corev1.NodeAddress{
-			{
-				Address: "localhost",
-			},
+			{Address: "127.0.0.1"},
 		},
 		Conditions: []corev1.NodeCondition{
 			{
@@ -53,7 +53,7 @@ func TestCollector(t *testing.T) {
 
 		ctor := NewCollector(initClient)
 		ctor.availableCollectNode = &confv1beta1.Node{
-			Hostname: "localhost",
+			Hostname: initAddress,
 		}
 
 		ctor.collectCertificatesDir()
@@ -68,16 +68,15 @@ func TestCollector(t *testing.T) {
 
 		if _, err1, err2 := ctor.Collect(); err1 != nil || err2 != nil {
 			if len(err1) > 0 {
-				//t.Error(err1)
+				t.Log(err1)
 			}
 			if len(err2) > 0 {
-				//t.Error(err2)
+				t.Log(err2)
 			}
 		}
 	})
 
 	t.Run("CommandKeyWords", func(t *testing.T) {
-
 		cck := NewCertCommandKeyWords()
 		cck.certCommandExit("etcdComponentVolumeCertName", "etcd")
 		cck.certVolumeExit("etcdComponentVolumeCertName", "etcd")

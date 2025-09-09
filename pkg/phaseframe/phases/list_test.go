@@ -14,11 +14,11 @@
 package phases
 
 import (
-	"fmt"
 	"testing"
 )
 
 func TestGetPhaseList(t *testing.T) {
-	// TODO
-	fmt.Println(len(FullPhasesRegisFunc))
+	t.Run("ConvertPhaseNameToCN", func(t *testing.T) {
+		ConvertPhaseNameToCN("EnsureWorkerJoin")
+	})
 }

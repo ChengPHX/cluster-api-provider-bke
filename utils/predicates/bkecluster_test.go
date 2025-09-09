@@ -14,14 +14,26 @@
 package predicates
 
 import (
-	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
-	"sigs.k8s.io/controller-runtime/pkg/event"
 	"testing"
+
+	"sigs.k8s.io/controller-runtime/pkg/event"
+
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 func TestPredicatesBkeCluster(t *testing.T) {
 
-	bkecluster := &bkev1beta1.BKECluster{}
+	generationNum := int64(1111)
+	bkecluster := &bkev1beta1.BKECluster{
+		ObjectMeta: v1.ObjectMeta{
+			Generation:      generationNum,
+			Annotations:     map[string]string{},
+			Labels:          map[string]string{},
+			ResourceVersion: "weraasdfaqweradg",
+		},
+	}
+	bkeMachine := &bkev1beta1.BKEMachine{}
 
 	t.Run("predicates_bkecluster", func(t *testing.T) {
 		ar := BKEAgentReady()
@@ -45,6 +57,17 @@ func TestPredicatesBkeCluster(t *testing.T) {
 		csc := BKEClusterSpecChange()
 		csc.CreateFunc(event.CreateEvent{
 			Object: bkecluster,
+		})
+		csc.CreateFunc(event.CreateEvent{
+			Object: bkeMachine,
+		})
+		csc.UpdateFunc(event.UpdateEvent{
+			ObjectNew: bkecluster,
+			ObjectOld: bkeMachine,
+		})
+		csc.UpdateFunc(event.UpdateEvent{
+			ObjectNew: bkeMachine,
+			ObjectOld: bkecluster,
 		})
 		csc.UpdateFunc(event.UpdateEvent{
 			ObjectNew: bkecluster,

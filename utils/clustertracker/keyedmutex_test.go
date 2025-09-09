@@ -15,8 +15,9 @@ package clustertracker
 
 import (
 	"fmt"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 	"testing"
+
+	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 func TestClusterTrackerKeyedmutex(t *testing.T) {

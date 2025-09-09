@@ -13,18 +13,22 @@
  */
 package record
 
-/*
 import (
-	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	"testing"
+	"time"
+
+	"github.com/pkg/errors"
+
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/config"
 )
 
-func TestRecordPhase(t *testing.T) {
-	t.Run("Phase", func(t *testing.T) {
-		bkeCluster := &bkev1beta1.BKECluster{}
-		ClusterHealthyCountRecord(bkeCluster, bkev1beta1.ClusterReady)
-		ClusterHealthyCountRecord(bkeCluster, bkev1beta1.ClusterUnhealthy)
-		ClusterBootstrapDurationRecord(bkeCluster)
+func TestMetricsPhase(t *testing.T) {
+	t.Run("MetricsPhase", func(t *testing.T) {
+		PhaseDurationRecord(&initBkeCluster, "bkecluster", time.Now(), errors.New("this is test"))
+		PhaseDurationRecord(&initBkeCluster, "bkecluster", time.Now(), nil)
+
+		config.E2EMode = true
+		PhaseDurationRecord(&initBkeCluster, "bkecluster", time.Now(), errors.New("this is test"))
+		PhaseDurationRecord(&initBkeCluster, "bkecluster", time.Now(), nil)
 	})
 }
-*/

@@ -14,18 +14,24 @@
 package scriptshelper
 
 import (
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
 )
+
+var initPerm = os.FileMode(0644) // 0644文件权限
 
 func TestHelper(t *testing.T) {
 	mr, _ := testutils.TestGetManagerClient(nil)
 	_, err := os.Stat(constant.K8sScriptsDir)
 	if err != nil {
-		os.MkdirAll(constant.K8sScriptsDir, 0644)
+		err = os.MkdirAll(constant.K8sScriptsDir, initPerm)
+		if err != nil {
+			t.Log(err)
+		}
 	}
 	defer os.RemoveAll(constant.K8sScriptsDir)
 
@@ -33,11 +39,17 @@ func TestHelper(t *testing.T) {
 	bashContent := `#!/bin/sh
 set -e
 echo "============================"`
-	os.WriteFile(bashf, []byte(bashContent), 0644)
+	err = os.WriteFile(bashf, []byte(bashContent), initPerm)
+	if err != nil {
+		t.Log(err)
+	}
 
 	pyf := filepath.Join(constant.K8sScriptsDir, "test.py")
 	pyContent := `print("Hello, World!")`
-	os.WriteFile(pyf, []byte(pyContent), 0644)
+	err = os.WriteFile(pyf, []byte(pyContent), initPerm)
+	if err != nil {
+		t.Log(err)
+	}
 
 	t.Run("CreateScriptsConfigMaps", func(t *testing.T) {
 		CreateScriptsConfigMaps(mr.GetClient())

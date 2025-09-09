@@ -14,13 +14,14 @@
 package predicates
 
 import (
+	"testing"
+
 	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
-	"testing"
 )
 
-func TestPredicatesUtil(t *testing.T) {
-	pfTrue := predicate.Funcs{
+var (
+	initPfTrue = predicate.Funcs{
 		CreateFunc: func(event event.CreateEvent) bool {
 			return true
 		},
@@ -34,7 +35,7 @@ func TestPredicatesUtil(t *testing.T) {
 			return true
 		},
 	}
-	pfFalse := predicate.Funcs{
+	initPfFalse = predicate.Funcs{
 		CreateFunc: func(event event.CreateEvent) bool {
 			return false
 		},
@@ -48,28 +49,34 @@ func TestPredicatesUtil(t *testing.T) {
 			return false
 		},
 	}
+)
+
+func TestPredicatesUtilAND(t *testing.T) {
+
 	t.Run("AND", func(t *testing.T) {
-		p := AND(pfTrue)
+		p := AND(initPfTrue)
 		p.CreateFunc(event.CreateEvent{})
 		p.Update(event.UpdateEvent{})
 		p.GenericFunc(event.GenericEvent{})
 		p.DeleteFunc(event.DeleteEvent{})
 
-		p = AND(pfFalse)
+		p = AND(initPfFalse)
 		p.CreateFunc(event.CreateEvent{})
 		p.Update(event.UpdateEvent{})
 		p.GenericFunc(event.GenericEvent{})
 		p.DeleteFunc(event.DeleteEvent{})
 
 	})
+}
+func TestPredicatesUtilOR(t *testing.T) {
 	t.Run("OR", func(t *testing.T) {
-		p := OR(pfTrue)
+		p := OR(initPfTrue)
 		p.CreateFunc(event.CreateEvent{})
 		p.Update(event.UpdateEvent{})
 		p.GenericFunc(event.GenericEvent{})
 		p.DeleteFunc(event.DeleteEvent{})
 
-		p = OR(pfFalse)
+		p = OR(initPfFalse)
 		p.CreateFunc(event.CreateEvent{})
 		p.Update(event.UpdateEvent{})
 		p.GenericFunc(event.GenericEvent{})

@@ -77,7 +77,7 @@ func TrimSpaceSlice(slice []string) (result []string) {
 func DeepCopy(src interface{}) interface{} {
 	data, _ := json.Marshal(src)
 	var dst interface{}
-	if err := json.Unmarshal(data, dst); err != nil {
+	if err := json.Unmarshal(data, &dst); err != nil {
 		return nil
 	}
 	return dst
