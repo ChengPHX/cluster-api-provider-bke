@@ -20,11 +20,11 @@ ARG AGENT_VERSION=k8s_v1.28.8
 ARG AGENT_IMAGE=harbor.openfuyao.com/openfuyao/bkeagent:$AGENT_VERSION
 
 ARG COMMIT
-ARG VERSION=latest
+ARG VERSION
 ARG PLATFORMS
 ARG TARGETPLATFORM
 ARG SOURCE_DATE_EPOCH
-ARG GOLDFLAGS="-X gopkg.openfuyao.cn/cluster-api-provider-bke/version.GitCommitID=$COMMIT -X gopkg.openfuyao.cn/cluster-api-provider-bke/version.Version=$VERSION -X gopkg.openfuyao.cn/cluster-api-provider-bke/version.Architecture=$TARGETPLATFORM -X gopkg.openfuyao.cn/cluster-api-provider-bke/version.BuildTime=$SOURCE_DATE_EPOCH"
+ARG GOLDFLAGS="-X gopkg.openfuyao.cn/cluster-api-provider-bke/version.GitCommitID=$COMMIT -X gopkg.openfuyao.cn/cluster-api-provider-bke/version.Version=latest -X gopkg.openfuyao.cn/cluster-api-provider-bke/version.Architecture=$TARGETPLATFORM -X gopkg.openfuyao.cn/cluster-api-provider-bke/version.BuildTime=$SOURCE_DATE_EPOCH"
 
 FROM $BUILDER_IMAGE AS build
 
