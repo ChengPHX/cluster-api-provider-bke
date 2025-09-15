@@ -16,7 +16,7 @@
 ARG BUILDER=golang
 ARG BUILDER_VERSION=1.24.5
 ARG BUILDER_IMAGE=harbor.openfuyao.com/openfuyao/builder/$BUILDER:$BUILDER_VERSION
-ARG AGENT_VERSION=latest
+ARG AGENT_VERSION=k8s_v1.28.8
 ARG AGENT_IMAGE=harbor.openfuyao.com/openfuyao/bkeagent:$AGENT_VERSION
 
 ARG COMMIT
@@ -24,7 +24,7 @@ ARG VERSION
 ARG PLATFORMS
 ARG TARGETPLATFORM
 ARG SOURCE_DATE_EPOCH
-ARG GOLDFLAGS="-X gopkg.openfuyao.cn/cluster-api-provider-bke/version.GitCommitID=$COMMIT -X gopkg.openfuyao.cn/cluster-api-provider-bke/version.Version=$VERSION -X gopkg.openfuyao.cn/cluster-api-provider-bke/version.Architecture=$TARGETPLATFORM -X gopkg.openfuyao.cn/cluster-api-provider-bke/version.BuildTime=$SOURCE_DATE_EPOCH"
+ARG GOLDFLAGS="-X gopkg.openfuyao.cn/cluster-api-provider-bke/version.GitCommitID=$COMMIT -X gopkg.openfuyao.cn/cluster-api-provider-bke/version.Version=latest -X gopkg.openfuyao.cn/cluster-api-provider-bke/version.Architecture=$TARGETPLATFORM -X gopkg.openfuyao.cn/cluster-api-provider-bke/version.BuildTime=$SOURCE_DATE_EPOCH"
 
 FROM $BUILDER_IMAGE AS build
 
