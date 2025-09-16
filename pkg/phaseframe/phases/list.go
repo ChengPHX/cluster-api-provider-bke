@@ -33,10 +33,12 @@ var (
 
 	// PostDeployPhases post deploy phases
 	PostDeployPhases = []func(ctx *phaseframe.PhaseContext) phaseframe.Phase{
+		NewEnsureContainerdPatch,
 		NewEnsureWorkerUpgrade,
 		NewEnsureMasterUpgrade,
 		NewEnsureWorkerDelete,
 		NewEnsureMasterDelete,
+		NewEnsurePatch,
 		NewEnsureCluster,
 	}
 

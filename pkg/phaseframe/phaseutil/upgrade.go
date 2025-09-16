@@ -3,17 +3,22 @@ package phaseutil
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
-	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
+	"github.com/pkg/errors"
+	"gopkg.in/yaml.v3"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
 	cmdutil "k8s.io/kubectl/pkg/cmd/util"
 	kubedrain "k8s.io/kubectl/pkg/drain"
+
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
 )
 
 type UpgradeStrategy string
@@ -62,4 +67,62 @@ func NewDrainer(ctx context.Context, cs kubernetes.Interface, dynamicClient dyna
 		Out:    writer{log.Info},
 		ErrOut: writer{log.Error},
 	}
+}
+
+type ImageUpdate struct {
+	ImageName string // 镜像名称（不带tag）
+	PodPrefix string // Pod名称前缀
+	NewTag    string // 新的镜像tag
+}
+
+const preDir = "/bke/mount/source_registry/files"
+
+type PatchConfig struct {
+	Registry          Registry       `json:"registry" yaml:"registry"`
+	OpenFuyaoVersion  string         `json:"openfuyaoVersion" yaml:"openfuyaoVersion"`
+	ContainerdVersion string         `json:"containerdVersion" yaml:"containerdVersion"`
+	KubernetesVersion string         `json:"kubernetesVersion" yaml:"kubernetesVersion"`
+	Repos             []Repo         `json:"repos" yaml:"repos"`
+	Files             []FileDownload `json:"files" yaml:"files"`
+}
+
+type Registry struct {
+	ImageAddress string   `json:"imageAddress" yaml:"imageAddress"`
+	Architecture []string `json:"architecture" yaml:"architecture"`
+}
+
+type Repo struct {
+	Architecture []string   `json:"architecture" yaml:"architecture"`
+	IsKubernetes bool       `json:"isKubernetes" yaml:"isKubernetes"`
+	SubImages    []SubImage `json:"subImages" yaml:"subImages"`
+}
+
+type SubImage struct {
+	SourceRepo string  `json:"sourceRepo" yaml:"sourceRepo"`
+	TargetRepo string  `json:"targetRepo" yaml:"targetRepo"`
+	PodName    string  `json:"podName" yaml:"podName"`
+	Images     []Image `json:"images" yaml:"images"`
+}
+
+type Image struct {
+	Name string   `json:"name" yaml:"name"`
+	Tag  []string `json:"tag" yaml:"tag"`
+}
+
+type FileDownload struct {
+	Address string   `json:"address" yaml:"address"`
+	Files   []string `json:"files" yaml:"files"`
+}
+
+func GetPatchConfig(fileName string) (*PatchConfig, error) {
+	file := filepath.Join(preDir, fileName)
+	cfg := &PatchConfig{}
+	yamlFile, err := os.ReadFile(file)
+	if err != nil {
+		return nil, errors.Errorf("failer to read %s, err %s", file, err)
+	}
+	if err = yaml.Unmarshal(yamlFile, cfg); err != nil {
+		return nil, errors.Errorf("Unable to serialize file %s, err %s", file, err)
+	}
+	return cfg, nil
 }

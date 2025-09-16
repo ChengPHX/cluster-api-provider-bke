@@ -155,6 +155,7 @@ const (
 	MasterUpgradedReason       = "MasterUpgraded"
 	MasterUpgradeFailedReason  = "MasterUpgradeFailed"
 	MasterUpgradeSucceedReason = "MasterUpgradeSucceed"
+	MasterUpgradeDebug         = "MasterUpgradeDebug"
 
 	WorkerJoiningReason     = "WorkerJoining"
 	WorkerJoinedReason      = "WorkerJoined"
@@ -170,6 +171,10 @@ const (
 	WorkerUpgradedReason       = "WorkerUpgraded"
 	WorkerUpgradeFailedReason  = "WorkerUpgradeFailed"
 	WorkerUpgradeSucceedReason = "WorkerUpgradeSucceed"
+
+	ContainerdUpgrade        = "ContainerdUpgrade"
+	ContainerdUpgradeFailed  = "ContainerdUpgreadFailed"
+	ContainerdUpgradeSuccess = "ContainerdUpgreadSuccess"
 
 	ClusterUnhealthyReason = "ClusterUnhealthy"
 	ClusterReadyReason     = "ClusterReady"

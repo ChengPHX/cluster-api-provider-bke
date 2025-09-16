@@ -86,7 +86,34 @@ func (e *EnsureWorkerUpgrade) NeedExecute(old *bkev1beta1.BKECluster, new *bkev1
 }
 
 func (e *EnsureWorkerUpgrade) reconcileWorkerUpgrade() (ctrl.Result, error) {
-	return e.rolloutUpgrade()
+	ctx, c, bkeCluster, _, log := e.Ctx.Untie()
+	openFuyaoVersion := bkeCluster.Spec.ClusterConfig.Cluster.OpenfuyaoVersion
+	// 根据openFuyao version获取到kubernetes version，如果需要升级，就将kubernetes version写成高版本，然后调用已有逻辑，进行k8s升级
+	remoteClient, err := kube.NewRemoteClientByBKECluster(ctx, c, bkeCluster)
+	if err != nil {
+		log.Error(constant.WorkerUpgradeFailedReason, "get remote client for BKECluster %q failed", utils.ClientObjNS(bkeCluster))
+		return ctrl.Result{}, err
+	}
+	clientSet, _ := remoteClient.KubeClient()
+	config, err := phaseutil.GetRemoteBKEConfigCM(ctx, clientSet)
+	if err != nil {
+		log.Error(constant.InternalErrorReason, "failed to get BKECluster %q remote cluster bke-config cm, err: %v", utils.ClientObjNS(bkeCluster), err)
+		return ctrl.Result{}, err
+	}
+	log.Info(constant.MasterUpgradingReason, "get patch config file: %v", config.Data[openFuyaoVersion])
+	cfg, err := phaseutil.GetPatchConfig(config.Data[openFuyaoVersion])
+	if err != nil {
+		return ctrl.Result{}, err
+	}
+	
+	if bkeCluster.Spec.ClusterConfig.Cluster.KubernetesVersion != cfg.KubernetesVersion {
+		ret, err := e.rolloutUpgrade()
+		if err != nil {
+			return ret, err
+		}
+	}
+
+	return ctrl.Result{}, nil
 }
 
 func (e *EnsureWorkerUpgrade) rolloutUpgrade() (ctrl.Result, error) {
