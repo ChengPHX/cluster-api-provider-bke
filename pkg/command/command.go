@@ -84,6 +84,12 @@ const (
 	// K8sEnvCommandName the k8s env command name,
 	K8sEnvCommandName = "k8s-env-init"
 
+	// K8sContainerdResetCommandName the k8s containerd reset command name,
+	K8sContainerdResetCommandName = "k8s-containerd-reset"
+
+	// K8sContainerdRedeployCommandName the k8s containerd redeploy command name,
+	K8sContainerdRedeployCommandName = "k8s-containerd-redeploy"
+
 	// K8sEnvDryRunCommandName the k8s env command name,
 	K8sEnvDryRunCommandName = "k8s-env-dry-run"
 
