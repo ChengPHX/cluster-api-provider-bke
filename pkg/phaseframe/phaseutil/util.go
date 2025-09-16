@@ -323,15 +323,15 @@ func ComputeFinalDeleteNodes(needDepleteNodes bkenode.Nodes, appointmentNodes bk
 func GetNeedUpgradeNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes) {
 	newConfig := bkeCluster.Spec.ClusterConfig
 
-	if bkeCluster.Status.KubernetesVersion == "" {
+	if bkeCluster.Status.OpenfuyaoVersion == "" {
 		return nil
 	}
 
-	oldv, err := version.ParseMajorMinorPatch(bkeCluster.Status.KubernetesVersion)
+	oldv, err := version.ParseMajorMinorPatch(bkeCluster.Status.OpenfuyaoVersion)
 	if err != nil {
 		return nil
 	}
-	newv, err := version.ParseMajorMinorPatch(newConfig.Cluster.KubernetesVersion)
+	newv, err := version.ParseMajorMinorPatch(newConfig.Cluster.OpenfuyaoVersion)
 	if err != nil {
 		return nil
 	}
