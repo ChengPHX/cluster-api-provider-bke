@@ -86,7 +86,15 @@ func (e *EnsureWorkerUpgrade) NeedExecute(old *bkev1beta1.BKECluster, new *bkev1
 }
 
 func (e *EnsureWorkerUpgrade) reconcileWorkerUpgrade() (ctrl.Result, error) {
-	return e.rolloutUpgrade()
+	_, _, bkeCluster, _, log := e.Ctx.Untie()
+	if bkeCluster.Spec.ClusterConfig.Cluster.KubernetesVersion != bkeCluster.Status.KubernetesVersion {
+		ret, err := e.rolloutUpgrade()
+		if err != nil {
+			return ret, err
+		}
+	}
+	log.Info(constant.WorkerUpgradedReason, "k8s version same, not need to upgrade work node")
+	return ctrl.Result{}, nil
 }
 
 func (e *EnsureWorkerUpgrade) rolloutUpgrade() (ctrl.Result, error) {
