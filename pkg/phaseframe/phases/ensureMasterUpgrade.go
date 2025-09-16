@@ -36,6 +36,7 @@ const (
 
 type EnsureMasterUpgrade struct {
 	phaseframe.BasePhase
+	remoteClient kube.RemoteKubeClient
 }
 
 func NewEnsureMasterUpgrade(ctx *phaseframe.PhaseContext) phaseframe.Phase {
@@ -53,6 +54,9 @@ func (e *EnsureMasterUpgrade) Execute() (_ ctrl.Result, err error) {
 		if err = mergecluster.SyncStatusUntilComplete(e.Ctx.Client, e.Ctx.BKECluster, patchFunc); err != nil {
 			return ctrl.Result{}, err
 		}
+	}
+	if err = e.getRemoteClient(); err != nil {
+		return ctrl.Result{}, err
 	}
 
 	return e.reconcileMasterUpgrade()
@@ -79,10 +83,28 @@ func (e *EnsureMasterUpgrade) NeedExecute(old *bkev1beta1.BKECluster, new *bkev1
 	return true
 }
 
+func (e *EnsureMasterUpgrade) getRemoteClient() error {
+	ctx, c, bkeCluster, _, log := e.Ctx.Untie()
+	remoteClient, err := kube.NewRemoteClientByBKECluster(ctx, c, bkeCluster)
+	if err != nil {
+		log.Error(constant.InternalErrorReason, "failed to get BKECluster %q remote cluster client", utils.ClientObjNS(bkeCluster))
+		return err
+	}
+	e.remoteClient = remoteClient
+	e.remoteClient.SetLogger(log.NormalLogger)
+	return nil
+}
+
 func (e *EnsureMasterUpgrade) reconcileMasterUpgrade() (ctrl.Result, error) {
-	// the ctx contains phase execution context, you can use it to get client, bkeCluster, scheme, log, etc.
-	//ctx, c, bkeCluster, scheme, log := e.Ctx.Untie()
-	return e.rolloutUpgrade()
+	_, _, bkeCluster, _, log := e.Ctx.Untie()
+	if bkeCluster.Spec.ClusterConfig.Cluster.KubernetesVersion != bkeCluster.Status.KubernetesVersion {
+		ret, err := e.rolloutUpgrade()
+		if err != nil {
+			return ret, err
+		}
+	}
+	log.Info(constant.MasterUpgradedReason, "k8s version same, not need to upgrade master node")
+	return ctrl.Result{}, nil
 }
 
 func (e *EnsureMasterUpgrade) rolloutUpgrade() (ctrl.Result, error) {
