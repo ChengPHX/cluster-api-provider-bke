@@ -1,25 +1,129 @@
 # bkeagent
 
-## 许可证说明
-
-本项目基于木兰宽松许可证（MulanPSL2），详见 [LICENSE](LICENSE)。
-
-本项目部分代码基于 Apache License 2.0许可，具体包括以下文件/模块：
-
-- `utils/pkiutil/consts_sca.go` 代码基于 Apache License 2.0 授权。
-- `utils/initsystem/initsystem_windows.go` 代码基于 Apache License 2.0 授权。
-- `tils/mutx/idlocker.go` 代码基于 Apache License 2.0 授权。
-- `utils/log/logger.go` 代码基于 Apache License 2.0 授权。
-- `pkg/executor/exec/exec.go` 代码基于 Apache License 2.0 授权。
-
-上述文件遵循 [Apache License 2.0](http://www.apache.org/licenses/LICENSE-2.0) 许可协议。相关版权和许可声明已保留在对应文件头部。
-
 ## 指令
 
 ① command crd只可以顺序执行，当前CRD未执行完成不可执行下一个CRD
 
-② command中多个指令也必须是顺序执行，当前指令为执行完成不可执行下一个指令
+② command中多个指令也必须是顺序执行，当前指令未执行完成不可执行下一个指令
 
 ③ 指令类型分为内置指令、k8s操作指令、SHELL指令
 
 ④ 关于内置指令有哪些，后续在讨论
+
+## 镜像构建
+
+### 构建参数
+
+- `GOPRIVATE`：配置Go语言私有仓库，相当于`GOPRIVATE`环境变量
+- `COMMIT`：当前git commit的哈希值
+- `VERSION`：组件版本
+- `SOURCE_DATE_EPOCH`：镜像rootfs的时间戳
+
+### 构建命令
+
+- 构建并推送到指定OCI仓库
+
+  <details open>
+  <summary>使用<code>docker</code></summary>
+
+  ```bash
+  docker buildx build . -f <path/to/dockerfile> \
+      -o type=image,name=<oci/repository>:<tag>,oci-mediatypes=true,rewrite-timestamp=true,push=true \
+      --platform=linux/amd64,linux/arm64 \
+      --provenance=false \
+      --build-arg=GOPRIVATE=gopkg.openfuyao.cn \
+      --build-arg=COMMIT=$(git rev-parse HEAD) \
+      --build-arg=VERSION=0.0.0-latest \
+      --build-arg=SOURCE_DATE_EPOCH=$(git log -1 --pretty=%ct)
+  ```
+
+  </details>
+  <details>
+  <summary>使用<code>nerdctl</code></summary>
+
+  ```bash
+  nerdctl build . -f <path/to/dockerfile> \
+      -o type=image,name=<oci/repository>:<tag>,oci-mediatypes=true,rewrite-timestamp=true,push=true \
+      --platform=linux/amd64,linux/arm64 \
+      --provenance=false \
+      --build-arg=GOPRIVATE=gopkg.openfuyao.cn \
+      --build-arg=COMMIT=$(git rev-parse HEAD) \
+      --build-arg=VERSION=0.0.0-latest \
+      --build-arg=SOURCE_DATE_EPOCH=$(git log -1 --pretty=%ct)
+  ```
+
+  </details>
+
+  其中，`<path/to/dockerfile>`为Dockerfile路径，`<oci/repository>`为镜像地址，`<tag>`为镜像tag
+
+- 构建并导出OCI Layout到本地tarball
+
+  <details open>
+  <summary>使用<code>docker</code></summary>
+
+  ```bash
+  docker buildx build . -f <path/to/dockerfile> \
+      -o type=oci,name=<oci/repository>:<tag>,dest=<path/to/oci-layout.tar>,rewrite-timestamp=true \
+      --platform=linux/amd64,linux/arm64 \
+      --provenance=false \
+      --build-arg=GOPRIVATE=gopkg.openfuyao.cn \
+      --build-arg=COMMIT=$(git rev-parse HEAD) \
+      --build-arg=VERSION=0.0.0-latest \
+      --build-arg=SOURCE_DATE_EPOCH=$(git log -1 --pretty=%ct)
+  ```
+
+  </details>
+  <details>
+  <summary>使用<code>nerdctl</code></summary>
+
+  ```bash
+  nerdctl build . -f <path/to/dockerfile> \
+      -o type=oci,name=<oci/repository>:<tag>,dest=<path/to/oci-layout.tar>,rewrite-timestamp=true \
+      --platform=linux/amd64,linux/arm64 \
+      --provenance=false \
+      --build-arg=GOPRIVATE=gopkg.openfuyao.cn \
+      --build-arg=COMMIT=$(git rev-parse HEAD) \
+      --build-arg=VERSION=0.0.0-latest \
+      --build-arg=SOURCE_DATE_EPOCH=$(git log -1 --pretty=%ct)
+  ```
+
+  </details>
+
+  其中，`<path/to/dockerfile>`为Dockerfile路径，`<oci/repository>`为镜像地址，`<tag>`为镜像tag，`path/to/oci-layout.tar`为tar包路径
+
+- 构建并导出镜像rootfs到本地目录
+
+  <details open>
+  <summary>使用<code>docker</code></summary>
+
+  ```bash
+  docker buildx build . -f <path/to/dockerfile> \
+      -o type=local,dest=<path/to/output>,platform-split=true \
+      --platform=linux/amd64,linux/arm64 \
+      --provenance=false \
+      --build-arg=GOPRIVATE=gopkg.openfuyao.cn \
+      --build-arg=COMMIT=$(git rev-parse HEAD) \
+      --build-arg=VERSION=0.0.0-latest
+  ```
+
+  </details>
+  <details>
+  <summary>使用<code>nerdctl</code></summary>
+
+  ```bash
+  nerdctl build . -f <path/to/dockerfile> \
+      -o type=local,dest=<path/to/output>,platform-split=true \
+      --platform=linux/amd64,linux/arm64 \
+      --provenance=false \
+      --build-arg=GOPRIVATE=gopkg.openfuyao.cn \
+      --build-arg=COMMIT=$(git rev-parse HEAD) \
+      --build-arg=VERSION=0.0.0-latest
+  ```
+
+  </details>
+
+  其中，`<path/to/dockerfile>`为Dockerfile路径，`path/to/output`为本地目录路径
+
+## 部署
+
+参考：https://docs.openfuyao.cn/docs
