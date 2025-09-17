@@ -38,7 +38,7 @@ type RemoteKubeClient interface {
 	// NewK8sToken create a new admin K8S token for remote cluster
 	NewK8sToken() (string, error)
 	// KubeClient return kubernetes clientset and dynamic client
-	KubeClient() (kubernetes.Interface, dynamic.Interface)
+	KubeClient() (*kubernetes.Clientset, dynamic.Interface)
 	// Collect remote cluster info
 	Collect() (*CollectResult, []error, []error)
 	// CheckClusterHealth check cluster health
@@ -58,7 +58,7 @@ type RemoteKubeClient interface {
 }
 
 type Client struct {
-	ClientSet     kubernetes.Interface
+	ClientSet     *kubernetes.Clientset
 	DynamicClient dynamic.Interface
 	RestConfig    *rest.Config
 	Log           *zap.SugaredLogger
@@ -97,6 +97,10 @@ func NewRemoteClusterClient(ctx context.Context, c client.Client, bkeCluster *bk
 // NewClientFromRestConfig
 // 从rest.Config生成RemoteKubeClient
 func NewClientFromRestConfig(ctx context.Context, config *rest.Config) (RemoteKubeClient, error) {
+	clientSet, err := kubernetes.NewForConfig(config)
+	if err != nil {
+		return nil, errors.Wrap(err, "failed to create cluster clientset")
+	}
 	dynamicClient, err := dynamic.NewForConfig(config)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to create remote cluster dynamicClient")
@@ -111,6 +115,7 @@ func NewClientFromRestConfig(ctx context.Context, config *rest.Config) (RemoteKu
 		}
 	})
 	return &Client{
+		ClientSet:     clientSet,
 		DynamicClient: dynamicClient,
 		RestConfig:    config,
 		Log:           log.SugareLogger,
@@ -182,6 +187,7 @@ func NewClientFromK8sToken(host, port, token string) (RemoteKubeClient, error) {
 		Host:        fmt.Sprintf("https://%s:%s", host, port),
 		TLSClientConfig: rest.TLSClientConfig{
 			Insecure: true, // 设置为true时 不需要CA
+			//CAData: []byte(c.CA),
 		},
 	}
 	config.UserAgent = remote.DefaultClusterAPIUserAgent("cluster-cache-tracker")
@@ -189,8 +195,7 @@ func NewClientFromK8sToken(host, port, token string) (RemoteKubeClient, error) {
 	return NewClientFromRestConfig(context.Background(), config)
 }
 
-// KubeClient method generates a client to access k8s
-func (c *Client) KubeClient() (kubernetes.Interface, dynamic.Interface) {
+func (c *Client) KubeClient() (*kubernetes.Clientset, dynamic.Interface) {
 	return c.ClientSet, c.DynamicClient
 }
 
@@ -203,9 +208,7 @@ func (c *Client) SetBKELogger(bkeLog *bkev1beta1.BKELogger) {
 }
 
 // GetTargetClusterClient returns target cluster client from bkeCluster
-func GetTargetClusterClient(ctx context.Context,
-	c client.Client,
-	bkeCluster *bkev1beta1.BKECluster) (kubernetes.Interface, dynamic.Interface, error) {
+func GetTargetClusterClient(ctx context.Context, c client.Client, bkeCluster *bkev1beta1.BKECluster) (*kubernetes.Clientset, dynamic.Interface, error) {
 	cluster, err := util.GetOwnerCluster(ctx, c, bkeCluster.ObjectMeta)
 	if err != nil {
 		return nil, nil, errors.Wrapf(err, "failed to get owner cluster for bkeCluster %q", bkeCluster.Name)
@@ -237,5 +240,7 @@ func getRestConfigByToken(ctx context.Context, c client.Client, bkeCluster *bkev
 			Insecure: true,
 		},
 	}
+	//config.UserAgent = remote.DefaultClusterAPIUserAgent("cluster-cache-tracker")
+	//config.Timeout = 10 * time.Second
 	return config, nil
 }

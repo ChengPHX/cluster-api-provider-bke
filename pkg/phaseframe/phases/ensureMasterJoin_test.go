@@ -17,6 +17,7 @@ import "testing"
 
 func TestEnsureMasterJoin(t *testing.T) {
 	t.Run("MasterJoin", func(t *testing.T) {
+		InitinitPhaseContextFun()
 		as := NewEnsureMasterJoin(initPhaseContext)
 		_, err := as.Execute()
 		if err != nil {

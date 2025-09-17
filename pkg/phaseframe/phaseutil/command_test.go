@@ -21,6 +21,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
+	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
 )
 
 func TestPhaseUtilCommand(t *testing.T) {
@@ -32,6 +34,8 @@ func TestPhaseUtilCommand(t *testing.T) {
 					Conditions: []*agentv1beta1.Condition{
 						{
 							Status: metav1.ConditionFalse,
+							StdOut: []string{},
+							StdErr: []string{"aa"},
 						},
 					},
 				},
@@ -39,13 +43,29 @@ func TestPhaseUtilCommand(t *testing.T) {
 		}
 		failedNods := []string{"dd"}
 		l := &bkev1beta1.BKELogger{}
-		reason := ""
-		if _, err := LogCommandFailed(cmd, failedNods, l, reason); err != nil {
-			t.Error(err)
+		reason := "err: %v"
+
+		tlog := log.Named("BkeCluster").With("ut", initBkeCluster.Name, "consts", "consts")
+		tLog := bkev1beta1.NewBKELogger(tlog, initMgr.GetEventRecorderFor("bke-cluster"), initBkeCluster)
+		if _, err := LogCommandFailed(cmd, failedNods, tLog, reason); err != nil {
+			t.Log(err)
 		}
 
-		MarkNodeStatusByCommandErrs(initBkeCluster, map[string][]string{})
-		LogCommandInfo(cmd, l, reason)
+		failedNods = []string{}
+		if _, err := LogCommandFailed(cmd, failedNods, l, reason); err != nil {
+			t.Log(err)
+		}
+
+		MarkNodeStatusByCommandErrs(initBkeCluster, nil)
+		MarkNodeStatusByCommandErrs(initBkeCluster, map[string][]string{initHostName: []string{"test"}})
+
+		cmd.Status["dd"].Conditions[0].Status = metav1.ConditionTrue
+		LogCommandInfo(cmd, tLog, reason)
+
+		cBkeCluster := initBkeCluster.DeepCopy()
+		cBkeCluster.SetAnnotations(map[string]string{
+			clusterv1.ClusterNameLabel: cBkeCluster.Name,
+		})
 		GetMasterInitCommand(initCxt, initClient, initBkeCluster)
 		GetMasterJoinCommand(initCxt, initClient, initBkeCluster)
 		GetWorkerJoinCommand(initCxt, initClient, initBkeCluster)

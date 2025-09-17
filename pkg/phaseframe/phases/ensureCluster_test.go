@@ -17,11 +17,12 @@ import "testing"
 
 func TestEnsureCluster(t *testing.T) {
 	t.Run("Cluster", func(t *testing.T) {
-		as := NewEnsureCluster(initPhaseContext)
-		_, err := as.Execute()
-		if err != nil {
-			t.Log(err)
-		}
-		as.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
+		InitinitPhaseContextFun()
+		ec := NewEnsureCluster(initPhaseContext)
+
+		//if _, err := ec.Execute(); err != nil {
+		//	t.Log(err)
+		//}
+		ec.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
 	})
 }

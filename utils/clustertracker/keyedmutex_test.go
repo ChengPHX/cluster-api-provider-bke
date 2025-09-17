@@ -29,6 +29,8 @@ func TestClusterTrackerKeyedmutex(t *testing.T) {
 		}
 		km := newKeyedMutex()
 		km.TryLock(k)
+		km.TryLock(k)
+
 		fmt.Println("this is test")
 		km.Unlock(k)
 	})

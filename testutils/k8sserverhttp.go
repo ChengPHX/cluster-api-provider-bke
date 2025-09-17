@@ -1,0 +1,124 @@
+package testutils
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+
+	"fmt"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/rest"
+	"k8s.io/client-go/tools/clientcmd"
+	clientcmdapi "k8s.io/client-go/tools/clientcmd/api"
+	"time"
+)
+
+func TestGetK8sServerHttp(mapObjs map[string]interface{}) (*rest.Config, *httptest.Server) {
+	handlerMap := map[string]interface{}{
+		"/":        &metav1.RootPaths{Paths: []string{"/api", "/apis"}},
+		"/version": &metav1.APIVersions{Versions: []string{"v1.29.9"}},
+		"/api":     &metav1.APIVersions{Versions: []string{"v1"}},
+		"/apis": &metav1.APIGroupList{
+			Groups: []metav1.APIGroup{
+				{
+					Name: "apps",
+					Versions: []metav1.GroupVersionForDiscovery{
+						{GroupVersion: "apps/v1", Version: "v1"},
+					},
+				},
+			},
+		},
+		"/api/v1": &metav1.APIResourceList{
+			GroupVersion: "v1",
+			APIResources: []metav1.APIResource{
+				{Name: "pods", Namespaced: true, Kind: "Pod"},
+				{Name: "nodes", Namespaced: false, Kind: "Node"},
+			},
+		},
+		"/apis/apps/v1": &metav1.APIResourceList{
+			GroupVersion: "apps/v1",
+			APIResources: []metav1.APIResource{
+				{Name: "deployments", Namespaced: true, Kind: "Deployment"},
+			},
+		},
+	}
+	if mapObjs != nil && len(mapObjs) > 0 {
+		for k, v := range mapObjs {
+			handlerMap[k] = v
+		}
+	}
+
+	httpHandlerFunc := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// 根据请求路径返回不同的响应
+		key := r.URL.Path
+		var obj interface{}
+		var ok = false
+		if obj, ok = handlerMap[key]; !ok {
+			fmt.Println(fmt.Sprintf("[ info_k8s_http_server_request: %s not found ]", key))
+			w.WriteHeader(http.StatusNotFound)
+			json.Unmarshal([]byte(`{"kind":"Status","apiVersion":"v1","status":"Failure","message":"not found"}`), &obj)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		objBytes, _ := json.Marshal(obj)
+
+		w.Write(objBytes)
+
+	})
+	ts := httptest.NewServer(httpHandlerFunc)
+	config := &rest.Config{
+		Host: ts.URL,
+		// 禁用 TLS 验证
+		TLSClientConfig: rest.TLSClientConfig{
+			Insecure: true,
+		},
+		Timeout: 1 * time.Minute,
+	}
+	return config, ts
+}
+
+func RestConfigToKubeConfig(config *rest.Config, contextName string) ([]byte, error) {
+	// 1. 构建集群配置
+	cluster := &clientcmdapi.Cluster{
+		Server:                   config.Host,
+		CertificateAuthorityData: config.CAData,
+		InsecureSkipTLSVerify:    config.Insecure,
+	}
+
+	// 2. 构建用户认证信息
+	authInfo := &clientcmdapi.AuthInfo{
+		ClientCertificateData: config.CertData,
+		ClientKeyData:         config.KeyData,
+		Token:                 config.BearerToken,
+		TokenFile:             config.BearerTokenFile,
+		Username:              config.Username,
+		Password:              config.Password,
+		AuthProvider:          config.AuthProvider,
+		Exec:                  config.ExecProvider,
+	}
+
+	// 3. 构建上下文
+	context := &clientcmdapi.Context{
+		Cluster:  "cluster",
+		AuthInfo: "user",
+	}
+
+	// 4. 构建完整的 kubeconfig
+	kubeConfig := &clientcmdapi.Config{
+		APIVersion:  "v1",
+		Kind:        "Config",
+		Preferences: clientcmdapi.Preferences{},
+		Clusters: map[string]*clientcmdapi.Cluster{
+			"cluster": cluster,
+		},
+		AuthInfos: map[string]*clientcmdapi.AuthInfo{
+			"user": authInfo,
+		},
+		Contexts: map[string]*clientcmdapi.Context{
+			contextName: context,
+		},
+		CurrentContext: contextName,
+	}
+
+	// 5. 转换为 YAML 字节
+	return clientcmd.Write(*kubeConfig)
+}

@@ -61,11 +61,27 @@ var initBkeCluster = &bkev1beta1.BKECluster{
 func TestClusterutilHelperFullyControlled(t *testing.T) {
 
 	t.Run("FullyControlled", func(t *testing.T) {
-		initBkeCluster.ObjectMeta.Annotations = map[string]string{
-			annotation.KONKFullManagementClusterAnnotationKey: "true",
-			bkecommon.BKEClusterFromAnnotationKey:             "true",
-		}
-		FullyControlled(initBkeCluster)
+		newBkeClusterFullyControlled := initBkeCluster.DeepCopy()
+
+		newBkeClusterFullyControlled.SetAnnotations(map[string]string{
+			bkecommon.BKEClusterFromAnnotationKey: bkecommon.BKEClusterFromAnnotationValueBKE,
+		})
+		FullyControlled(newBkeClusterFullyControlled)
+
+		newBkeClusterFullyControlled.SetAnnotations(map[string]string{
+			bkecommon.BKEClusterFromAnnotationKey: bkecommon.BKEClusterFromAnnotationValueOther,
+		})
+		FullyControlled(newBkeClusterFullyControlled)
+
+		newBkeClusterFullyControlled.SetAnnotations(map[string]string{
+			bkecommon.BKEClusterFromAnnotationKey: bkecommon.BKEClusterFromAnnotationValueBocloud,
+		})
+		FullyControlled(newBkeClusterFullyControlled)
+
+		newBkeClusterFullyControlled.SetAnnotations(map[string]string{
+			bkecommon.BKEClusterFromAnnotationKey: "true",
+		})
+		FullyControlled(newBkeClusterFullyControlled)
 	})
 }
 func TestClusterutilHelperGetClusterType(t *testing.T) {
@@ -112,17 +128,23 @@ func TestClusterutilHelperMarkClusterBaseInfoCollected(t *testing.T) {
 }
 func TestClusterutilHelperMarkClusterAgentInfoCollected(t *testing.T) {
 	t.Run("MarkClusterAgentInfoCollected", func(t *testing.T) {
-		MarkClusterAgentInfoCollected(initBkeCluster)
 
-		initBkeCluster.ObjectMeta.Annotations = map[string]string{
+		newBkeClusterMarkClusterAgentInfoCollected := initBkeCluster.DeepCopy()
+		MarkClusterAgentInfoCollected(newBkeClusterMarkClusterAgentInfoCollected)
+
+		newBkeClusterMarkClusterAgentInfoCollected.SetAnnotations(map[string]string{
 			annotation.ClusterCollectdAnnotationKey: "base",
-		}
-		MarkClusterAgentInfoCollected(initBkeCluster)
+		})
+		MarkClusterAgentInfoCollected(newBkeClusterMarkClusterAgentInfoCollected)
+
+		newBkeClusterMarkClusterAgentInfoCollected.SetAnnotations(map[string]string{})
+		MarkClusterAgentInfoCollected(newBkeClusterMarkClusterAgentInfoCollected)
 	})
 }
-
 func TestClusterutilHelperMarkClusterFullyControlled(t *testing.T) {
 	t.Run("MarkClusterFullyControlled", func(t *testing.T) {
-		MarkClusterFullyControlled(initBkeCluster)
+
+		newBkeClusterMarkClusterFullyControlled := initBkeCluster.DeepCopy()
+		MarkClusterFullyControlled(newBkeClusterMarkClusterFullyControlled)
 	})
 }

@@ -15,6 +15,10 @@ package phaseutil
 
 import (
 	"context"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
+	v1 "k8s.io/api/core/v1"
+	v12 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"testing"
 )
 
@@ -31,6 +35,12 @@ func TestUpgrade(t *testing.T) {
 	})
 
 	t.Run("NewDrainer", func(t *testing.T) {
-		NewDrainer(context.Background(), nil, nil, true, nil)
+		tlog := log.Named("BkeCluster").With("ut", initBkeCluster.Name, "consts", "consts")
+		tLog := v1beta1.NewBKELogger(tlog, initMgr.GetEventRecorderFor("bke-cluster"), initBkeCluster)
+		pod := v1.Pod{
+			ObjectMeta: v12.ObjectMeta{Name: initCluster.Name, Namespace: initCluster.Namespace},
+		}
+		NewDrainer(context.Background(), nil, nil, true, tLog).OnPodDeletedOrEvicted(&pod, false)
+		NewDrainer(context.Background(), nil, nil, false, tLog).OnPodDeletedOrEvicted(&pod, true)
 	})
 }

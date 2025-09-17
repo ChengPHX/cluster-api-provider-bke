@@ -17,11 +17,12 @@ import "testing"
 
 func TestEnsureFinalizer(t *testing.T) {
 	t.Run("Finalizer", func(t *testing.T) {
-		as := NewEnsureFinalizer(initPhaseContext)
-		_, err := as.Execute()
-		if err != nil {
+		InitinitPhaseContextFun()
+		ef := NewEnsureFinalizer(initPhaseContext)
+
+		if _, err := ef.Execute(); err != nil {
 			t.Log(err)
 		}
-		as.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
+		ef.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
 	})
 }

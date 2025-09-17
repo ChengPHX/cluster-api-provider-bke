@@ -25,21 +25,21 @@ import (
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
+	clusterschema "k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/dynamic"
+	"k8s.io/client-go/kubernetes"
 	clusterv1beta1 "sigs.k8s.io/cluster-api/api/v1beta1"
 	bootstrapv1 "sigs.k8s.io/cluster-api/bootstrap/kubeadm/api/v1beta1"
 	"sigs.k8s.io/cluster-api/controlplane/kubeadm/api/v1beta1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	clusterschema "k8s.io/apimachinery/pkg/runtime/schema"
-	"k8s.io/client-go/kubernetes"
-	"gopkg.openfuyao.cn/bkecommon"
 
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/annotation"
+	"k8s.io/client-go/rest"
 )
 
 var initHostName string
@@ -101,7 +101,8 @@ var initBkeCluster = &bkev1beta1.BKECluster{
 			{
 				State: bkev1beta1.NodeInitializing,
 				Node: confv1beta1.Node{
-					IP: initHostName,
+					IP:   initHostName,
+					Role: []string{bkenode.MasterNodeRole, bkenode.WorkerNodeRole},
 				},
 				StateCode: 1,
 			},
@@ -122,8 +123,9 @@ var initBkeMachine = bkev1beta1.BKEMachine{
 	},
 }
 var initClient client.Client
-var initClientset kubernetes.Interface
-var initScheme *runtime.Scheme
+
+// var initClientset kubernetes.Interface
+var initClientset *kubernetes.Clientset
 var initMgr *testutils.BocloudFakeManager
 var initDynamic dynamic.Interface
 var initCxt = context.Background()
@@ -150,6 +152,8 @@ var initMachine = &clusterv1beta1.Machine{
 	},
 }
 
+var initRconfig *rest.Config
+
 func init() {
 	var err error
 	initHostName, err = os.Hostname()
@@ -167,20 +171,21 @@ func init() {
 	genDynamic()
 }
 func genClientset() {
-	initApiResource := []*metav1.APIResourceList{
-		{
-			GroupVersion: "v1",
-			APIResources: []metav1.APIResource{
-				{
-					Name:       bkecommon.BKEClusterConfigFileName,
-					Namespaced: true,
-					Kind:       "Configmap",
-					Verbs:      []string{"create", "delete", "get", "list"},
-				},
-			},
+	testCm := corev1.ConfigMap{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "bke-config",
+			Namespace: "cluster-system",
 		},
 	}
-	initClientset = testutils.TestGetClientGoFakeClient(initApiResource)
+
+	initRconfig, _ = testutils.TestGetK8sServerHttp(map[string]interface{}{
+		"/api/v1/namespaces/cluster-system/configmaps/bke-config": testCm,
+	})
+	var err error
+	initClientset, err = kubernetes.NewForConfig(initRconfig)
+	if err != nil {
+		fmt.Println(err)
+	}
 }
 func genDynamic() {
 	user := &unstructured.Unstructured{
@@ -229,7 +234,7 @@ func genClient() {
 		},
 	}
 
-	initClient, initScheme = testutils.TestGetRuntimeFakeClient([]func(*runtime.Scheme) error{
+	initClient, _ = testutils.TestGetRuntimeFakeClient([]func(*runtime.Scheme) error{
 		bootstrapv1.AddToScheme,
 		bkev1beta1.AddToScheme,
 		agentv1beta1.AddToScheme,

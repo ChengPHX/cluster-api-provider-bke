@@ -29,12 +29,13 @@ func TestAddonutil(t *testing.T) {
 					"name":      "bkecluster-1",
 					"namespace": "default",
 				},
+				"itmes": "abcd",
 			},
 		},
 		{
 			Object: map[string]interface{}{
 				"apiVersion": "v1",
-				"kind":       "Secret",
+				"kind":       "SecretList",
 				"metadata": map[string]interface{}{
 					"name":      "secret-1",
 					"namespace": "default",
@@ -51,6 +52,49 @@ func TestAddonutil(t *testing.T) {
 	})
 
 	t.Run("UnwrapList", func(t *testing.T) {
-		UnwrapList(ust[1])
+		deepUst := ust[0].DeepCopy()
+		if _, err := UnwrapList(*deepUst); err != nil {
+			t.Log(err)
+		}
+
+		deepUst.Object["items"] = "asdf"
+		if _, errs := UnwrapList(*deepUst); errs != nil {
+			t.Log(errs)
+		}
+
+		deepUst.Object["items"] = []interface{}{
+			map[string]interface{}{
+				"apiVersion": "v1",
+				"kind":       "Pod",
+				"metadata": map[string]interface{}{
+					"name":      "test-pod",
+					"namespace": "default",
+				},
+			},
+		}
+		if _, err1 := UnwrapList(*deepUst); err1 != nil {
+			t.Log(err1)
+		}
+
+		deepUst1 := ust[1].DeepCopy()
+		UnwrapList(*deepUst1)
+	})
+}
+func TestAddonutilHelper(t *testing.T) {
+	t.Run("lessByKindUninstall", func(t *testing.T) {
+		lessByKindUninstall("", "", InstallOrder)
+		lessByKindUninstall("a", "b", InstallOrder)
+		lessByKindUninstall("Namespace", "b", InstallOrder)
+		lessByKindUninstall("", "Namespace", InstallOrder)
+		lessByKindUninstall("Namespace", "Namespace", InstallOrder)
+
+		lessByKindInstall("", "", InstallOrder)
+		lessByKindInstall("a", "b", InstallOrder)
+		lessByKindInstall("Namespace", "b", InstallOrder)
+		lessByKindInstall("", "Namespace", InstallOrder)
+		lessByKindInstall("Namespace", "Namespace", InstallOrder)
+
+		IsListKind("ConfigMapList")
+		IsListKind("")
 	})
 }

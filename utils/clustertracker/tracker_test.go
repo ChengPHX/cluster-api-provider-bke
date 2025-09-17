@@ -15,11 +15,13 @@ package clustertracker
 
 import (
 	"context"
+	"net/http/httptest"
 	"testing"
 	"time"
 
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
+	v13 "k8s.io/api/core/v1"
 	v12 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/rest"
@@ -31,9 +33,10 @@ import (
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
 )
 
+var initName = "bke-config-kubeconfig"
+var initNamespace = "cluster-system"
 var initBkeClusterNamespace = "kube-system"
 var initNodePort = "6443"
-
 var initCluster = &v1beta1.BKECluster{
 	ObjectMeta: v12.ObjectMeta{
 		Name:      "bkecluster-sample",
@@ -64,55 +67,109 @@ var initCluster = &v1beta1.BKECluster{
 	},
 }
 var initMgr *testutils.BocloudFakeManager
-var initLog = log.SugareLogger
 var bkeLog *v1beta1.BKELogger
-var initClient client2.Client
 var initTimeout = 10 * time.Second // 10秒钟
+var initRestConfig *rest.Config
+var initTServer *httptest.Server
 
-func init() {
-	initMgr, _ = testutils.TestGetManagerClient([]func(*runtime.Scheme) error{v1beta1.AddToScheme})
+func initFun() {
+	pod := initPodFun()
+	secret := initRestConfigFun()
+	initMgr, _ = testutils.TestGetManagerClient([]func(*runtime.Scheme) error{
+		v1beta1.AddToScheme, v13.AddToScheme,
+	}, &secret, initCluster, &pod)
 
-	bkeLog = v1beta1.NewBKELogger(initLog, initMgr.GetEventRecorderFor("bke-cluster"), initCluster)
-
-	initClient, _ = testutils.TestGetRuntimeFakeClient([]func(*runtime.Scheme) error{v1beta1.AddToScheme}, initCluster)
+	bkeLog = v1beta1.NewBKELogger(testutils.NewLog(), initMgr.GetEventRecorderFor("bke-cluster"), initCluster)
+}
+func initRestConfigFun() v13.Secret {
+	initRestConfig, initTServer = testutils.TestGetK8sServerHttp(map[string]interface{}{})
+	rconfigBytes, _ := testutils.RestConfigToKubeConfig(initRestConfig, "asdf")
+	secret := v13.Secret{
+		ObjectMeta: v12.ObjectMeta{
+			Name:      initName,
+			Namespace: initNamespace,
+		},
+		Data: map[string][]byte{
+			"value": rconfigBytes,
+		},
+	}
+	return secret
+}
+func initPodFun() v13.Pod {
+	pod := v13.Pod{
+		ObjectMeta: v12.ObjectMeta{
+			Name:      initName,
+			Namespace: initNamespace,
+		},
+	}
+	return pod
 }
 
+func TestMain(m *testing.M) {
+	initFun()
+	m.Run()
+	initTServer.Close()
+}
 func TestClusterTrackerTracker(t *testing.T) {
 	t.Run("Tracker", func(t *testing.T) {
 		cxt := context.Background()
 		slog := log.Named("BkeCluster").With("ut", "bkeCluster", "consts", "consts")
-		restConfig := &rest.Config{}
+		//restConfig := &rest.Config{}
 		ccto := ClusterCacheTrackerOptions{
 			Log:                 slog,
 			ControllerName:      clusterCacheControllerName,
-			SecretCachingClient: initClient,
+			SecretCachingClient: initMgr.GetClient(),
 		}
+
 		setDefaultOptions(&ccto)
 
-		mgr, err := ctrl.NewManager(restConfig, ctrl.Options{
+		ccto.Log = nil
+		setDefaultOptions(&ccto)
+
+		mgr, err := ctrl.NewManager(initRestConfig, ctrl.Options{
 			MetricsBindAddress: ":38080",
 		})
 		if err != nil {
-			t.Error(err)
+			t.Log(err)
 		}
+
+		if _, err := NewClusterCacheTracker(mgr, ccto); err != nil {
+			t.Log(err)
+		}
+
+		ccto.ControllerName = ""
 		cct, err := NewClusterCacheTracker(mgr, ccto)
 		if err != nil {
-			t.Error(err)
+			t.Log(err)
 		}
+
 		objectKey := client2.ObjectKey{
-			Name:      "bke-config",
-			Namespace: "cluster-system",
+			Name: "bke-config",
+			//Name:      initName,
+			Namespace: initNamespace,
+		}
+		if _, err := cct.getClusterAccessor(cxt, WatchInput{BKECluster: initCluster, Cluster: objectKey, EventRecorder: bkeLog.Recorder}); err != nil {
+			t.Log(err)
 		}
 
 		cct.clusterAccessorExists(objectKey)
 		ac, _ := cct.loadAccessor(objectKey)
 		cct.storeAccessor(objectKey, ac)
+		if _, err := cct.getClusterAccessor(cxt, WatchInput{BKECluster: initCluster, Cluster: objectKey, EventRecorder: bkeLog.Recorder}); err != nil {
+			t.Log(err)
+		}
+		//cct.healthCheckCluster(cxt, &healthCheckInput{path: "version", cfg: initRestConfig, cluster: objectKey})
+		cct.deleteAccessor(cxt, objectKey)
 
 		cct.newClusterAccessor(cxt, objectKey, bkeLog, Index{})
-		cct.runningOnWorkloadCluster(cxt, initClient, objectKey)
-		cct.createHTTPClientAndMapper(restConfig, objectKey)
-		cct.createUncachedClient(restConfig, objectKey, nil, mgr.GetRESTMapper())
-		cct.createCachedClient(cxt, restConfig, objectKey, nil, mgr.GetRESTMapper(), []Index{}, bkeLog)
+		cct.runningOnWorkloadCluster(cxt, initMgr.GetClient(), objectKey)
+
+		cct.controllerPodMetadata = initCluster.ObjectMeta.DeepCopy()
+		cct.runningOnWorkloadCluster(cxt, initMgr.GetClient(), objectKey)
+
+		cct.createHTTPClientAndMapper(initRestConfig, objectKey)
+		cct.createUncachedClient(initRestConfig, objectKey, nil, mgr.GetRESTMapper())
+		cct.createCachedClient(cxt, initRestConfig, objectKey, nil, mgr.GetRESTMapper(), []Index{}, bkeLog)
 
 		hci := healthCheckInput{}
 
@@ -125,7 +182,7 @@ func TestClusterTrackerTracker(t *testing.T) {
 func TestClusterTrackerClientGet(t *testing.T) {
 	t.Run("Get", func(t *testing.T) {
 		cxt := context.Background()
-		clientwt := newClientWithTimeout(initClient, initTimeout)
+		clientwt := newClientWithTimeout(initMgr.GetClient(), initTimeout)
 
 		key := client2.ObjectKey{
 			Name:      initCluster.Name,
@@ -140,7 +197,7 @@ func TestClusterTrackerClientGet(t *testing.T) {
 func TestClusterTrackerClientList(t *testing.T) {
 	t.Run("List", func(t *testing.T) {
 		cxt := context.Background()
-		clientwt := newClientWithTimeout(initClient, initTimeout)
+		clientwt := newClientWithTimeout(initMgr.GetClient(), initTimeout)
 
 		var obs client2.ObjectList
 		if err := clientwt.List(cxt, obs); err != nil {

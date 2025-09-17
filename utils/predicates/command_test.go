@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	"gopkg.openfuyao.cn/bkeagent/api/v1beta1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/event"
 )
 
@@ -32,6 +33,14 @@ var initUe = event.UpdateEvent{
 	},
 	ObjectNew: &v1beta1.Command{
 		Spec: v1beta1.CommandSpec{
+			NodeSelector: &metav1.LabelSelector{
+				MatchLabels: map[string]string{
+					"asdf": "asdf",
+				},
+				MatchExpressions: []metav1.LabelSelectorRequirement{
+					{Key: ""},
+				},
+			},
 			NodeName: "test",
 		},
 		Status: map[string]*v1beta1.CommandStatus{
@@ -48,6 +57,7 @@ func TestPredicatesCommand(t *testing.T) {
 		initCp.GenericFunc(event.GenericEvent{})
 	})
 }
+
 func TestPredicatesCommandUpdateFunc1(t *testing.T) {
 	t.Run("CommandUpdateFunc1", func(t *testing.T) {
 		initCp.UpdateFunc(event.UpdateEvent{
@@ -63,15 +73,74 @@ func TestPredicatesCommandUpdateFunc1(t *testing.T) {
 				},
 			},
 		})
+
+		var nilCommand *v1beta1.Command
+		initCp.UpdateFunc(event.UpdateEvent{
+			ObjectOld: &v1beta1.Command{
+				Status: map[string]*v1beta1.CommandStatus{
+					"test": initCs,
+					"ef":   initCs,
+				},
+			},
+			ObjectNew: nilCommand,
+		})
+		initCp.UpdateFunc(event.UpdateEvent{
+			ObjectOld: nilCommand,
+			ObjectNew: &v1beta1.Command{
+				Status: map[string]*v1beta1.CommandStatus{
+					"test": initCs,
+					"ef":   initCs,
+				},
+			},
+		})
 	})
 }
+
 func TestPredicatesCommandUpdateFunc2(t *testing.T) {
 	t.Run("CommandUpdateFunc2", func(t *testing.T) {
 		initCp.UpdateFunc(initUe)
 	})
 }
+
 func TestPredicatesCommandUpdateFunc3(t *testing.T) {
 	t.Run("CommandUpdateFunc3", func(t *testing.T) {
+		initUe = event.UpdateEvent{
+			ObjectOld: &v1beta1.Command{
+				Status: map[string]*v1beta1.CommandStatus{
+					"abc": initCs,
+					"ef":  initCs,
+				},
+			},
+			ObjectNew: &v1beta1.Command{
+				Spec: v1beta1.CommandSpec{
+					NodeSelector: &metav1.LabelSelector{
+						MatchLabels: map[string]string{
+							"asdf": "asdf",
+						},
+						MatchExpressions: []metav1.LabelSelectorRequirement{
+							{Key: ""},
+						},
+					},
+				},
+				Status: map[string]*v1beta1.CommandStatus{
+					"abc": initCs,
+					"ef":  initCs,
+				},
+			},
+		}
+		initCp.UpdateFunc(initUe)
+
+		initUe = event.UpdateEvent{
+			ObjectOld: &v1beta1.Command{
+				Status: map[string]*v1beta1.CommandStatus{},
+			},
+			ObjectNew: &v1beta1.Command{
+				Spec: v1beta1.CommandSpec{
+					NodeSelector: nil,
+				},
+				Status: map[string]*v1beta1.CommandStatus{},
+			},
+		}
 		initCp.UpdateFunc(initUe)
 	})
 }

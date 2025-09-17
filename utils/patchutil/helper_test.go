@@ -70,6 +70,19 @@ func TestPatchutilPredicatesPatchutilDiff(t *testing.T) {
 				}
 			})
 		}
+		if _, err := Diff(nil, func() {}); err != nil {
+			t.Log(err)
+		}
+		if _, err := Diff(func() {}, nil); err != nil {
+			t.Log(err)
+		}
+
+		//okByte := []byte(`{"name": "Alice"}`)
+		badByte := []byte(`{"name": "Alice"`)
+		if _, err := Diff(badByte, badByte); err != nil {
+			t.Log(err)
+		}
+
 	})
 }
 func TestPatchutilPredicatesPatchutilGetDiffPath(t *testing.T) {

@@ -13,11 +13,27 @@
  */
 package phases
 
-import "testing"
+import (
+	"go.uber.org/zap"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/phaseframe"
+	"testing"
+)
 
 func TestNewXXX(t *testing.T) {
 	t.Run("NewXXX", func(t *testing.T) {
-		xxx := NewXXX(initPhaseContext)
-		xxx.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
+		defer func() {
+			if r := recover(); r != nil {
+				t.Logf("get panic: %v", r)
+			}
+		}()
+
+		xxx := NewXXX(&phaseframe.PhaseContext{
+			BKECluster: initNewBkeCluster.DeepCopy(),
+			Log:        &v1beta1.BKELogger{NormalLogger: &zap.SugaredLogger{}}})
+
+		xxx.NeedExecute(initOldBkeCluster.DeepCopy(), initNewBkeCluster.DeepCopy())
+
+		xxx.Execute()
 	})
 }

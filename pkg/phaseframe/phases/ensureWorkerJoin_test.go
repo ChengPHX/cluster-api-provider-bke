@@ -13,15 +13,33 @@
  */
 package phases
 
-import "testing"
+import (
+	"gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+	v1 "k8s.io/api/core/v1"
+	"testing"
+)
 
 func TestEnsureWorkerJoin(t *testing.T) {
 	t.Run("WorkerJoin", func(t *testing.T) {
-		as := NewEnsureWorkerJoin(initPhaseContext)
-		_, err := as.Execute()
-		if err != nil {
+		InitinitPhaseContextFun()
+		ewj := NewEnsureWorkerJoin(initPhaseContext)
+
+		ewj.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
+
+		nbkec := initNewBkeCluster.DeepCopy()
+		nbkec.Status.NodesStatus = v1beta1.NodesStates{}
+		ewj.NeedExecute(&initOldBkeCluster, nbkec)
+
+		nbkec.Spec.Pause = true
+		ewj.NeedExecute(&initOldBkeCluster, nbkec)
+
+		if _, err := ewj.Execute(); err != nil {
 			t.Log(err)
 		}
-		as.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
+
+		initPhaseContext.Cluster.Status.Conditions[0].Status = v1.ConditionFalse
+		if _, err := ewj.Execute(); err != nil {
+			t.Log(err)
+		}
 	})
 }

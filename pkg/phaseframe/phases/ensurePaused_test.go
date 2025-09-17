@@ -13,15 +13,28 @@
  */
 package phases
 
-import "testing"
+import (
+	corev1 "k8s.io/api/core/v1"
+	"testing"
+)
 
 func TestEnsurePaused(t *testing.T) {
 	t.Run("Paused", func(t *testing.T) {
-		as := NewEnsurePaused(initPhaseContext)
-		_, err := as.Execute()
-		if err != nil {
+		InitinitPhaseContextFun()
+
+		ep := NewEnsurePaused(initPhaseContext)
+
+		if err := ep.ExecutePreHook(); err != nil {
 			t.Log(err)
 		}
-		as.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
+
+		initPhaseContext.Cluster.Spec.ControlPlaneRef = &corev1.ObjectReference{
+			Name:      initPhaseContext.BKECluster.Name,
+			Namespace: initPhaseContext.BKECluster.Namespace,
+		}
+		if _, err := ep.Execute(); err != nil {
+			t.Log(err)
+		}
+		ep.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
 	})
 }

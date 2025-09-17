@@ -13,15 +13,29 @@
  */
 package phases
 
-import "testing"
+import (
+	v12 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"testing"
+	"time"
+)
 
 func TestEnsureDryRun(t *testing.T) {
 	t.Run("DryRun", func(t *testing.T) {
-		as := NewEnsureDryRun(initPhaseContext)
-		_, err := as.Execute()
-		if err != nil {
+		InitinitPhaseContextFun()
+		edr := NewEnsureDryRun(initPhaseContext)
+
+		if _, err := edr.Execute(); err != nil {
 			t.Log(err)
 		}
-		as.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
+
+		nb := initNewBkeCluster.DeepCopy()
+		nb.Spec.DryRun = false
+		edr.NeedExecute(&initOldBkeCluster, nb)
+
+		nb.Spec.Pause = true
+		edr.NeedExecute(&initOldBkeCluster, nb)
+
+		nb.DeletionTimestamp = &v12.Time{time.Now()}
+		edr.NeedExecute(&initOldBkeCluster, nb)
 	})
 }

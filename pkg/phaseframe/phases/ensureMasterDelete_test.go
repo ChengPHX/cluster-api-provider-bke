@@ -17,11 +17,12 @@ import "testing"
 
 func TestEnsureMasterDelete(t *testing.T) {
 	t.Run("MasterDelete", func(t *testing.T) {
-		as := NewEnsureMasterDelete(initPhaseContext)
-		_, err := as.Execute()
-		if err != nil {
+		InitinitPhaseContextFun()
+		emd := NewEnsureMasterDelete(initPhaseContext)
+
+		if _, err := emd.Execute(); err != nil {
 			t.Log(err)
 		}
-		as.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
+		emd.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
 	})
 }

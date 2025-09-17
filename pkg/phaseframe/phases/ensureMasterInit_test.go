@@ -13,15 +13,32 @@
  */
 package phases
 
-import "testing"
+import (
+	"gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+	"testing"
+)
 
 func TestEnsureMasterInit(t *testing.T) {
 	t.Run("MasterInit", func(t *testing.T) {
-		as := NewEnsureMasterInit(initPhaseContext)
-		_, err := as.Execute()
-		if err != nil {
+		InitinitPhaseContextFun()
+
+		emi := NewEnsureMasterInit(initPhaseContext)
+
+		initPhaseContext.BKECluster.Status.NodesStatus[0].StateCode = 3
+		if _, err := emi.Execute(); err != nil {
 			t.Log(err)
 		}
-		as.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
+
+		initPhaseContext.BKECluster.Status.NodesStatus = v1beta1.NodesStates{}
+		if _, err := emi.Execute(); err != nil {
+			t.Log(err)
+		}
+
+		initPhaseContext.Cluster.Status.Conditions = nil
+		emi.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
+
+		if err := emi.ExecutePreHook(); err != nil {
+			t.Log(err)
+		}
 	})
 }

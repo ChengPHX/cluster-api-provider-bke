@@ -22,6 +22,8 @@ import (
 
 func TestPredicatesCluser(t *testing.T) {
 	t.Run("predicates_cluster", func(t *testing.T) {
+		var nilCluster *clusterv1.Cluster
+
 		cp := ClusterUnPause()
 		cp.CreateFunc(event.CreateEvent{
 			Object: &clusterv1.Cluster{
@@ -37,6 +39,9 @@ func TestPredicatesCluser(t *testing.T) {
 				},
 			},
 		})
+		cp.CreateFunc(event.CreateEvent{
+			Object: nilCluster,
+		})
 
 		cp.UpdateFunc(event.UpdateEvent{
 			ObjectNew: &clusterv1.Cluster{
@@ -51,6 +56,9 @@ func TestPredicatesCluser(t *testing.T) {
 					Paused: true,
 				},
 			},
+		})
+		cp.UpdateFunc(event.UpdateEvent{
+			ObjectNew: nilCluster,
 		})
 		cp.DeleteFunc(event.DeleteEvent{})
 		cp.GenericFunc(event.GenericEvent{})

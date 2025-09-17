@@ -34,6 +34,8 @@ func TestAnnotation(t *testing.T) {
 
 	t.Run("RemoveAnnotation", func(t *testing.T) {
 		RemoveAnnotation(s, DeleteIgnoreTargetClusterAnnotationKey)
+		s.SetAnnotations(nil)
+		RemoveAnnotation(s, DeleteIgnoreTargetClusterAnnotationKey)
 	})
 
 	t.Run("BKENormalEventAnnotation", func(t *testing.T) {
@@ -42,5 +44,20 @@ func TestAnnotation(t *testing.T) {
 
 	t.Run("BKEFinishEventAnnotation", func(t *testing.T) {
 		BKEFinishEventAnnotation()
+	})
+
+	t.Run("HasAnnotation", func(t *testing.T) {
+		HasAnnotation(s, DeleteIgnoreTargetClusterAnnotationKey)
+
+		s.SetAnnotations(map[string]string{
+			DeleteIgnoreTargetClusterAnnotationKey: "true",
+		})
+		HasAnnotation(s, DeleteIgnoreTargetClusterAnnotationKey)
+	})
+
+	t.Run("HasAnnotation", func(t *testing.T) {
+		SetAnnotation(s, DeleteIgnoreTargetClusterAnnotationKey, "true")
+		s.Annotations = nil
+		SetAnnotation(s, DeleteIgnoreTargetClusterAnnotationKey, "true")
 	})
 }

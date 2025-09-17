@@ -13,15 +13,29 @@
  */
 package phases
 
-import "testing"
+import (
+	"testing"
+	"gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+)
 
 func TestEnsureWorkerDelete(t *testing.T) {
 	t.Run("WorkerDelete", func(t *testing.T) {
-		as := NewEnsureWorkerDelete(initPhaseContext)
-		_, err := as.Execute()
-		if err != nil {
+		InitinitPhaseContextFun()
+
+		ewd := NewEnsureWorkerDelete(initPhaseContext)
+
+		if _, err := ewd.Execute(); err != nil {
 			t.Log(err)
 		}
-		as.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
+
+		ewd.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
+
+		nbkec := initNewBkeCluster.DeepCopy()
+		nbkec.Status.NodesStatus = v1beta1.NodesStates{}
+		ewd.NeedExecute(&initOldBkeCluster, nbkec)
+
+		nbkec.Spec.Pause = true
+		ewd.NeedExecute(&initOldBkeCluster, nbkec)
+
 	})
 }

@@ -18,7 +18,6 @@ import (
 	"sigs.k8s.io/cluster-api/util"
 	"sigs.k8s.io/cluster-api/util/conditions"
 	ctrl "sigs.k8s.io/controller-runtime"
-	"k8s.io/client-go/kubernetes"
 
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/kube"
@@ -165,7 +164,7 @@ func (e *EnsureWorkerDelete) reconcileWorkerDelete() (req ctrl.Result, err error
 	drainer := phaseutil.NewDrainer(ctx, clientSet, dynamicClient, true, log)
 	// 缩容前对节点进行驱逐(dry-run)，代替cluster-api的驱逐功能为了获取日志，将驱逐成功的node保留到machineToNodeDeleteMap
 	for machineName, machineAndNode := range machineToNodeDeleteMap {
-		remoteNode, err := phaseutil.GetRemoteNodeByBKENode(ctx, clientSet.(*kubernetes.Clientset), machineAndNode.Node)
+		remoteNode, err := phaseutil.GetRemoteNodeByBKENode(ctx, clientSet, machineAndNode.Node)
 		if err != nil {
 			if apierrors.IsNotFound(err) {
 				// 找不到也需要删除

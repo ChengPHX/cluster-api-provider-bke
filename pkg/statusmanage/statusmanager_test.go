@@ -44,7 +44,7 @@ func TestStatusManager(t *testing.T) {
 		Spec: confv1beta1.BKEClusterSpec{
 			ClusterConfig: &confv1beta1.BKEConfig{
 				Nodes: []confv1beta1.Node{
-					{Hostname: "localhost1", Port: "1122", Role: role},
+					{Hostname: hostName, Port: "1122", Role: role},
 				},
 			},
 		},
@@ -56,7 +56,7 @@ func TestStatusManager(t *testing.T) {
 					Node: confv1beta1.Node{
 						IP: hostName,
 					},
-					StateCode: 1,
+					StateCode: 257,
 				},
 			},
 		},
@@ -64,14 +64,40 @@ func TestStatusManager(t *testing.T) {
 	sm := &StatusManager{}
 	t.Run("ConfigurationFlag", func(t *testing.T) {
 		sm = NewStatusManager()
-		sm.SetStatus(bkeCluster)
+
+		nclusterforstatus := bkeCluster.DeepCopy()
+		nclusterforstatus.Status.ClusterStatus = confv1beta1.ClusterStatus(bkev1beta1.ClusterPauseFailed)
+		nclusterforstatus.Status.NodesStatus[0].State = confv1beta1.NodeStates(bkev1beta1.NodeInitFailed)
+		sm.SetStatus(nclusterforstatus)
+		nclusterforstatus.Status.ClusterHealthState = confv1beta1.ClusterHealthState(bkev1beta1.PhaseFailed)
+		sm.SetStatus(nclusterforstatus)
+		nclusterforstatus.SetAnnotations(map[string]string{})
+		sm.SetStatus(nclusterforstatus)
+
+		sm.GetCtrlResult(bkeCluster)
+		ncluster := bkeCluster.DeepCopy()
+		ncluster.SetName("")
+		sm.GetCtrlResult(ncluster)
+
+		ncluster.Status.ClusterStatus = bkev1beta1.ClusterPaused
+		sm.GetCtrlResult(ncluster)
+
+		sm.GetNodesResult(bkeCluster, hostName)
+
+		nbkecluster := bkeCluster.DeepCopy()
+
+		sm.GetNodesResult(nbkecluster, "127.0.0.100")
+
+		//sm.RemoveSingleNodeStatusCache(nbkecluster, "22222222222")
+		sm.RemoveSingleNodeStatusCache(nbkecluster, hostName)
 
 		sm.RemoveClusterStatusManagerCache(bkeCluster)
 
-		sm.GetNodesResult(bkeCluster, hostName)
-		sm.GetCtrlResult(bkeCluster)
+		sm.GetNodesResult(nbkecluster, "127.0.0.101")
+
 		sm.RemoveBKEClusterStatusCache(bkeCluster)
 		sm.RemoveNodesStatusCache(bkeCluster)
-		sm.RemoveSingleNodeStatusCache(bkeCluster, hostName)
+
+		sm.RemoveSingleNodeStatusCache(nbkecluster, hostName)
 	})
 }

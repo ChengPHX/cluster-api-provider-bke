@@ -28,5 +28,8 @@ func TestClusterTrackerStoppableCache(t *testing.T) {
 			cancelFunc: func() { fmt.Println("this is test") },
 		}
 		spc.Stop()
+
+		spc.stopped = true
+		spc.Stop()
 	})
 }

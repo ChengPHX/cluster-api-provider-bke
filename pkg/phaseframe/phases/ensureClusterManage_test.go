@@ -13,10 +13,23 @@
  */
 package phases
 
-import "testing"
+import (
+	"gopkg.openfuyao.cn/bkecommon"
+	"testing"
+)
 
 func TestEnsureClusterManage(t *testing.T) {
 	t.Run("ClusterManage", func(t *testing.T) {
-		NewEnsureClusterManage(initPhaseContext)
+		InitinitPhaseContextFun()
+		ecm := NewEnsureClusterManage(initPhaseContext)
+
+		initNewBkeCluster.SetAnnotations(map[string]string{
+			bkecommon.BKEClusterFromAnnotationKey: "asdfasdf",
+		})
+		ecm.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
+
+		//if _, err := ecm.Execute(); err != nil {
+		//	t.Log(err)
+		//}
 	})
 }

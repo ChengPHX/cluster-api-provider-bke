@@ -19,13 +19,18 @@ import (
 
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 
+	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 )
 
-var initNode = confv1beta1.Node{}
-
+func getInitNode() confv1beta1.Node {
+	return confv1beta1.Node{
+		Role: []string{bkenode.MasterNodeRole, bkenode.WorkerNodeRole, bkenode.EtcdNodeRole},
+	}
+}
 func TestPhaseUtilBkeMachine(t *testing.T) {
 	t.Run("BkeMachine", func(t *testing.T) {
+		initNode := getInitNode()
 		CalculateBKEMachineBootNum([]bkev1beta1.BKEMachine{initBkeMachine})
 		GenerateProviderID(initBkeCluster, initNode)
 		IsControlPlaneBKEMachine(&initBkeMachine)

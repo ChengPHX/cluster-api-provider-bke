@@ -17,8 +17,7 @@ import (
 	"sigs.k8s.io/cluster-api/util/conditions"
 	containerutil "sigs.k8s.io/cluster-api/util/container"
 	ctrl "sigs.k8s.io/controller-runtime"
-	"k8s.io/client-go/kubernetes"
-	
+
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/command"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/kube"
@@ -126,7 +125,7 @@ func (e *EnsureMasterUpgrade) rolloutUpgrade() (ctrl.Result, error) {
 
 	clientSet, _, _ := kube.GetTargetClusterClient(ctx, c, bkeCluster)
 	for _, node := range needUpgradeNodes {
-		remoteNode, err := phaseutil.GetRemoteNodeByBKENode(ctx, clientSet.(*kubernetes.Clientset), node)
+		remoteNode, err := phaseutil.GetRemoteNodeByBKENode(ctx, clientSet, node)
 		if err != nil {
 			log.Error(constant.WorkerUpgradeFailedReason, "get remote cluster Node resource failed, err: %v", err)
 			return ctrl.Result{}, errors.Errorf("get remote cluster Node resource failed, err: %v", err)

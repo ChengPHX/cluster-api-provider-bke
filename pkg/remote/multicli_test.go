@@ -18,22 +18,47 @@ import (
 	"testing"
 
 	"go.uber.org/zap"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 )
 
+var initHost = Host{
+	Port:     "22",
+	Address:  "127.0.0.1",
+	User:     "root",
+	Password: "beyond#11",
+	SSHKey:   "",
+}
+var initLog *zap.SugaredLogger
+var initSshServer *testutils.SshTestServer
+var initsftpServer *testutils.SftpTestServer
+
+func TestMain(m *testing.M) {
+	startServer()
+	initLog = testutils.NewLog()
+	m.Run()
+	initsftpServer.Shutdown()
+	initSshServer.Shutdown()
+}
+func startServer() {
+	initSshServer = testutils.StartTestSSHServer(initHost.User, initHost.Password)
+	//defer initSshServer.Shutdown()
+	initsftpServer = testutils.StartTestSFTPServer(initSshServer)
+	//defer sftpServer.Shutdown()
+	initHost.Port = initSshServer.Port
+}
 func TestMulticli(t *testing.T) {
 	t.Run("Multicli", func(t *testing.T) {
-		h := Host{
-			Port:     "22",
-			Address:  "localhost",
-			User:     "root",
-			Password: "beyond#11",
-			SSHKey:   "",
-		}
 
 		multiCli := NewMultiCli(context.Background())
-		multiCli.SetLogger(&zap.SugaredLogger{})
+		multiCli.SetLogger(initLog)
 
-		if err := multiCli.RegisterHosts([]Host{h}); err != nil {
+		if err := multiCli.RegisterHosts([]Host{}); err != nil {
+			t.Log(err)
+		}
+		if err := multiCli.RegisterHosts([]Host{{Port: "1122"}}); err != nil {
+			t.Log(err)
+		}
+		if err := multiCli.RegisterHosts([]Host{initHost}); err != nil {
 			t.Log(err)
 		}
 
@@ -42,22 +67,36 @@ func TestMulticli(t *testing.T) {
 		multiCli.RegisterHostsCustomCmdFunc(func(host *Host) Command {
 			return Command{}
 		})
-
-		multiCli.Run(Command{})
-
-		if err := multiCli.RegisterHostsInfo(); err != nil {
-			t.Log(err)
-		}
-		multiCli.RemoveHost(h.Address)
-
-		if err := multiCli.RegisterHosts([]Host{h}); err != nil {
-			t.Log(err)
-		}
-
-		if err := multiCli.RegisterHosts([]Host{h}); err != nil {
-			t.Log(err)
-		}
 		multiCli.RemoveHostsCustomCmdFunc()
+
+		multiCli.RemoveHost(initHost.Address)
+
+		multiCli.Close()
+	})
+
+}
+func TestMulticli2(t *testing.T) {
+	t.Run("Multicli2", func(t *testing.T) {
+		//cxt, _ := context.WithTimeout(context.Background(), 1*time.Second)
+		cxt := context.Background()
+		multiCli := NewMultiCli(cxt)
+		multiCli.SetLogger(initLog)
+
+		if err := multiCli.RegisterHosts([]Host{initHost}); err != nil {
+			t.Log(err)
+		}
+
+		multiCli.RegisterHostsCustomCmdFunc(func(host *Host) Command {
+			return Command{}
+		})
+
+		multiCli.RegisterCustomCmdFunc(initHost.Address, func(host *Host) Command {
+			return Command{}
+		})
+
+		multiCli.RemoveCustomCmdFunc(initHost.Address)
+
+		//multiCli.Run(Command{Cmds: Commands{"echo"}})
 		multiCli.Close()
 	})
 }

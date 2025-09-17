@@ -17,11 +17,20 @@ import "testing"
 
 func TestEnsureLoadBalance(t *testing.T) {
 	t.Run("LoadBalance", func(t *testing.T) {
-		as := NewEnsureLoadBalance(initPhaseContext)
-		_, err := as.Execute()
-		if err != nil {
+		InitinitPhaseContextFun()
+		elb := NewEnsureLoadBalance(initPhaseContext)
+
+		if _, err := elb.Execute(); err != nil {
 			t.Log(err)
 		}
-		as.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
+
+		nbkecluster := initNewBkeCluster.DeepCopy()
+		nbkecluster.Status.Ready = true
+		elb.NeedExecute(&initOldBkeCluster, nbkecluster)
+
+		initPhaseContext.BKECluster.Status.NodesStatus[0].StateCode = 1
+		if err := elb.(*EnsureLoadBalance).ConfiguringLoadBalancer(); err != nil {
+			t.Log(err)
+		}
 	})
 }

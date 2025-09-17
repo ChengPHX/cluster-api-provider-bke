@@ -13,15 +13,28 @@
  */
 package phases
 
-import "testing"
+import (
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/annotation"
+	"testing"
+)
 
 func TestEnsureNodesEnv(t *testing.T) {
 	t.Run("NodesEnv", func(t *testing.T) {
-		as := NewEnsureNodesEnv(initPhaseContext)
-		_, err := as.Execute()
-		if err != nil {
+		InitinitPhaseContextFun()
+
+		initPhaseContext.BKECluster.SetAnnotations(map[string]string{
+			annotation.AppointmentAddNodesAnnotationKey: "127.0.0.2",
+			annotation.NodeBootWaitTimeOutAnnotationKey: "5s",
+		})
+		wne := NewEnsureNodesEnv(initPhaseContext)
+
+		if _, err := wne.Execute(); err != nil {
 			t.Log(err)
 		}
-		as.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
+		initPhaseContext.BKECluster.Status.NodesStatus[0].StateCode = 2
+		if _, err := wne.Execute(); err != nil {
+			t.Log(err)
+		}
+		wne.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
 	})
 }

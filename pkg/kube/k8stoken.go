@@ -16,7 +16,7 @@ import (
 )
 
 type Token struct {
-	C                      kubernetes.Interface
+	C                      *kubernetes.Clientset
 	ServiceAccountName     string
 	ClusterRoleBindingRole string
 	Namespace              string
@@ -24,7 +24,7 @@ type Token struct {
 }
 
 // NewTokenGenerator 用于创建一个Kubernetes服务账户令牌生成器 的实例。该生成器可用于在指定命名空间中为服务账户创建具有特定集群角色权限的令牌。
-func NewTokenGenerator(ctx context.Context, c kubernetes.Interface) *Token {
+func NewTokenGenerator(ctx context.Context, c *kubernetes.Clientset) *Token {
 	return &Token{
 		C:                      c,                  // 传入的K8s客户端
 		ServiceAccountName:     "management-admin", // 默认服务账户名

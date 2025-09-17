@@ -13,23 +13,59 @@
  */
 package phases
 
-import "testing"
+import (
+	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/phaseframe"
+	"testing"
+)
 
 func TestNewPhaseFlow(t *testing.T) {
+	InitinitPhaseContextFun()
 	t.Run("NewPhaseFlow", func(t *testing.T) {
+
+		InitinitPhaseContextFun()
+
+		initPhaseContext.BKECluster.Spec.Reset = false
 		pf := NewPhaseFlow(initPhaseContext)
-		_, err := pf.Execute()
-		if err != nil {
+
+		ph := NewEnsureDeleteOrReset(initPhaseContext)
+		pf.BKEPhases = []phaseframe.Phase{
+			ph,
+		}
+
+		if _, err := pf.Execute(); err != nil {
+			t.Log(err)
+		}
+		if _, err := pf.Execute(); err != nil {
 			t.Log(err)
 		}
 
-		err = pf.CalculatePhase(&initOldBkeCluster, &initNewBkeCluster)
-		if err != nil {
+		initPhaseContext.BKECluster.Spec.Reset = false
+		if err := pf.CalculatePhase(&initOldBkeCluster, &initNewBkeCluster); err != nil {
 			t.Log(err)
 		}
 
-		err = pf.ReportPhaseStatus()
-		if err != nil {
+		initPhaseContext.BKECluster.Spec.Reset = true
+		if err := pf.CalculatePhase(&initOldBkeCluster, &initNewBkeCluster); err != nil {
+			t.Log(err)
+		}
+
+		if err := pf.ReportPhaseStatus(); err != nil {
+			t.Log(err)
+		}
+
+		initPhaseContext.BKECluster.Status.PhaseStatus = confv1beta1.PhaseStatus{
+			{Status: v1beta1.PhaseSucceeded},
+			{Status: v1beta1.PhaseFailed},
+		}
+		if err := pf.ReportPhaseStatus(); err != nil {
+			t.Log(err)
+		}
+
+		pf.BKEPhases = nil
+		initPhaseContext.BKECluster.Status.PhaseStatus = nil
+		if err := pf.ReportPhaseStatus(); err != nil {
 			t.Log(err)
 		}
 	})

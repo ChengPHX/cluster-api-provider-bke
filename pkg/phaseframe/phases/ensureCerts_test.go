@@ -17,11 +17,12 @@ import "testing"
 
 func TestEnsureAgent(t *testing.T) {
 	t.Run("Agent", func(t *testing.T) {
-		as := NewEnsureBKEAgent(initPhaseContext)
-		_, err := as.Execute()
-		if err != nil {
+		InitinitPhaseContextFun()
+		eba := NewEnsureBKEAgent(initPhaseContext)
+
+		if _, err := eba.Execute(); err != nil {
 			t.Log(err)
 		}
-		as.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
+		eba.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
 	})
 }

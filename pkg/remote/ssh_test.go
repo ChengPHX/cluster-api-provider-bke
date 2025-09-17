@@ -20,27 +20,24 @@ import (
 
 func TestSsh(t *testing.T) {
 	t.Run("NewSSHClient", func(t *testing.T) {
-		h := Host{
-			Port:     "22",
-			Address:  "localhost",
-			User:     "root",
-			Password: "beyond#11",
-			SSHKey:   "",
-		}
-
-		if _, err := NewSSHClient(&h); err != nil {
+		if _, err := NewSSHClient(&Host{}); err != nil {
 			t.Log(err)
 		}
 
-		if _, err := NewNormalSSHClient(h.User, h.Password, h.Address, h.Port); err != nil {
+		sshClient := &Ssh{}
+		var err error
+		if sshClient, err = NewSSHClient(&initHost); err != nil {
 			t.Log(err)
 		}
 
-		if _, err := NewWithOutPassSSHClient(&h); err != nil {
+		if _, err := NewNormalSSHClient(initHost.User, initHost.Password, initHost.Address, initHost.Port); err != nil {
 			t.Log(err)
 		}
 
-		sshClient := Ssh{}
+		if _, err := NewWithOutPassSSHClient(&initHost); err != nil {
+			t.Log(err)
+		}
+
 		if _, _, err := sshClient.Exec("ls"); err != nil {
 			t.Log(err)
 		}

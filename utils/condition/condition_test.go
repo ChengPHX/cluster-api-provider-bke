@@ -68,19 +68,46 @@ var (
 func TestConditionConditionMark(t *testing.T) {
 
 	t.Run("ConditionMark", func(t *testing.T) {
-		ConditionMark(cluster, cct, cs, reason, reason)
+		newClusterConditionMark := cluster.DeepCopy()
+		ConditionMark(newClusterConditionMark, cct, cs, reason, reason)
 	})
 }
 func TestConditionAddonConditionMark(t *testing.T) {
 
 	t.Run("AddonConditionMark", func(t *testing.T) {
-		AddonConditionMark(cluster, cct, cs, reason, reason, addonName)
+		newClusterAddonConditionMark := cluster.DeepCopy()
+
+		AddonConditionMark(newClusterAddonConditionMark, cct, cs, reason, reason, addonName)
+
+		newClusterAddonConditionMark.Status.Conditions = nil
+		AddonConditionMark(newClusterAddonConditionMark, cct, cs, reason, reason, addonName)
+
 	})
 }
 func TestConditionHasConditionStatus(t *testing.T) {
 
 	t.Run("HasConditionStatus", func(t *testing.T) {
-		HasConditionStatus(cct, cluster, cs)
+
+		newClusterHasConditionStatus := cluster.DeepCopy()
+		HasConditionStatus(cct, newClusterHasConditionStatus, cs)
+
+		newClusterHasConditionStatus.Status.Conditions = nil
+		HasConditionStatus(cct, newClusterHasConditionStatus, cs)
+
+	})
+}
+
+func TestConditionHasAddonCondition(t *testing.T) {
+
+	t.Run("HasAddonCondition", func(t *testing.T) {
+
+		newClusterHasAddonCondition := cluster.DeepCopy()
+
+		HasAddonCondition(newClusterHasAddonCondition, addonName)
+
+		newClusterHasAddonCondition.Status.Conditions = nil
+		HasAddonCondition(newClusterHasAddonCondition, addonName)
+
 	})
 }
 func TestConditionRemoveCondition(t *testing.T) {

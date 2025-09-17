@@ -13,10 +13,20 @@
  */
 package phases
 
-import "testing"
+import (
+	"testing"
+)
 
 func TestEnsureDeleteOrReset(t *testing.T) {
 	t.Run("DeleteOrReset", func(t *testing.T) {
-		NewEnsureDeleteOrReset(initPhaseContext)
+		InitinitPhaseContextFun()
+		initPhaseContext.BKECluster.Spec.Pause = true
+		edor := NewEnsureDeleteOrReset(initPhaseContext)
+
+		if _, err := edor.Execute(); err != nil {
+			t.Log(err)
+		}
+
+		edor.(*EnsureDeleteOrReset).ShutDownAgent(initPhaseContext.Context)
 	})
 }

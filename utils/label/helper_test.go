@@ -22,15 +22,17 @@ import (
 )
 
 var pod = v1.Pod{
-	ObjectMeta: v12.ObjectMeta{
-		Labels: map[string]string{},
-	},
+	ObjectMeta: v12.ObjectMeta{},
 }
 var node = &v1.Node{}
 
 func TestLabelSetLabel(t *testing.T) {
 	t.Run("SetLabel", func(t *testing.T) {
-		SetLabel(&pod, "test", "test")
+		newPod := pod.DeepCopy()
+		SetLabel(newPod, "test", "test")
+
+		newPod.SetLabels(map[string]string{})
+		SetLabel(newPod, "test", "test")
 	})
 
 	t.Run("SetBKEMachineLabel", func(t *testing.T) {

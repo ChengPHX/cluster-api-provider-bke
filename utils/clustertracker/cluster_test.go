@@ -15,7 +15,6 @@ package clustertracker
 
 import (
 	"context"
-	"os"
 	"testing"
 
 	v12 "k8s.io/api/core/v1"
@@ -27,35 +26,40 @@ import (
 
 func TestClusterTrackerCluster(t *testing.T) {
 	t.Run("Cluster", func(t *testing.T) {
-
-		err := os.Setenv("KUBERNETES_MASTER", "dd")
 		name := "bke-config-kubeconfig"
-		byteKey := []byte(`{
-  "apiVersion": "v1",
-  "kind": "Config",
-  "metadata": {
-    "name": "test"
-  }
-}`)
-		if err != nil {
-			t.Log(err)
-		}
-		cm := v12.Secret{
-			ObjectMeta: v1.ObjectMeta{
-				Name:      name,
-				Namespace: "cluster-system",
-			},
-			Data: map[string][]byte{
-				"value": byteKey,
-			},
-		}
+		namespace := "cluster-system"
+		cxt := context.Background()
 		objectKey := client.ObjectKey{
 			Name:      "bke-config",
-			Namespace: "cluster-system",
+			Namespace: namespace,
 		}
-		mgr, _ := testutils.TestGetManagerClient(nil, &cm)
 
-		cxt := context.Background()
+		rconfig, tserver := testutils.TestGetK8sServerHttp(map[string]interface{}{})
+		defer tserver.Close()
+		rconfigBytes, _ := testutils.RestConfigToKubeConfig(rconfig, "asdf")
+		secret := v12.Secret{
+			ObjectMeta: v1.ObjectMeta{
+				Name:      name,
+				Namespace: namespace,
+			},
+			Data: map[string][]byte{
+				"value": rconfigBytes,
+			},
+		}
+
+		mgr, _ := testutils.TestGetManagerClient(nil)
+
+		if _, err := RESTConfig(cxt, name, mgr.GetAPIReader(), objectKey); err != nil {
+			t.Log(err)
+		}
+
+		mgr, _ = testutils.TestGetManagerClient(nil, &secret)
+		if _, err := RESTConfig(cxt, name, mgr.GetAPIReader(), objectKey); err != nil {
+			t.Log(err)
+		}
+
+		secret.Data["value"] = []byte("")
+		mgr, _ = testutils.TestGetManagerClient(nil, &secret)
 		if _, err := RESTConfig(cxt, name, mgr.GetAPIReader(), objectKey); err != nil {
 			t.Log(err)
 		}

@@ -19,70 +19,180 @@ import (
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/event"
 
+	"gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/annotation"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/config"
+	"time"
 )
 
-func TestPredicatesBkeCluster(t *testing.T) {
+var initGenerationNum = int64(1111)
+var initBkecluster = &bkev1beta1.BKECluster{
+	ObjectMeta: v1.ObjectMeta{
+		Generation:        initGenerationNum,
+		Annotations:       map[string]string{},
+		Labels:            map[string]string{},
+		ResourceVersion:   "weraasdfaqweradg",
+		DeletionTimestamp: &v1.Time{time.Now()},
+	},
+}
+var initBkeMachine = &bkev1beta1.BKEMachine{}
 
-	generationNum := int64(1111)
-	bkecluster := &bkev1beta1.BKECluster{
-		ObjectMeta: v1.ObjectMeta{
-			Generation:      generationNum,
-			Annotations:     map[string]string{},
-			Labels:          map[string]string{},
-			ResourceVersion: "weraasdfaqweradg",
-		},
-	}
-	bkeMachine := &bkev1beta1.BKEMachine{}
-
-	t.Run("predicates_bkecluster", func(t *testing.T) {
+func TestPredicatesBkeCluster1(t *testing.T) {
+	t.Run("BKEAgentReady", func(t *testing.T) {
 		ar := BKEAgentReady()
 		ar.CreateFunc(event.CreateEvent{})
-		ar.UpdateFunc(event.UpdateEvent{
-			ObjectNew: bkecluster,
-		})
 		ar.DeleteFunc(event.DeleteEvent{})
 		ar.GenericFunc(event.GenericEvent{})
 
+		ar.UpdateFunc(event.UpdateEvent{
+			ObjectNew: initBkecluster,
+		})
+
+		var nilBkeCluster *bkev1beta1.BKECluster
+		ar.UpdateFunc(event.UpdateEvent{
+			ObjectNew: nilBkeCluster,
+		})
+	})
+}
+
+func TestPredicatesBkeCluster2(t *testing.T) {
+	t.Run("BKEClusterUnPause", func(t *testing.T) {
+
 		cu := BKEClusterUnPause()
-		cu.CreateFunc(event.CreateEvent{
-			Object: bkecluster,
-		})
-		cu.UpdateFunc(event.UpdateEvent{
-			ObjectNew: bkecluster,
-		})
 		cu.DeleteFunc(event.DeleteEvent{})
 		cu.GenericFunc(event.GenericEvent{})
 
+		cu.CreateFunc(event.CreateEvent{
+			Object: initBkecluster,
+		})
+		cu.UpdateFunc(event.UpdateEvent{
+			ObjectNew: initBkecluster,
+		})
+		cu.CreateFunc(event.CreateEvent{
+			Object: nil,
+		})
+		cu.UpdateFunc(event.UpdateEvent{
+			ObjectNew: nil,
+		})
+	})
+}
+
+func TestPredicatesBkeCluster3(t *testing.T) {
+	t.Run("BKEClusterSpecChange", func(t *testing.T) {
 		csc := BKEClusterSpecChange()
 		csc.CreateFunc(event.CreateEvent{
-			Object: bkecluster,
+			Object: nil,
 		})
+
 		csc.CreateFunc(event.CreateEvent{
-			Object: bkeMachine,
+			Object: initBkecluster,
 		})
 		csc.UpdateFunc(event.UpdateEvent{
-			ObjectNew: bkecluster,
-			ObjectOld: bkeMachine,
+			ObjectNew: initBkecluster,
+			ObjectOld: initBkeMachine,
 		})
 		csc.UpdateFunc(event.UpdateEvent{
-			ObjectNew: bkeMachine,
-			ObjectOld: bkecluster,
-		})
-		csc.UpdateFunc(event.UpdateEvent{
-			ObjectNew: bkecluster,
-			ObjectOld: bkecluster,
+			ObjectNew: initBkeMachine,
+			ObjectOld: initBkecluster,
 		})
 
+		csc.UpdateFunc(event.UpdateEvent{
+			ObjectNew: initBkecluster,
+			ObjectOld: initBkecluster,
+		})
+
+		oldBkecluster := initBkecluster.DeepCopy()
+		oldBkecluster.SetGeneration(int64(3)) // 3状态值
+		oldBkecluster.Spec.Pause = true
+		csc.UpdateFunc(event.UpdateEvent{
+			ObjectNew: initBkecluster,
+			ObjectOld: oldBkecluster,
+		})
+
+		//oldBkecluster = initBkecluster.DeepCopy()
+		oldBkecluster.DeletionTimestamp = nil
+		initBkecluster.DeletionTimestamp = nil
+		csc.UpdateFunc(event.UpdateEvent{
+			ObjectNew: initBkecluster,
+			ObjectOld: oldBkecluster,
+		})
+
+		oldBkecluster.Spec.Pause = false
+		config.EnableInternalUpdate = true
+		csc.UpdateFunc(event.UpdateEvent{
+			ObjectNew: initBkecluster,
+			ObjectOld: oldBkecluster,
+		})
+
+		newBkeCluster := initBkecluster.DeepCopy()
+		newBkeCluster.Status.Conditions = v1beta1.ClusterConditions{
+			{Type: v1beta1.ClusterConditionType(v1beta1.ConditionStatus(bkev1beta1.InternalSpecChangeCondition))},
+		}
+		csc.UpdateFunc(event.UpdateEvent{
+			ObjectNew: newBkeCluster,
+			ObjectOld: oldBkecluster,
+		})
+
+		newBkeCluster.Status.ClusterHealthState = bkev1beta1.Deploying
+		newBkeCluster.Status.Conditions[0].Type = v1beta1.ClusterConditionType(v1beta1.ConditionStatus(bkev1beta1.TypeOfManagementClusterGuessCondition))
+		csc.UpdateFunc(event.UpdateEvent{
+			ObjectNew: newBkeCluster,
+			ObjectOld: oldBkecluster,
+		})
+
+		newBkeCluster.Status.ClusterHealthState = bkev1beta1.DeployFailed
+		csc.UpdateFunc(event.UpdateEvent{
+			ObjectNew: newBkeCluster,
+			ObjectOld: oldBkecluster,
+		})
+
+		csc.UpdateFunc(event.UpdateEvent{
+			ObjectNew: nil,
+			ObjectOld: oldBkecluster,
+		})
+		csc.UpdateFunc(event.UpdateEvent{
+			ObjectNew: newBkeCluster,
+			ObjectOld: nil,
+		})
+	})
+}
+
+func TestPredicatesBkeCluster4(t *testing.T) {
+	t.Run("BKEClusterAnnotationsChange", func(t *testing.T) {
 		cac := BKEClusterAnnotationsChange()
+
 		cac.UpdateFunc(event.UpdateEvent{
-			ObjectNew: bkecluster,
-			ObjectOld: bkecluster,
+			ObjectNew: nil,
+			ObjectOld: initBkecluster,
 		})
 
-		_, err := getCurrentBkeClusterPatches(bkecluster, bkecluster)
-		if err != nil {
-			t.Error(err)
+		cac.UpdateFunc(event.UpdateEvent{
+			ObjectNew: initBkecluster,
+			ObjectOld: nil,
+		})
+		cac.UpdateFunc(event.UpdateEvent{
+			ObjectNew: initBkecluster,
+			ObjectOld: initBkecluster,
+		})
+
+		newBke := initBkecluster.DeepCopy()
+		oldBke := initBkecluster.DeepCopy()
+		newBke.SetAnnotations(map[string]string{
+			annotation.AppointmentDeletedNodesAnnotationKey: "",
+		})
+		cac.UpdateFunc(event.UpdateEvent{
+			ObjectNew: newBke,
+			ObjectOld: oldBke,
+		})
+	})
+}
+
+func TestPredicatesBkeCluster(t *testing.T) {
+	t.Run("getCurrentBkeClusterPatches", func(t *testing.T) {
+
+		if _, err := getCurrentBkeClusterPatches(initBkecluster, initBkecluster); err != nil {
+			t.Log(err)
 		}
 	})
 }

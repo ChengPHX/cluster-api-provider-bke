@@ -28,10 +28,10 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	v12 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/types"
 	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/controller"
-	"k8s.io/apimachinery/pkg/types"
 
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
@@ -53,6 +53,12 @@ var initBkeCluster = v1beta1.BKECluster{
 	ObjectMeta: v12.ObjectMeta{
 		Name:      "bkecluster",
 		Namespace: "kube-system",
+		OwnerReferences: []v12.OwnerReference{
+			{
+				Kind:       "Cluster",
+				APIVersion: fmt.Sprintf("%s/%s", v1beta1.GroupVersion.Group, v1beta1.GroupVersion.Version),
+			},
+		},
 		Annotations: map[string]string{
 			bkecommon.BKEClusterFromAnnotationKey: "",
 		},

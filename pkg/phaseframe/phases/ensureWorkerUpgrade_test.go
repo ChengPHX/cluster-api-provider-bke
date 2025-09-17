@@ -13,15 +13,31 @@
  */
 package phases
 
-import "testing"
+import (
+	v12 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	v1beta12 "sigs.k8s.io/cluster-api/api/v1beta1"
+	"testing"
+	"time"
+)
 
 func TestEnsureWorkerUpgrade(t *testing.T) {
 	t.Run("WorkerUpgrade", func(t *testing.T) {
-		as := NewEnsureWorkerUpgrade(initPhaseContext)
-		_, err := as.Execute()
-		if err != nil {
+
+		InitinitPhaseContextFun()
+		ewup := NewEnsureWorkerUpgrade(initPhaseContext)
+
+		if err := ewup.ExecutePreHook(); err != nil {
 			t.Log(err)
 		}
-		as.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
+		if _, err := ewup.Execute(); err != nil {
+			t.Log(err)
+		}
+		ewup.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
+
+		initCluster.Status.Conditions[0].Type = v1beta12.ControlPlaneInitializedCondition
+		ewup.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
+
+		initNewBkeCluster.DeletionTimestamp = &v12.Time{time.Now()}
+		ewup.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
 	})
 }

@@ -20,5 +20,6 @@ import (
 func TestGetPhaseList(t *testing.T) {
 	t.Run("ConvertPhaseNameToCN", func(t *testing.T) {
 		ConvertPhaseNameToCN("EnsureWorkerJoin")
+		ConvertPhaseNameToCN("xxx")
 	})
 }

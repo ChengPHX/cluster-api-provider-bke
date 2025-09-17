@@ -17,18 +17,23 @@ import (
 	"testing"
 
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
-
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
 )
 
 func TestBKEMachineControllerPhases(t *testing.T) {
 	t.Run("reconcileBootstrap", func(t *testing.T) {
-		initBkeMachine.Labels = map[string]string{}
+
+		newBkeMachine := initBkeMachine.DeepCopy()
+		newBkeMachine.Labels = map[string]string{}
+		newBkeMachine.Status.Bootstrapped = true
 		if _, err := initBkeMachineReconciler.reconcileBootstrap(initCtx,
-			&initMachine, &initCluster, &initBkeMachine, &initBkeCluster, initLog); err != nil {
+			&initMachine, &initCluster, newBkeMachine, &initBkeCluster, initLog); err != nil {
 			t.Error(err)
 		}
-		initBkeMachine.Labels = map[string]string{label.WorkerNodeHost: "127.0.0.1"}
+
+		if _, err := initBkeMachineReconciler.reconcileBootstrap(initCtx,
+			&initMachine, &initCluster, newBkeMachine, &initBkeCluster, initLog); err != nil {
+			t.Error(err)
+		}
 	})
 	t.Run("BKEMachineControllerPhases", func(t *testing.T) {
 

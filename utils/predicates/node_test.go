@@ -49,10 +49,24 @@ func TestPredicatesNodePredicatesNode(t *testing.T) {
 }
 func TestPredicatesNodeCreateFunc(t *testing.T) {
 	t.Run("CreateFunc", func(t *testing.T) {
-		initP.CreateFunc(event.CreateEvent{
+		createObj := event.CreateEvent{
 			Object: &corev1.Node{
 				Status: corev1.NodeStatus{
 					Conditions: nil,
+				},
+			},
+		}
+		initP.CreateFunc(createObj)
+
+		initP.CreateFunc(event.CreateEvent{
+			Object: &corev1.Node{
+				Status: corev1.NodeStatus{
+					Conditions: []corev1.NodeCondition{
+						{
+							Type:   corev1.NodeReady,
+							Status: corev1.ConditionFalse,
+						},
+					},
 				},
 			},
 		})
@@ -61,17 +75,25 @@ func TestPredicatesNodeCreateFunc(t *testing.T) {
 				Status: corev1.NodeStatus{
 					Conditions: []corev1.NodeCondition{
 						{
-							Status: corev1.ConditionFalse,
+							Type:   corev1.NodeReady,
+							Status: corev1.ConditionTrue,
 						},
 					},
 				},
 			},
 		})
+
+		var nilNode *corev1.Node
+		initP.CreateFunc(event.CreateEvent{
+			Object: nilNode,
+		})
+
 	})
 }
 func TestPredicatesNodeUpdateFunc(t *testing.T) {
 	t.Run("UpdateFunc", func(t *testing.T) {
-		ue := event.UpdateEvent{
+		//var nilNode *corev1.Node
+		uea := event.UpdateEvent{
 			ObjectNew: &corev1.Node{
 				Status: corev1.NodeStatus{
 					Conditions: []corev1.NodeCondition{
@@ -82,9 +104,23 @@ func TestPredicatesNodeUpdateFunc(t *testing.T) {
 				},
 			},
 			ObjectOld: nil}
-		initP.UpdateFunc(ue)
+		initP.UpdateFunc(uea)
 
-		ue1 := event.UpdateEvent{
+		ueb := event.UpdateEvent{
+			ObjectNew: nil,
+			ObjectOld: &corev1.Node{
+				Status: corev1.NodeStatus{
+					Conditions: []corev1.NodeCondition{
+						{
+							Type: corev1.NodeDiskPressure,
+						},
+					},
+				},
+			},
+		}
+		initP.UpdateFunc(ueb)
+
+		uec := event.UpdateEvent{
 			ObjectNew: &corev1.Node{
 				Status: corev1.NodeStatus{
 					Conditions: []corev1.NodeCondition{
@@ -104,8 +140,55 @@ func TestPredicatesNodeUpdateFunc(t *testing.T) {
 				},
 			},
 		}
-		initP.UpdateFunc(ue1)
+		initP.UpdateFunc(uec)
 
+		ued := event.UpdateEvent{
+			ObjectNew: &corev1.Node{
+				Status: corev1.NodeStatus{
+					Conditions: []corev1.NodeCondition{
+						{
+							Type:   corev1.NodeReady,
+							Status: corev1.ConditionTrue,
+						},
+					},
+				},
+			},
+			ObjectOld: &corev1.Node{
+				Status: corev1.NodeStatus{
+					Conditions: []corev1.NodeCondition{
+						{
+							Type:   corev1.NodeReady,
+							Status: corev1.ConditionTrue,
+						},
+					},
+				},
+			},
+		}
+		initP.UpdateFunc(ued)
+
+		uef := event.UpdateEvent{
+			ObjectNew: &corev1.Node{
+				Status: corev1.NodeStatus{
+					Conditions: []corev1.NodeCondition{
+						{
+							Type:   corev1.NodeReady,
+							Status: corev1.ConditionFalse,
+						},
+					},
+				},
+			},
+			ObjectOld: &corev1.Node{
+				Status: corev1.NodeStatus{
+					Conditions: []corev1.NodeCondition{
+						{
+							Type:   corev1.NodeReady,
+							Status: corev1.ConditionTrue,
+						},
+					},
+				},
+			},
+		}
+		initP.UpdateFunc(uef)
 	})
 }
 func TestPredicatesNodeGenericFunc(t *testing.T) {

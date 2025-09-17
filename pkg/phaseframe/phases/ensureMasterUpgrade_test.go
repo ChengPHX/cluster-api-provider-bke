@@ -17,11 +17,13 @@ import "testing"
 
 func TestEnsureMasterUpgrade(t *testing.T) {
 	t.Run("MasterUpgrade", func(t *testing.T) {
-		as := NewEnsureMasterUpgrade(initPhaseContext)
-		_, err := as.Execute()
-		if err != nil {
+		InitinitPhaseContextFun()
+
+		emup := NewEnsureMasterUpgrade(initPhaseContext)
+
+		if _, err := emup.Execute(); err != nil {
 			t.Log(err)
 		}
-		as.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
+		emup.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
 	})
 }

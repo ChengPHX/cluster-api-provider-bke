@@ -20,23 +20,20 @@ package testutils
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 
 	"github.com/go-logr/logr"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/meta"
-	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
-	fake5 "k8s.io/client-go/discovery/fake"
 	"k8s.io/client-go/dynamic"
 	fake1 "k8s.io/client-go/dynamic/fake"
 	"k8s.io/client-go/kubernetes"
-	fake2 "k8s.io/client-go/kubernetes/fake"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/record"
 	"k8s.io/klog/v2"
+	"net/http/httptest"
 	"sigs.k8s.io/controller-runtime/pkg/cache"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
@@ -54,9 +51,7 @@ func TestGetRuntimeFakeClient(addToScheme []func(*runtime.Scheme) error,
 
 	if addToScheme != nil && len(addToScheme) > 0 {
 		for i := range addToScheme {
-			if err := addToScheme[i](runtimeScheme); err != nil {
-				fmt.Println("Failed to register builder schemes", err)
-			}
+			addToScheme[i](runtimeScheme)
 		}
 	}
 	var fakeClient client.Client
@@ -72,7 +67,7 @@ func TestGetRuntimeFakeClient(addToScheme []func(*runtime.Scheme) error,
 }
 
 // TestGetClientGoFakeClient Obtain client-go to simulate access to k8s client
-func TestGetClientGoFakeClient(apiResources []*v1.APIResourceList) kubernetes.Interface {
+/*func TestGetClientGoFakeClient(apiResources []*v1.APIResourceList) kubernetes.Interface {
 	clientset := fake2.NewSimpleClientset()
 
 	if apiResources != nil && len(apiResources) > 0 {
@@ -85,6 +80,12 @@ func TestGetClientGoFakeClient(apiResources []*v1.APIResourceList) kubernetes.In
 		fakeDiscovery.Resources = apiResources
 	}
 	return clientset
+}*/
+func TestGetClientGoFakeClient(mapObjs map[string]interface{}) (*kubernetes.Clientset, *rest.Config, *httptest.Server) {
+	initRconfig, initTServer := TestGetK8sServerHttp(mapObjs)
+
+	initClientset, _ := kubernetes.NewForConfig(initRconfig)
+	return initClientset, initRconfig, initTServer
 }
 
 // TestGetSimpleDynamicClientWithCustomListKinds Obtain client-go dynamic to simulate access to k8s client
@@ -93,14 +94,9 @@ func TestGetSimpleDynamicClientWithCustomListKinds(
 	listKinds map[schema.GroupVersionResource]string,
 	initObjs ...runtime.Object) (dynamic.Interface, *runtime.Scheme) {
 	dynamicSscheme := runtime.NewScheme()
-	if err := corev1.AddToScheme(dynamicSscheme); err != nil {
-		fmt.Println("Failed to register corev1 schemes", err)
-		return nil, nil
-	}
+	corev1.AddToScheme(dynamicSscheme)
 	if addToScheme != nil {
-		if err := addToScheme(dynamicSscheme); err != nil {
-			fmt.Println("Failed to register builder schemes", err)
-		}
+		addToScheme(dynamicSscheme)
 	}
 	var fakeClient dynamic.Interface
 
@@ -117,15 +113,10 @@ func TestGetSimpleDynamicClientWithCustomListKinds(
 func TestGetManagerClient(addToScheme []func(*runtime.Scheme) error,
 	o ...client.Object) (*BocloudFakeManager, *runtime.Scheme) {
 	scheme := runtime.NewScheme()
-	if err := corev1.AddToScheme(scheme); err != nil {
-		fmt.Println("Failed to register corev1 schemes", err)
-		return nil, nil
-	}
+	corev1.AddToScheme(scheme)
 	if addToScheme != nil && len(addToScheme) > 0 {
 		for i := range addToScheme {
-			if err := addToScheme[i](scheme); err != nil {
-				fmt.Println("Failed to register builder schemes", err)
-			}
+			addToScheme[i](scheme)
 		}
 	}
 	var fakeClient client.Client

@@ -23,6 +23,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/event"
 
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	corev1 "k8s.io/api/core/v1"
 )
 
 func TestPredicatesBkeMachine(t *testing.T) {
@@ -31,34 +32,49 @@ func TestPredicatesBkeMachine(t *testing.T) {
 		cp.CreateFunc(event.CreateEvent{})
 		cp.DeleteFunc(event.DeleteEvent{})
 		cp.GenericFunc(event.GenericEvent{})
+	})
+}
 
-		newLastTransitionTime := time.Now()
+func TestPredicatesBkeMachineA(t *testing.T) {
+	t.Run("predicates_bkeMachine1", func(t *testing.T) {
+		cp := BKEMachineConditionUpdate()
+
 		objectNew := &bkev1beta1.BKEMachine{
 			Status: bkev1beta1.BKEMachineStatus{
 				Conditions: clusterv1.Conditions{
-					{
-						LastTransitionTime: metav1.Time{
-							Time: newLastTransitionTime,
-						},
-					},
+					{LastTransitionTime: metav1.Time{Time: time.Now()}, Status: corev1.ConditionTrue},
 				},
 			},
 		}
 
-		oldLastTransitionTime := time.Now()
 		objectOld := &bkev1beta1.BKEMachine{
 			Status: bkev1beta1.BKEMachineStatus{
 				Conditions: clusterv1.Conditions{
-					{
-						LastTransitionTime: metav1.Time{
-							Time: oldLastTransitionTime,
-						},
-					},
+					{LastTransitionTime: metav1.Time{Time: time.Now()}, Status: corev1.ConditionTrue},
 				},
 			},
 		}
 		cp.UpdateFunc(event.UpdateEvent{
 			ObjectNew: objectNew,
+			ObjectOld: objectOld,
+		})
+
+		objectNew.Status.Conditions[0].Type = bkev1beta1.BootstrapSucceededCondition
+		objectOld.Status.Conditions[0].Type = "asdf"
+		cp.UpdateFunc(event.UpdateEvent{
+			ObjectNew: objectNew,
+			ObjectOld: objectOld,
+		})
+
+		objectNew.Status.Conditions[0].Type = bkev1beta1.BootstrapSucceededCondition
+		objectOld.Status.Conditions[0].Type = bkev1beta1.BootstrapSucceededCondition
+		cp.UpdateFunc(event.UpdateEvent{
+			ObjectNew: objectNew,
+			ObjectOld: objectOld,
+		})
+		var nilMachine *bkev1beta1.BKEMachine
+		cp.UpdateFunc(event.UpdateEvent{
+			ObjectNew: nilMachine,
 			ObjectOld: objectOld,
 		})
 	})

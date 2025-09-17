@@ -23,7 +23,10 @@ import (
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 
+	"github.com/pkg/errors"
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 )
 
 var initBkeCluster = &bkev1beta1.BKECluster{
@@ -79,23 +82,31 @@ var initApiResource = []*v1.APIResourceList{
 func TestGetRuntimeFakeClientFun(t *testing.T) {
 	t.Run("TestGetRuntimeFakeClient", func(t *testing.T) {
 		TestGetRuntimeFakeClient([]func(*runtime.Scheme) error{bkev1beta1.AddToScheme}, initBkeCluster)
+		TestGetRuntimeFakeClient([]func(*runtime.Scheme) error{func(scheme *runtime.Scheme) error {
+			return errors.New("xxxxxxxxxxx")
+		}})
 	})
 }
 func TestGetClientGoFakeClientFun(t *testing.T) {
 	t.Run("TestGetClientGoFakeClient", func(t *testing.T) {
-		TestGetClientGoFakeClient(initApiResource)
+		TestGetClientGoFakeClient(nil)
 	})
 }
-
 func TestGetSimpleDynamicClientWithCustomListKindsFun(t *testing.T) {
 	t.Run("TestGetSimpleDynamicClientWithCustomListKinds", func(t *testing.T) {
+		kinds := map[schema.GroupVersionResource]string{
+			{Group: "bke.bocloud.com", Version: "v1beta1", Resource: "bkeclusters"}: "BKEClusterList",
+		}
 		TestGetSimpleDynamicClientWithCustomListKinds(bkev1beta1.AddToScheme, nil)
+		TestGetSimpleDynamicClientWithCustomListKinds(bkev1beta1.AddToScheme, kinds)
+
+		TestGetSimpleDynamicClientWithCustomListKinds(bkev1beta1.AddToScheme, kinds, &corev1.Secret{})
 	})
 }
-
 func TestGetManagerClientFun(t *testing.T) {
 	t.Run("TestGetManagerClient", func(t *testing.T) {
 		client, _ := TestGetManagerClient([]func(*runtime.Scheme) error{bkev1beta1.AddToScheme})
+		client, _ = TestGetManagerClient([]func(*runtime.Scheme) error{bkev1beta1.AddToScheme}, &corev1.Secret{})
 		client.GetHTTPClient()
 		client.GetFieldIndexer()
 		client.GetEventRecorderFor("")
@@ -115,6 +126,5 @@ func TestGetManagerClientFun(t *testing.T) {
 		client.AddReadyzCheck("", nil)
 		client.GetWebhookServer()
 		client.GetName()
-
 	})
 }

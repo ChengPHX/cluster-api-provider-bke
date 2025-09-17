@@ -17,11 +17,12 @@ import "testing"
 
 func TestEnsureClusterAPIObj(t *testing.T) {
 	t.Run("ClusterAPIObj", func(t *testing.T) {
-		as := NewEnsureClusterAPIObj(initPhaseContext)
-		_, err := as.Execute()
-		if err != nil {
+		InitinitPhaseContextFun()
+		ecapi := NewEnsureClusterAPIObj(initPhaseContext)
+
+		if _, err := ecapi.Execute(); err != nil {
 			t.Log(err)
 		}
-		as.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
+		ecapi.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
 	})
 }
