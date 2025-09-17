@@ -1,19 +1,9 @@
 /*
-Copyright The Helm Authors.
-
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
-
-    http://www.apache.org/licenses/LICENSE-2.0
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
-
-Original file: https://github.com/helm/helm/blob/v3.2.0/pkg/releaseutil/kind_sorter.go
+Copyright (c) 2024 Bocloud Technologies Co., Ltd.
+addonutil is licensed under Mulan PSL v2.
+You can use this software according to the terms and conditions of the Mulan PSL v2.
+You may obtain a copy of Mulan PSL v2 at:
+          http://license.coscl.org.cn/MulanPSL2
 */
 
 package addonutil
@@ -22,9 +12,11 @@ import (
 	"fmt"
 	"sort"
 
+	"helm.sh/helm/v3/pkg/releaseutil"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
+// 额外保留的 ListKinds
 var ListKinds = []string{
 	"ConfigMapList",
 	"SecretList",
@@ -34,162 +26,48 @@ var ListKinds = []string{
 	"RoleBindingList",
 }
 
-// KindSortOrder is an ordering of Kinds.
-type KindSortOrder []string
-
-// InstallOrder is the order in which manifests should be installed (by Kind).
-//
-// Those occurring earlier in the list get installed before those occurring later in the list.
-var InstallOrder KindSortOrder = []string{
-	"Namespace",
-	"NetworkPolicy",
-	"ResourceQuota",
-	"LimitRange",
-	"PodSecurityPolicy",
-	"PodDisruptionBudget",
-	"ServiceAccount",
-	"Secret",
-	"SecretList",
-	"ConfigMap",
-	"ConfigMapList",
-	"StorageClass",
-	"PersistentVolume",
-	"PersistentVolumeClaim",
-	"CustomResourceDefinition",
-	"ClusterRole",
-	"ClusterRoleList",
-	"ClusterRoleBinding",
-	"ClusterRoleBindingList",
-	"Role",
-	"RoleList",
-	"RoleBinding",
-	"RoleBindingList",
-	"Service",
-	"MutatingWebhookConfiguration",
-	"ValidatingWebhookConfiguration",
-	"Certificate",
-	"Issuer",
-	"Job",
-	"DaemonSet",
-	"Pod",
-	"ReplicationController",
-	"ReplicaSet",
-	"Deployment",
-	"HorizontalPodAutoscaler",
-	"StatefulSet",
-	"CronJob",
-	"IngressClass",
-	"Ingress",
-	"APIService",
-}
-
-// UninstallOrder is the order in which manifests should be uninstalled (by Kind).
-//
-// Those occurring earlier in the list get uninstalled before those occurring later in the list.
-var UninstallOrder KindSortOrder = []string{
-	"APIService",
-	"Ingress",
-	"IngressClass",
-	"Service",
-	"CronJob",
-	"Job",
-	"StatefulSet",
-	"HorizontalPodAutoscaler",
-	"Deployment",
-	"ReplicaSet",
-	"ReplicationController",
-	"Pod",
-	"DaemonSet",
-	"RoleBindingList",
-	"RoleBinding",
-	"RoleList",
-	"Role",
-	"ClusterRoleBindingList",
-	"ClusterRoleBinding",
-	"ClusterRoleList",
-	"ClusterRole",
-	"CustomResourceDefinition",
-	"PersistentVolumeClaim",
-	"PersistentVolume",
-	"StorageClass",
-	"ConfigMapList",
-	"ConfigMap",
-	"SecretList",
-	"Secret",
-	"ServiceAccount",
-	"PodDisruptionBudget",
-	"PodSecurityPolicy",
-	"LimitRange",
-	"ResourceQuota",
-	"NetworkPolicy",
-	"Namespace",
-}
-
 func SortInstallUnstructuredByKind(unstructs []unstructured.Unstructured) []unstructured.Unstructured {
 	sort.SliceStable(unstructs, func(i, j int) bool {
-		return lessByKindInstall(unstructs[i].GetKind(), unstructs[j].GetKind(), InstallOrder)
+		return lessByKind(unstructs[i].GetKind(), unstructs[j].GetKind(), releaseutil.InstallOrder, false)
 	})
 	return unstructs
 }
 
 func SortUninstallUnstructuredByKind(unstructs []unstructured.Unstructured) []unstructured.Unstructured {
 	sort.SliceStable(unstructs, func(i, j int) bool {
-		return lessByKindUninstall(unstructs[j].GetKind(), unstructs[i].GetKind(), UninstallOrder)
+		return lessByKind(unstructs[i].GetKind(), unstructs[j].GetKind(), releaseutil.UninstallOrder, true)
 	})
 	return unstructs
 }
 
-func lessByKindUninstall(kindA string, kindB string, o KindSortOrder) bool {
+// 提取创建 ordering map 的逻辑
+func createOrderingMap(o releaseutil.KindSortOrder) map[string]int {
 	ordering := make(map[string]int, len(o))
 	for v, k := range o {
 		ordering[k] = v
 	}
-
-	first, aok := ordering[kindA]
-	second, bok := ordering[kindB]
-
-	if !aok && !bok {
-		// if both are unknown then sort alphabetically by kind, keep original order if same kind
-		if kindA != kindB {
-			return kindA < kindB
-		}
-		return first < second
-	}
-	// unknown kind is first
-	if !aok {
-		return true
-	}
-	if !bok {
-		return false
-	}
-	// sort different kinds, keep original order if same priority
-	return first < second
+	return ordering
 }
 
-func lessByKindInstall(kindA string, kindB string, o KindSortOrder) bool {
-	ordering := make(map[string]int, len(o))
-	for v, k := range o {
-		ordering[k] = v
-	}
-
+// 统一的比较函数
+func lessByKind(kindA, kindB string, o releaseutil.KindSortOrder, unknownFirst bool) bool {
+	ordering := createOrderingMap(o)
 	first, aok := ordering[kindA]
 	second, bok := ordering[kindB]
 
 	if !aok && !bok {
-		// if both are unknown then sort alphabetically by kind, keep original order if same kind
 		if kindA != kindB {
 			return kindA < kindB
 		}
 		return first < second
 	}
-	// unknown kind is last
+
 	if !aok {
-		return false
+		return unknownFirst
 	}
 	if !bok {
-		return true
+		return !unknownFirst
 	}
-	// sort different kinds, keep original order if same priority
 	return first < second
 }
 

@@ -18,6 +18,7 @@ import (
 	"net/http"
 	"net/http/pprof"
 	"os"
+	"sigs.k8s.io/cluster-api/controllers/remote"
 	"strings"
 	"time"
 
@@ -132,10 +133,10 @@ func main() {
 		setupLog.Error(err, "unable to create scripts configmaps")
 	}
 
-	tracker, err := clustertracker.NewClusterCacheTracker(
+	tracker, err := remote.NewClusterCacheTracker(
 		mgr,
-		clustertracker.ClusterCacheTrackerOptions{
-			Indexes: clustertracker.DefaultIndexes,
+		remote.ClusterCacheTrackerOptions{
+			Indexes: remote.DefaultIndexes,
 		},
 	)
 	if err != nil {
