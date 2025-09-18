@@ -159,6 +159,9 @@ func TestClusterTrackerTracker1(t *testing.T) {
 		if initCCt == nil {
 			return
 		}
+		if initMgr == nil {
+			return
+		}
 		initCCt.clusterAccessorExists(initObjectKey)
 		ac, _ := initCCt.loadAccessor(initObjectKey)
 		initCCt.storeAccessor(initObjectKey, ac)
