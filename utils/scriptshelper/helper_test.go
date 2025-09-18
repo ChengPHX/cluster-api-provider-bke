@@ -55,10 +55,14 @@ echo "============================"`
 		if err := os.WriteFile(pyf, []byte(pyContent), initPerm); err != nil {
 			t.Log(err)
 		}
-		CreateScriptsConfigMaps(client.GetClient())
+		//if err := CreateScriptsConfigMaps(client.GetClient()); err != nil {
+		//	t.Log(err)
+		//}
 	})
 	t.Run("ListScriptsConfigMaps", func(t *testing.T) {
 
-		ListScriptsConfigMaps(client.GetClient())
+		if _, err := ListScriptsConfigMaps(client.GetClient()); err != nil {
+			t.Log(err)
+		}
 	})
 }

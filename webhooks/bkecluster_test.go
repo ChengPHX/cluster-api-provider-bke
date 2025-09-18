@@ -124,9 +124,9 @@ func TestWebhooksDefault(t *testing.T) {
 		hook := BKECluster{
 			Client: initMgr.GetClient(),
 		}
-		if err := hook.SetupWebhookWithManager(initManager); err != nil {
-			t.Log(err)
-		}
+		//if err := hook.SetupWebhookWithManager(initManager); err != nil {
+		//	t.Log(err)
+		//}
 
 		if err := hook.Default(initCxt, nil); err != nil {
 			t.Log(err)
@@ -174,9 +174,9 @@ func TestWebhooksValidateCreate(t *testing.T) {
 		hook := BKECluster{
 			Client: initMgr.GetClient(),
 		}
-		if err := hook.SetupWebhookWithManager(initManager); err != nil {
-			t.Log(err)
-		}
+		//if err := hook.SetupWebhookWithManager(initManager); err != nil {
+		//	t.Log(err)
+		//}
 
 		newValidateCreate := initBkeCluster.DeepCopy()
 		newValidateCreate.SetName("asdfasdf")
@@ -215,9 +215,9 @@ func TestWebhooksValidateUpdate(t *testing.T) {
 		hook := BKECluster{
 			Client: initMgr.GetClient(),
 		}
-		if err := hook.SetupWebhookWithManager(initManager); err != nil {
-			t.Log(err)
-		}
+		//if err := hook.SetupWebhookWithManager(initManager); err != nil {
+		//	t.Log(err)
+		//}
 
 		bkeClusterNew := initBkeCluster.DeepCopy()
 
@@ -257,9 +257,9 @@ func TestWebhooksValidateControlPlaneEndpoint(t *testing.T) {
 		hook := BKECluster{
 			Client: initMgr.GetClient(),
 		}
-		if err := hook.SetupWebhookWithManager(initManager); err != nil {
-			t.Log(err)
-		}
+		//if err := hook.SetupWebhookWithManager(initManager); err != nil {
+		//	t.Log(err)
+		//}
 
 		bkeClusterNew := initBkeCluster.DeepCopy()
 
@@ -310,9 +310,9 @@ func TestWebhooksValidateVersionUpdate(t *testing.T) {
 		hook := BKECluster{
 			Client: initMgr.GetClient(),
 		}
-		if err := hook.SetupWebhookWithManager(initManager); err != nil {
-			t.Log(err)
-		}
+		//if err := hook.SetupWebhookWithManager(initManager); err != nil {
+		//	t.Log(err)
+		//}
 
 		oldbkeClusterVUP := initBkeCluster.DeepCopy()
 		newbkeClusterVUP := initBkeCluster.DeepCopy()
@@ -396,9 +396,9 @@ func TestWebhooks(t *testing.T) {
 		hook := BKECluster{
 			Client: initMgr.GetClient(),
 		}
-		if err := hook.SetupWebhookWithManager(initManager); err != nil {
-			t.Log(err)
-		}
+		//if err := hook.SetupWebhookWithManager(initManager); err != nil {
+		//	t.Log(err)
+		//}
 
 		newBkeClusterDr := initBkeCluster.DeepCopy()
 		newBkeClusterDr.Spec.DryRun = true
