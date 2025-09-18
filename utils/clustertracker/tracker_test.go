@@ -117,8 +117,8 @@ func TestMain(m *testing.M) {
 		initTServer.Close()
 	}
 }
-func TestClusterTrackerTracker(t *testing.T) {
-	t.Run("Tracker", func(t *testing.T) {
+func TestClusterTrackerTracker1(t *testing.T) {
+	t.Run("First", func(t *testing.T) {
 		slog := log.Named("BkeCluster").With("ut", "bkeCluster", "consts", "consts")
 		ccto := ClusterCacheTrackerOptions{Log: slog, ControllerName: clusterCacheControllerName}
 		if initMgr != nil {
@@ -145,7 +145,7 @@ func TestClusterTrackerTracker(t *testing.T) {
 		if bkeLog != nil {
 			wi.EventRecorder = bkeLog.Recorder
 		}
-		if initCCt != nil {
+		if initCCt == nil {
 			return
 		}
 		if _, err := initCCt.getClusterAccessor(initCxt, wi); err != nil {
@@ -154,8 +154,8 @@ func TestClusterTrackerTracker(t *testing.T) {
 	})
 }
 
-func TestClusterTrackerTracker1(t *testing.T) {
-	t.Run("Tracker1", func(t *testing.T) {
+func TestClusterTrackerTracker2(t *testing.T) {
+	t.Run("Second", func(t *testing.T) {
 		if initCCt == nil {
 			return
 		}
@@ -172,6 +172,7 @@ func TestClusterTrackerTracker1(t *testing.T) {
 		if _, err := initCCt.getClusterAccessor(initCxt, wi1); err != nil {
 			t.Log(err)
 		}
+
 		initCCt.deleteAccessor(initCxt, initObjectKey)
 		initCCt.newClusterAccessor(initCxt, initObjectKey, bkeLog, Index{})
 		initCCt.runningOnWorkloadCluster(initCxt, initMgr.GetClient(), initObjectKey)
@@ -188,7 +189,7 @@ func TestClusterTrackerTracker1(t *testing.T) {
 }
 
 func TestClusterTrackerClientGet(t *testing.T) {
-	t.Run("Get", func(t *testing.T) {
+	t.Run("Third", func(t *testing.T) {
 
 		if initMgr != nil {
 			cxt := context.Background()
@@ -207,7 +208,7 @@ func TestClusterTrackerClientGet(t *testing.T) {
 	})
 }
 func TestClusterTrackerClientList(t *testing.T) {
-	t.Run("List", func(t *testing.T) {
+	t.Run("five", func(t *testing.T) {
 		if initMgr != nil {
 			cxt := context.Background()
 			clientwt := newClientWithTimeout(initMgr.GetClient(), initTimeout)
