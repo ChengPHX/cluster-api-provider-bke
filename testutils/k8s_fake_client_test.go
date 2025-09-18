@@ -31,17 +31,13 @@ import (
 
 var initBkeCluster = &bkev1beta1.BKECluster{TypeMeta: metav1.TypeMeta{
 	Kind: "BKECluster", APIVersion: "bke.bocloud.com/v1beta1"},
-	ObjectMeta: metav1.ObjectMeta{
-		Name:      "test",
-		Namespace: "default",
-		UID:       "test",
-	},
+	ObjectMeta: metav1.ObjectMeta{Name: "test", Namespace: "default", UID: "test"},
 	Spec: confv1beta1.BKEClusterSpec{
 		ClusterConfig: &confv1beta1.BKEConfig{
 			Cluster: confv1beta1.Cluster{
 				ControlPlane: confv1beta1.ControlPlane{
 					Etcd: &confv1beta1.Etcd{
-						ServerCertSANs: []string{"1.1.1.1", "abc.com"},
+						ServerCertSANs: []string{"127.0.0.1", "abc.com"},
 					},
 					APIServer: &confv1beta1.APIServer{
 						CertSANs: []string{fmt.Sprintf("%s.%s.%s.%s", "2", "2", "2", "2"), "def.com"},

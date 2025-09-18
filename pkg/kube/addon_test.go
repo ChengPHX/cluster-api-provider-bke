@@ -315,36 +315,6 @@ func initListPodsFun(objMap map[string]interface{}) map[string]interface{} {
 			},
 		},
 	}
-	secrets := corev1.SecretList{
-		Items: []corev1.Secret{
-			{
-				ObjectMeta: v1.ObjectMeta{Name: "management-admin", Namespace: "kube-system"},
-				Data: map[string][]byte{
-					"token": []byte("ZXlKaGJHY2lPaUpTVXpJMU5pSXNJbXRwWkNJNkluZE9kMnBRUV" +
-						"RKa2JHWnJWMVJKUjJ4cFFVWjFOVFpXY2tGdExXUnJNVWxJUkV0bU1FbHllbGRw" +
-						"Y3pBaWZRLmV5SnBjM01pT2lKcmRXSmxjbTVsZEdWekwzTmxjblpwWTJWaFkyTn" +
-						"ZkVzUwSWl3aWEzVmlaWEp1WlhSbGN5NXBieTl6WlhKMmFXTmxZV05qYjNWdWRD" +
-						"OXVZVzFsYzNCaFkyVWlPaUpyZFdKbExYTjVjM1JsYlNJc0ltdDFZbVZ5Ym1WMF" +
-						"pYTXVhVzh2YzJWeWRtbGpaV0ZqWTI5MWJuUXZjMlZqY21WMExtNWhiV1VpT2lK" +
-						"dFlXNWhaMlZ0Wlc1MExXRmtiV2x1TFhSdmEyVnVMWEIzY1dweElpd2lhM1ZpWl" +
-						"hKdVpYUmxjeTVwYnk5elpYSjJhV05sWVdOamIzVnVkQzl6WlhKMmFXTmxMV0Zq" +
-						"WTI5MWJuUXVibUZ0WlNJNkltMWhibUZuWlcxbGJuUXRZV1J0YVc0aUxDSnJkV0" +
-						"psY201bGRHVnpMbWx2TDNObGNuWnBZMlZoWTJOdmRXNTBMM05sY25acFkyVXRZ" +
-						"V05qYjNWdWRDNTFhV1FpT2lJNU1qY3paVGRrTWkxaU0yVmlMVFJpTURBdFlXRT" +
-						"RPQzAzTmpJME1qUmtPVGRqTjJVaUxDSnpkV0lpT2lKemVYTjBaVzA2YzJWeWRt" +
-						"bGpaV0ZqWTI5MWJuUTZhM1ZpWlMxemVYTjBaVzA2YldGdVlXZGxiV1Z1ZEMxaF" +
-						"pHMXBiaUo5LklGTzBTTEliejl4WHZDT09oQzk0U0k1X3ZXWTJVZDFtMzlrb2NR" +
-						"OUktS1ZhY19EWGM0aWR2OTVEcE1kckh2S290dlZrU2o0WkxWS0Q4RXljaEQ3YV" +
-						"FLd1dxZXdsRkxMVTVaM2hDRzd4OWl6Yko5SGxnQkgyc1dQRW9BWFV1TF9NV2Q1" +
-						"UGIyQUVITGdTMklrcU8taUgwa1RpNDhDeV81b0V6b2lqS2V2dFNCdUdpMmlocT" +
-						"BLQldQWER1ZHUwWGtrQzJvZlZhZG9nN1VSa1VNa2xHVFRnX3NnUmI3b3FDRTVH" +
-						"T3FxY2R1dDVEWUxjRnhUbjB2TUtnbHFfMndrc3FxWE40V3NvaW5ORWJjRVlGYz" +
-						"loc1ZLVi1WdG5COTFkS3d4OTZ1eDF4bld5ZVpSRlFRY3I0d1VCV00wWVJsRkRF" +
-						"Vnh5QWExckEwX3d3ODV4dFMySHo3OEx2QQ=="),
-				},
-			},
-		},
-	}
 	objMap["/api/v1/namespaces/kube-system/pods/test"] = testPod
 	objMap["/api/v1/namespaces/kube-system/pods/etcd-localhost"] = pod
 	objMap["/api/v1/namespaces/kube-system/pods/kube-apiserver-node1"] = kubeApiserverNode1
@@ -354,7 +324,7 @@ func initListPodsFun(objMap map[string]interface{}) map[string]interface{} {
 	objMap["/api/v1/namespaces/kube-system/pods/kube-apiserver-localhost"] = kubeApiserverLocalhostPod
 
 	objMap["/api/v1/namespaces/kube-system/serviceaccounts"] = testSa
-	objMap["/api/v1/namespaces/kube-system/secrets"] = secrets
+
 	objMap["/apis/rbac.authorization.k8s.io/v1/clusterrolebindings"] = clusterrolebindings
 
 	objMap["/api/v1/namespaces/kube-system/pods"] = corev1.PodList{
@@ -403,7 +373,7 @@ func initGetSecretsFun(objMap map[string]interface{}) map[string]interface{} {
 	if objMap == nil {
 		objMap = map[string]interface{}{}
 	}
-	objMap["/api/v1/namespaces/kube-system/secrets/management-admin"] = &corev1.Secret{
+	secret := corev1.Secret{
 		ObjectMeta: v1.ObjectMeta{Name: "management-admin",
 			Namespace: "kube-system",
 		},
@@ -431,6 +401,9 @@ func initGetSecretsFun(objMap map[string]interface{}) map[string]interface{} {
 				"Vnh5QWExckEwX3d3ODV4dFMySHo3OEx2QQ=="),
 		},
 	}
+	objMap["/api/v1/namespaces/kube-system/secrets/management-admin"] = secret
+	objMap["/api/v1/namespaces/kube-system/secrets"] = corev1.SecretList{
+		Items: []corev1.Secret{secret}}
 	return objMap
 }
 

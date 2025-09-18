@@ -216,8 +216,7 @@ func initNodes() *corev1.Node {
 	return &corev1.Node{
 		ObjectMeta: v12.ObjectMeta{Name: "node1",
 			Labels: map[string]string{
-				corev1.LabelHostname:      "",
-				label.NodeRoleMasterLabel: "",
+				corev1.LabelHostname: "", label.NodeRoleMasterLabel: "",
 			},
 		},
 		Status: corev1.NodeStatus{

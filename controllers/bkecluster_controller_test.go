@@ -129,6 +129,7 @@ var initCommand = v1beta12.Command{
 var initMgr *testutils.BocloudFakeManager
 var initManager ctrl.Manager
 var initLog *zap.SugaredLogger
+var initBkeMachineReconciler BKEMachineReconciler
 
 func init() {
 	initLog = newLog()
@@ -143,6 +144,12 @@ func init() {
 	initManager, err = ctrl.NewManager(initMgr.GetConfig(), options)
 	if err != nil {
 		fmt.Println(err)
+	}
+
+	initBkeMachineReconciler = BKEMachineReconciler{
+		Client:   initMgr.GetClient(),
+		Recorder: initMgr.GetEventRecorderFor("bke-cluster"),
+		Scheme:   initMgr.GetScheme(),
 	}
 }
 func newLog() *zap.SugaredLogger {

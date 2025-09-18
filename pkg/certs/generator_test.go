@@ -86,7 +86,7 @@ func TestGenerateKubeconfig(t *testing.T) {
 		bkeinit.SetDefaultBKEConfig(&cfg)
 
 		generator := NewKubernetesCertGenerator(context.Background(), initClient, initBkeCluster)
-		generator.ConfigKubeConfig(net.JoinHostPort("3.3.3.3", "6443"))
+		generator.ConfigKubeConfig(net.JoinHostPort("127.0.0.1", "6443"))
 		if err := generator.LookUpOrGenerate(); err != nil {
 			t.Skip(err)
 		}

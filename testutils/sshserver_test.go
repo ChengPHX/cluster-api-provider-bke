@@ -22,7 +22,7 @@ import (
 	gossh "golang.org/x/crypto/ssh"
 )
 
-func TestUtilsSsh(t *testing.T) {
+func TestSsh(t *testing.T) {
 	t.Run("ssh", func(t *testing.T) {
 		initSshServer := StartTestSSHServer(initUser, initPassword)
 		defer initSshServer.Shutdown()

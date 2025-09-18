@@ -14,12 +14,12 @@
 package record
 
 import (
-	"testing"
 	"fmt"
+	"testing"
 
+	"github.com/pkg/errors"
 	bkev1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"github.com/pkg/errors"
 
 	metricsv1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/metrics"
 )

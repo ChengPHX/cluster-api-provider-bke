@@ -15,7 +15,7 @@ package phases
 
 import (
 	"testing"
-	
+
 	"gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 )
 

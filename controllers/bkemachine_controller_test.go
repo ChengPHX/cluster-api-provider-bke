@@ -32,7 +32,6 @@ import (
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/command"
 )
 
-var initBkeMachineReconciler BKEMachineReconciler
 var initMachine = v1beta12.Machine{
 	ObjectMeta: v12.ObjectMeta{
 		Name:      "bkemachine",
@@ -50,13 +49,6 @@ var initMachine = v1beta12.Machine{
 			ConfigRef: &corev1.ObjectReference{Name: initBkeCluster.Name}}},
 }
 
-func init() {
-	initBkeMachineReconciler = BKEMachineReconciler{
-		Client:   initMgr.GetClient(),
-		Recorder: initMgr.GetEventRecorderFor("bke-cluster"),
-		Scheme:   initMgr.GetScheme(),
-	}
-}
 func TestBKEMachineController(t *testing.T) {
 	t.Run("TestBKEMachineController", func(t *testing.T) {
 

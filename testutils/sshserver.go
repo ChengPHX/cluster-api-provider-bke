@@ -118,7 +118,10 @@ func findFreePort() int {
 	if err != nil {
 	}
 	defer listener.Close()
-	addr := listener.Addr().(*net.TCPAddr)
+	addr, ok := listener.Addr().(*net.TCPAddr)
+	if !ok {
+		fmt.Println(ok)
+	}
 
 	return addr.Port
 }

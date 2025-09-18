@@ -17,7 +17,7 @@ import (
 	"testing"
 
 	"k8s.io/apimachinery/pkg/runtime"
-	
+
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
 )

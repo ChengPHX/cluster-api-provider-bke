@@ -28,18 +28,17 @@ var initUe = event.UpdateEvent{
 	ObjectOld: &v1beta1.Command{Status: map[string]*v1beta1.CommandStatus{
 		"abc": initCs, "ef": initCs},
 	},
-	ObjectNew: &v1beta1.Command{
-		Spec: v1beta1.CommandSpec{
-			NodeSelector: &metav1.LabelSelector{
-				MatchLabels: map[string]string{
-					"asdf": "asdf",
-				},
-				MatchExpressions: []metav1.LabelSelectorRequirement{
-					{Key: ""},
-				},
+	ObjectNew: &v1beta1.Command{Spec: v1beta1.CommandSpec{
+		NodeSelector: &metav1.LabelSelector{
+			MatchLabels: map[string]string{
+				"asdf": "asdf",
 			},
-			NodeName: "test",
+			MatchExpressions: []metav1.LabelSelectorRequirement{
+				{Key: ""},
+			},
 		},
+		NodeName: "test",
+	},
 		Status: map[string]*v1beta1.CommandStatus{
 			"abc": initCs,
 			"ef":  initCs,
@@ -63,8 +62,7 @@ func TestPredicatesCommandUpdateFunc1(t *testing.T) {
 					"test": initCs,
 					"ef":   initCs,
 				},
-			},
-			ObjectNew: &v1beta1.Command{
+			}, ObjectNew: &v1beta1.Command{
 				Status: map[string]*v1beta1.CommandStatus{
 					"ef": initCs,
 				},
@@ -82,8 +80,7 @@ func TestPredicatesCommandUpdateFunc1(t *testing.T) {
 			ObjectNew: nilCommand,
 		})
 		initCp.UpdateFunc(event.UpdateEvent{
-			ObjectOld: nilCommand,
-			ObjectNew: &v1beta1.Command{
+			ObjectOld: nilCommand, ObjectNew: &v1beta1.Command{
 				Status: map[string]*v1beta1.CommandStatus{
 					"test": initCs,
 					"ef":   initCs,
@@ -130,11 +127,9 @@ func TestPredicatesCommandUpdateFunc3(t *testing.T) {
 		initUe = event.UpdateEvent{
 			ObjectOld: &v1beta1.Command{
 				Status: map[string]*v1beta1.CommandStatus{},
+			}, ObjectNew: &v1beta1.Command{Spec: v1beta1.CommandSpec{
+				NodeSelector: nil,
 			},
-			ObjectNew: &v1beta1.Command{
-				Spec: v1beta1.CommandSpec{
-					NodeSelector: nil,
-				},
 				Status: map[string]*v1beta1.CommandStatus{},
 			},
 		}
