@@ -1,119 +1,67 @@
+/*
+ *
+ * Copyright (c) 2025 Bocloud Technologies Co., Ltd.
+ * installer is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain n copy of Mulan PSL v2 at:
+ *          http://license.coscl.org.cn/MulanPSL2
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
+ *
+ */
 package remote
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"testing"
-	"time"
-
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
 )
 
-func TestRemoteSSHExec(t *testing.T) {
+func TestRemoteCli(t *testing.T) {
+	t.Run("RemoteCli", func(t *testing.T) {
 
-	host := &Host{
-		User:     "root",
-		Port:     "22",
-		Password: "Ccc51521!",
-		Address:  "172.28.100.206",
-	}
-
-	cmd := Command{
-		Cmds: []string{
-			"echo $(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/;s/^unknown$/amd64/')",
-		},
-	}
-
-	cli, err := NewRemoteClient(host)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	stdErrChan := make(chan CombineOut)
-	stdOutChan := make(chan CombineOut)
-
-	go func() {
-		for {
-			select {
-			case stdErr := <-stdErrChan:
-				t.Logf("stdErr: %s", stdErr)
-			case stdOut := <-stdOutChan:
-				t.Logf("stdOut: %s", stdOut)
-			default:
-				// do nothing
+		f := filepath.Join(os.TempDir(), "1")
+		if _, err := os.Stat(f); os.IsNotExist(err) {
+			if err = os.WriteFile(f, []byte(""), 0664); err != nil { // 0664 文件权限
+				t.Log(err)
 			}
 		}
-	}()
 
-	cli.Exec(context.Background(), cmd, stdErrChan, stdOutChan)
-}
-
-func TestMultiCli(t *testing.T) {
-	commands1 := Command{
-		Cmds: []string{
-			"sleep 2",
-			"echo $(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/;s/^unknown$/amd64/')",
-			"echo abc",
-		},
-	}
-
-	commands2 := Command{
-		Cmds: []string{
-			"sleep 5",
-			"sleep 10",
-		},
-	}
-
-	hosts := []Host{
-		{
-			User:     "root",
-			Address:  "172.28.100.206",
-			Port:     "22",
-			Password: "Ccc51521!",
-		},
-		{
-			User:     "root",
-			Address:  "172.28.100.220",
-			Port:     "22",
-			Password: "Ccc51521!",
-		},
-	}
-
-	ctx, cancel := context.WithCancel(context.Background())
-
-	multiCli := NewMultiCli(ctx)
-	errs := multiCli.RegisterHosts(hosts)
-	for _, err := range errs {
-		log.Errorf("failed to register hosts: %v", err)
-	}
-
-	go func() {
-		log.Infof("start")
-		<-time.After(8 * time.Second)
-		log.Infof("cancel")
-		cancel()
-	}()
-
-	stdErrs, stdOuts := multiCli.Run(commands1)
-	for _, err := range stdErrs.Out() {
-		for _, line := range err {
-			log.Error(line)
+		if _, err := NewRemoteClient(&Host{}); err != nil {
+			t.Log(err)
 		}
-	}
-	for _, outs := range stdOuts.Out() {
-		for _, line := range outs {
-			log.Info(line)
+		if _, err := NewRemoteClient(&Host{User: "aa", Address: "127.0.0.2", Port: "1122"}); err != nil {
+			t.Log(err)
 		}
-	}
 
-	stdErrs, stdOuts = multiCli.Run(commands2)
-	for _, err := range stdErrs.Out() {
-		for _, line := range err {
-			log.Error(line)
+		rclient, err := NewRemoteClient(&initHost)
+		if err != nil {
+			t.Log(err)
 		}
-	}
-	for _, outs := range stdOuts.Out() {
-		for _, line := range outs {
-			log.Info(line)
+		stdErrChan := make(chan CombineOut)
+		stdOutChan := make(chan CombineOut)
+
+		rclient.Exec(context.Background(), Command{
+			Cmds: Commands{
+				"echo",
+			},
+			FileUp: []File{
+				{
+					Src: filepath.Join(os.TempDir(), "1"),
+					Dst: os.TempDir(),
+				},
+			},
+		}, stdErrChan, stdOutChan)
+
+		if err := rclient.CloseRemoteCli(); err != nil {
+			t.Log(err)
 		}
-	}
+		if err := rclient.CloseRemoteCli(); err != nil {
+			t.Log(err)
+		}
+
+	})
 }

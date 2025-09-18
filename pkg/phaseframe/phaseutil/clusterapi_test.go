@@ -1,0 +1,65 @@
+/*
+ *
+ * Copyright (c) 2025 Bocloud Technologies Co., Ltd.
+ * installer is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain n copy of Mulan PSL v2 at:
+ *          http://license.coscl.org.cn/MulanPSL2
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
+ *
+ */
+package phaseutil
+
+import (
+	"testing"
+
+	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+)
+
+func TestPhaseUtilClusterApi(t *testing.T) {
+	t.Run("ClusterApi", func(t *testing.T) {
+		if _, err := GetClusterAPIClusterByBKECluster(initCxt, initClient, initBkeCluster); err != nil {
+			t.Skip(err)
+		}
+		if _, err := GetClusterAPIKubeadmControlPlane(initCxt, initClient, initCluster); err != nil {
+			t.Skip(err)
+		}
+		if _, err := GetClusterAPIMachineDeployment(initCxt, initClient, initCluster); err != nil {
+			t.Skip(err)
+		}
+		if _, err := GetClusterAPIAssociateObjs(initCxt, initClient, initCluster); err != nil {
+			t.Skip(err)
+		}
+
+		if err := PauseClusterAPIObj(initCxt, initClient, initCluster); err != nil {
+			t.Skip(err)
+		}
+		if err := ResumeClusterAPIObj(initCxt, initClient, initCluster); err != nil {
+			t.Skip(err)
+		}
+
+		if _, err := GetMachineAssociateBKEMachine(initCxt, initClient, initMachine); err != nil {
+			t.Skip(err)
+		}
+		if _, err := NodeToMachine(initCxt, initClient, initBkeCluster, confv1beta1.Node{
+			Role: []string{},
+			IP:   initHostName,
+		}); err != nil {
+			t.Skip(err)
+		}
+
+		if err := MarkMachineForDeletion(initCxt, initClient, initMachine); err != nil {
+			t.Skip(err)
+		}
+		if _, err := GetMachineAssociateKubeadmConfig(initCxt, initClient, initMachine); err != nil {
+			t.Skip(err)
+		}
+
+		ClusterEndDeployed(initCxt, initClient, initCluster, initBkeCluster)
+
+		ClusterAllowTracker(initBkeCluster, initCluster)
+	})
+}

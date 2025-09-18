@@ -25,6 +25,11 @@ func CreateScriptsConfigMaps(c client.Client) error {
 	scripts := map[string]string{}
 
 	err := filepath.Walk(constant.K8sScriptsDir, func(path string, info os.FileInfo, err error) error {
+
+		// 在单元测试时，无权限创建constant.K8sScriptsDir，这是err != nil
+		if err != nil {
+			return err
+		}
 		// skip dir
 		if info.IsDir() {
 			return nil

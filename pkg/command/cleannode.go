@@ -41,7 +41,7 @@ func (r *Reset) New() error {
 
 	var scope string
 	if r.DeepRestore {
-		scope = fmt.Sprintf("scope=cert,manifests,kubelet,container,containerRuntime,extra")
+		scope = fmt.Sprintf("scope=cert,manifests,kubelet,container,containerRuntime,source,extra")
 	} else {
 		scope = fmt.Sprintf("scope=cert,manifests,kubelet,container,extra")
 	}

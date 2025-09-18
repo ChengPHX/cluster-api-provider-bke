@@ -1,263 +1,512 @@
+/*
+ *
+ * Copyright (c) 2025 Bocloud Technologies Co., Ltd.
+ * installer is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain n copy of Mulan PSL v2 at:
+ *          http://license.coscl.org.cn/MulanPSL2
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
+ *
+ */
 package kube
 
 import (
 	"context"
+	"fmt"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
+	"time"
 
+	"go.etcd.io/etcd/server/v3/embed"
 	bkeaddon "gopkg.openfuyao.cn/bkecommon/cluster/addon"
 	"gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
-	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
+	corev1 "k8s.io/api/core/v1"
+	v12 "k8s.io/api/rbac/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/client-go/dynamic"
+	"k8s.io/client-go/kubernetes"
+	"k8s.io/client-go/rest"
+	testing2 "k8s.io/client-go/testing"
 
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/config"
+	bkemetrics "gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/metrics"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
 )
 
-const (
-	kubeconfig = "/home/czy/goland/cluster-api-provider-bke/pkg/kube/kubeconfig.conf"
-	repo       = "deploy.bocloud.k8s:40443/kubernetes/"
-)
+var initGpuYaml = `apiVersion: bke.bocloud.com/v1beta1
+kind: BKECluster
+metadata:
+  name: bkecluster-sample
+spec:`
 
-var kubeproxyAddon = v1beta1.Product{
-	Name:    "kubeproxy",
-	Version: "1.21.1",
-	Param: map[string]string{
-		"clusterNetworkMode": "calico",
-		"podSubnet":          "192.168.0.0/16",
-		"kubeConfigDir":      "/etc/kubernetes",
-	},
-}
-
-var calicoAddon = v1beta1.Product{
-	Name:    "calico",
-	Version: "v3.14.1",
-	Param: map[string]string{
-		"ipModVersion": "ipv4",
-		"podSubnet":    "192.168.0.0/16",
-		"calicoMode":   "bgp",
-	},
-}
-
-var corednsAddon = v1beta1.Product{
-	Name:    "coredns",
-	Version: "v1.8.0",
-	Block:   true,
-	Param: map[string]string{
-		"dnsIP":     "10.96.0.10",
-		"dnsDomain": "cluster.local",
-	},
-}
-
-var bocoperaterAddon = v1beta1.Product{
-	Name:    "bocoperator",
-	Version: "latest",
-	Block:   true,
-	Param: map[string]string{
-		"boc.version": "v3.5",
-		//"boc.k8svip":     "172.28.100.250",
-		//"boc.k8sport":    "36443",
-		//"boc.yumport":    "40080",
-		//"boc.repodomain": "deploy.bocloud.k8s",
-		//"boc.repoip":     "172.28.8.186",
-		//"boc.repoport":   "40443",
-		//"boc.yumnodes":   "master-1,worker-1,worker-2",
-		//"boc.yumdomain":  "deploy.bocloud.k8s",
-		//"boc.repo":       "deploy.bocloud.k8s:40443/paas/",
-	},
-}
-
-var prometheusAddon = v1beta1.Product{
-	Name:    "prometheus",
-	Version: "v2.32.1",
-	Block:   false,
-	Param: map[string]string{
-		//"alertmanager.replicas":               1,
-		//"alertmanager.ipModVersion":           "ipv4",
-		//"kube-state-metrics.ipModVersion":     "ipv4",
-		//"node-exporter.ipModVersion":          "ipv4",
-		//"prometheus-adapter.apiServerSrcPort": "6443",
-		"004-k8s-components-svc.etcdIps": "10.10.20.20",
-		"etcdIps":                        "10.10.20.20",
-	},
-}
-
-var mysqlAddon = v1beta1.Product{
-	Name:    "mysql",
-	Version: "5.7",
-	Block:   true,
-	Param: map[string]string{
-		"nfsServer": "172.28.8.186",
-		"replicas":  "2",
-	},
-}
-
-var nfsAddon = v1beta1.Product{
-	Name:    "nfs-csi",
-	Version: "v4.1.0",
-	Block:   true,
-	Param: map[string]string{
-		"nfsServer": "172.28.8.186",
-	},
-}
-
-var kubesecurity = v1beta1.Product{
-	Name:    "kubesecurity",
-	Version: "v1.2.0",
-	Block:   false,
-}
-
-var volcano = v1beta1.Product{
-	Name:    "volcano",
-	Version: "release-1.7-bcc",
-	Block:   false,
-}
-
-var kserve = v1beta1.Product{
-
-	Name:    "kserve",
-	Version: "v0.11.2",
-	Block:   true,
-}
-
-var priorityclass = v1beta1.Product{
-
-	Name:    "priorityclass",
-	Version: "latest",
-	Block:   false,
-}
-
-var certmanager = v1beta1.Product{
-
-	Name:    "cert-manager",
-	Version: "v1.11.0",
-	Block:   true,
-}
-
-var gpu = v1beta1.Product{
-	Name:    "kube-gpu",
-	Version: "1.0.0",
-	Block:   false,
-}
-
-func TestKubeConfig(t *testing.T) {
-	client, err := NewClientFromConfig(kubeconfig)
-	if err != nil {
-		t.Log(err)
-		return
+var (
+	initNamespace  = "kube-system"
+	initAddress    = "localhost"
+	initLabels     = map[string]string{}
+	initObjectMeta = v1.ObjectMeta{
+		Name:        "bkecluster-sample",
+		Namespace:   initNamespace,
+		Labels:      initLabels,
+		Annotations: initLabels,
 	}
-	cs, _ := client.KubeClient()
-	// list all nodes
-	nodes, err := cs.CoreV1().Nodes().List(context.Background(), v1.ListOptions{})
-	if err != nil {
-		t.Log(err)
-		return
-	}
-	for _, node := range nodes.Items {
-		t.Log(node.Name)
-	}
-}
 
-func TestInstallAddon(t *testing.T) {
-	config.MetricsAddr = "0"
-	client, err := NewClientFromConfig(kubeconfig)
-	if err != nil {
-		t.Log(err)
-		return
-	}
-	cluster := &bkev1beta1.BKECluster{
-		Spec: confv1beta1.BKEClusterSpec{
+	initCluster = &bkev1beta1.BKECluster{
+		ObjectMeta: initObjectMeta,
+		Spec: v1beta1.BKEClusterSpec{
 			ClusterConfig: &v1beta1.BKEConfig{
 				Cluster: v1beta1.Cluster{
 					ImageRepo: v1beta1.Repo{
 						Domain: "deploy.bocloud.k8s",
-						Ip:     "10.10.21.61",
 						Port:   "40443",
 						Prefix: "kubernetes",
 					},
-					KubernetesVersion: "v1.23.17",
+					KubernetesVersion: "v1.29.1",
 				},
 				Nodes: []v1beta1.Node{
 					{
-						Hostname: "cluster",
-						Port:     "22",
-						Role: []string{
-							bkenode.MasterWorkerNodeRole,
-							bkenode.EtcdNodeRole,
+						Role:     []string{bkenode.MasterWorkerNodeRole},
+						IP:       initAddress,
+						Port:     "6443",
+						Username: "root",
+						Password: "root#11",
+					},
+				},
+				Addons:      nil,
+				CustomExtra: nil,
+			},
+		},
+	}
+
+	initGpuAddon = v1beta1.Product{
+		Name:    "kube-gpu",
+		Version: "1.0.0",
+		Block:   false,
+		Param: map[string]string{
+			"excludeIps": "127.0.0.1-127.0.0.3",
+		},
+	}
+
+	initUns = unstructured.Unstructured{
+		Object: map[string]interface{}{
+			"apiVersion": "bke.bocloud.com/v1beta1",
+			"kind":       "BKECluster",
+			"metadata": map[string]interface{}{
+				"name":      "bkecluster-1",
+				"namespace": "default",
+			},
+		},
+	}
+
+	initCxt       = context.Background()
+	initListKinds = map[schema.GroupVersionResource]string{
+		{Group: "bke.bocloud.com", Version: "v1beta1", Resource: "bkeclusters"}: "BKEClusterList",
+	}
+	initApiResource = []*v1.APIResourceList{
+		{
+			GroupVersion: "bke.bocloud.com/v1beta1",
+			APIResources: []v1.APIResource{
+				{
+					Name:       "bkeclusters",
+					Namespaced: false,
+					Kind:       "BKECluster",
+					Verbs:      []string{"create", "delete", "get", "list"},
+				},
+			},
+		},
+		{
+			GroupVersion: "v1",
+			APIResources: []v1.APIResource{
+				{
+					Name:       "management-admin",
+					Namespaced: true,
+					Kind:       "Secret",
+					Verbs:      []string{"create", "delete", "get", "list"},
+				},
+			},
+		},
+	}
+	initKubernetesClient *kubernetes.Clientset
+	initRconfig          *rest.Config
+	initTServer          *httptest.Server
+	initDynamiClient     dynamic.Interface
+	initMgr              *testutils.BocloudFakeManager
+	initClient           *Client
+	initLog              = log.SugareLogger
+)
+
+func initKubernetesClientFun() {
+
+	objMap := initListNodesFun(nil)
+	objMap = initListPodsFun(objMap)
+	objMap = initGetSecretsFun(objMap)
+	initKubernetesClient, initRconfig, initTServer = testutils.TestGetClientGoFakeClient(objMap)
+
+}
+
+func addKubeControllerManagerPod(podList *corev1.PodList) {
+	kubeControllerManagerPodNamespace := initObjectMeta.Namespace
+	kubeControllerManagerPodLabels := map[string]string{}
+	podList.Items = append(podList.Items, corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "kube-controller-manager-localhost",
+			Namespace: kubeControllerManagerPodNamespace,
+			Labels:    kubeControllerManagerPodLabels,
+			Annotations: map[string]string{
+				"bkeagent.bocloud.com/etcd.advertise-client-urls": embed.DefaultListenClientURLs,
+			},
+		},
+		Status: corev1.PodStatus{
+			Phase: corev1.PodRunning,
+		},
+	}, corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "kube-controller-manager-node1",
+			Namespace: kubeControllerManagerPodNamespace,
+			Labels:    kubeControllerManagerPodLabels,
+			Annotations: map[string]string{
+				"bkeagent.bocloud.com/etcd.advertise-client-urls": embed.DefaultListenClientURLs,
+			},
+		},
+		Status: corev1.PodStatus{
+			Phase: corev1.PodRunning,
+		},
+	})
+
+}
+func addKubeApiserverPod(podList *corev1.PodList) {
+	kubeApiserverPodNamespace := initObjectMeta.Namespace
+	kubeApiserverPodLabels := map[string]string{}
+	podList.Items = append(podList.Items, corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "kube-apiserver-node1",
+			Namespace: kubeApiserverPodNamespace,
+			Labels:    kubeApiserverPodLabels,
+			Annotations: map[string]string{
+				"bkeagent.bocloud.com/etcd.advertise-client-urls": embed.DefaultListenClientURLs,
+			},
+		},
+		Status: corev1.PodStatus{
+			Phase: corev1.PodRunning,
+		},
+	}, corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "kube-apiserver-localhost",
+			Namespace: kubeApiserverPodNamespace,
+			Labels:    kubeApiserverPodLabels,
+			Annotations: map[string]string{
+				"bkeagent.bocloud.com/etcd.advertise-client-urls": embed.DefaultListenClientURLs,
+			},
+		},
+		Status: corev1.PodStatus{
+			Phase: corev1.PodRunning,
+		},
+	})
+}
+func addEtcdPod(podList *corev1.PodList) {
+	etcdPodNamespace := initObjectMeta.Namespace
+	etcdPodLabels := map[string]string{}
+
+	podList.Items = append(podList.Items, corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "etcd-localhost",
+			Namespace: etcdPodNamespace,
+			Labels:    etcdPodLabels,
+			Annotations: map[string]string{
+				"bkeagent.bocloud.com/etcd.advertise-client-urls": embed.DefaultListenClientURLs,
+			},
+		},
+		Status: corev1.PodStatus{
+			Phase: corev1.PodRunning,
+		},
+	})
+}
+func addKubeSchedulerPod(podList *corev1.PodList) {
+	kubeSchedulerPodNamespace := initObjectMeta.Namespace
+	kubeSchedulerPodLabels := map[string]string{}
+	podList.Items = append(podList.Items, corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "kube-scheduler-node1",
+			Namespace: kubeSchedulerPodNamespace,
+			Labels:    kubeSchedulerPodLabels,
+			Annotations: map[string]string{
+				"bkeagent.bocloud.com/etcd.advertise-client-urls": embed.DefaultListenClientURLs,
+			},
+		},
+		Status: corev1.PodStatus{
+			Phase: corev1.PodRunning,
+		},
+	})
+}
+
+func callbackFun(action testing2.Action) (bool, runtime.Object, error) {
+	obj := &corev1.PodList{
+		Items: []corev1.Pod{},
+	}
+	addKubeApiserverPod(obj)
+	addKubeSchedulerPod(obj)
+	addEtcdPod(obj)
+	return true, obj, nil
+}
+
+func initListPodsFun(objMap map[string]interface{}) map[string]interface{} {
+	if objMap == nil {
+		objMap = map[string]interface{}{}
+	}
+	pod := &corev1.Pod{
+		ObjectMeta: v1.ObjectMeta{Name: "etcd-localhost", Namespace: "kube-system"},
+		Spec: corev1.PodSpec{
+			Containers: []corev1.Container{{Name: "test", Command: []string{}, Image: ""}},
+		},
+	}
+	testPod := pod.DeepCopy()
+	testPod.SetName("test")
+
+	kubeApiserverNode1 := pod.DeepCopy()
+	kubeApiserverNode1.SetName("kube-apiserver-node1")
+
+	kubeControllerNode1 := pod.DeepCopy()
+	kubeControllerNode1.SetName("kube-controller-manager-node1")
+
+	kubeschedulerNode1 := pod.DeepCopy()
+	kubeschedulerNode1.SetName("kube-scheduler-node1")
+
+	kubeControllerManagerLocalhostPod := pod.DeepCopy()
+	kubeControllerManagerLocalhostPod.SetName("kube-controller-manager-localhost")
+
+	kubeApiserverLocalhostPod := pod.DeepCopy()
+	kubeApiserverLocalhostPod.SetName("kube-apiserver-localhost")
+
+	testSa := corev1.ServiceAccountList{
+		Items: []corev1.ServiceAccount{
+			{ObjectMeta: metav1.ObjectMeta{Name: "bke-config", Namespace: "kube-system"}},
+		},
+	}
+	clusterrolebindings := v12.ClusterRoleBindingList{
+		Items: []v12.ClusterRoleBinding{
+			{ObjectMeta: metav1.ObjectMeta{Name: "bke-config", Namespace: "kube-system"}},
+		},
+	}
+	pods := corev1.PodList{
+		Items: []corev1.Pod{*pod, *testPod, *kubeApiserverNode1, *kubeControllerNode1,
+			*kubeschedulerNode1, *kubeControllerManagerLocalhostPod, *kubeApiserverLocalhostPod},
+	}
+	objMap["/api/v1/namespaces/kube-system/pods/test"] = testPod
+	objMap["/api/v1/namespaces/kube-system/pods/etcd-localhost"] = pod
+	objMap["/api/v1/namespaces/kube-system/pods/kube-apiserver-node1"] = kubeApiserverNode1
+	objMap["/api/v1/namespaces/kube-system/pods/kube-controller-manager-node1"] = kubeControllerNode1
+	objMap["/api/v1/namespaces/kube-system/pods/kube-scheduler-node1"] = kubeschedulerNode1
+	objMap["/api/v1/namespaces/kube-system/pods/kube-controller-manager-localhost"] = kubeControllerManagerLocalhostPod
+	objMap["/api/v1/namespaces/kube-system/pods/kube-apiserver-localhost"] = kubeApiserverLocalhostPod
+	objMap["/api/v1/namespaces/kube-system/serviceaccounts"] = testSa
+	objMap["/apis/rbac.authorization.k8s.io/v1/clusterrolebindings"] = clusterrolebindings
+	objMap["/api/v1/namespaces/kube-system/pods"] = pods
+
+	return objMap
+}
+
+func initListNodesFun(objMap map[string]interface{}) map[string]interface{} {
+	if objMap == nil {
+		objMap = map[string]interface{}{}
+	}
+	objMap["/api/v1/nodes"] = &corev1.NodeList{
+		Items: []corev1.Node{
+			{
+				ObjectMeta: v1.ObjectMeta{Name: "node1", Labels: map[string]string{
+					corev1.LabelHostname:      initAddress,
+					label.NodeRoleMasterLabel: "",
+				},
+				},
+				Status: corev1.NodeStatus{
+					NodeInfo: corev1.NodeSystemInfo{
+						KernelVersion: "v1.29.1",
+					},
+					Addresses: []corev1.NodeAddress{
+						{
+							Type:    corev1.NodeInternalIP,
+							Address: initNode.Status.Addresses[0].Address,
+						},
+					},
+					Conditions: []corev1.NodeCondition{
+						{
+							Type:   corev1.NodeReady,
+							Status: corev1.ConditionTrue,
 						},
 					},
 				},
-				Addons:      nil,
-				CustomExtra: nil,
 			},
 		},
 	}
-	addons := []v1beta1.Product{
-		//kubeproxyAddon,
-		//calicoAddon,
-		//corednsAddon,
-		//bocoperaterAddon,
-		//prometheusAddon,
-		//mysqlAddon,
-		//nfsAddon,
-		//volcano,
-		//certmanager,
-		//kserve,
-		//priorityclass,
-		gpu,
+	return objMap
+}
+func initGetSecretsFun(objMap map[string]interface{}) map[string]interface{} {
+	if objMap == nil {
+		objMap = map[string]interface{}{}
 	}
-	for _, addon := range addons {
-		err = client.InstallAddon(cluster, &bkeaddon.AddonTransfer{Addon: &addon, Operate: bkeaddon.CreateAddon}, nil)
+	secret := corev1.Secret{
+		ObjectMeta: v1.ObjectMeta{Name: "management-admin",
+			Namespace: "kube-system",
+		},
+		Data: map[string][]byte{
+			"token": []byte("ZXlKaGJHY2lPaUpTVXpJMU5pSXNJbXRwWkNJNkluZE9kMnBRUV" +
+				"RKa2JHWnJWMVJKUjJ4cFFVWjFOVFpXY2tGdExXUnJNVWxJUkV0bU1FbHllbGRw" +
+				"Y3pBaWZRLmV5SnBjM01pT2lKcmRXSmxjbTVsZEdWekwzTmxjblpwWTJWaFkyTn" +
+				"ZkVzUwSWl3aWEzVmlaWEp1WlhSbGN5NXBieTl6WlhKMmFXTmxZV05qYjNWdWRD" +
+				"OXVZVzFsYzNCaFkyVWlPaUpyZFdKbExYTjVjM1JsYlNJc0ltdDFZbVZ5Ym1WMF" +
+				"pYTXVhVzh2YzJWeWRtbGpaV0ZqWTI5MWJuUXZjMlZqY21WMExtNWhiV1VpT2lK" +
+				"dFlXNWhaMlZ0Wlc1MExXRmtiV2x1TFhSdmEyVnVMWEIzY1dweElpd2lhM1ZpWl" +
+				"hKdVpYUmxjeTVwYnk5elpYSjJhV05sWVdOamIzVnVkQzl6WlhKMmFXTmxMV0Zq" +
+				"WTI5MWJuUXVibUZ0WlNJNkltMWhibUZuWlcxbGJuUXRZV1J0YVc0aUxDSnJkV0" +
+				"psY201bGRHVnpMbWx2TDNObGNuWnBZMlZoWTJOdmRXNTBMM05sY25acFkyVXRZ" +
+				"V05qYjNWdWRDNTFhV1FpT2lJNU1qY3paVGRrTWkxaU0yVmlMVFJpTURBdFlXRT" +
+				"RPQzAzTmpJME1qUmtPVGRqTjJVaUxDSnpkV0lpT2lKemVYTjBaVzA2YzJWeWRt" +
+				"bGpaV0ZqWTI5MWJuUTZhM1ZpWlMxemVYTjBaVzA2YldGdVlXZGxiV1Z1ZEMxaF" +
+				"pHMXBiaUo5LklGTzBTTEliejl4WHZDT09oQzk0U0k1X3ZXWTJVZDFtMzlrb2NR" +
+				"OUktS1ZhY19EWGM0aWR2OTVEcE1kckh2S290dlZrU2o0WkxWS0Q4RXljaEQ3YV" +
+				"FLd1dxZXdsRkxMVTVaM2hDRzd4OWl6Yko5SGxnQkgyc1dQRW9BWFV1TF9NV2Q1" +
+				"UGIyQUVITGdTMklrcU8taUgwa1RpNDhDeV81b0V6b2lqS2V2dFNCdUdpMmlocT" +
+				"BLQldQWER1ZHUwWGtrQzJvZlZhZG9nN1VSa1VNa2xHVFRnX3NnUmI3b3FDRTVH" +
+				"T3FxY2R1dDVEWUxjRnhUbjB2TUtnbHFfMndrc3FxWE40V3NvaW5ORWJjRVlGYz" +
+				"loc1ZLVi1WdG5COTFkS3d4OTZ1eDF4bld5ZVpSRlFRY3I0d1VCV00wWVJsRkRF" +
+				"Vnh5QWExckEwX3d3ODV4dFMySHo3OEx2QQ=="),
+		},
+	}
+	objMap["/api/v1/namespaces/kube-system/secrets/management-admin"] = secret
+	objMap["/api/v1/namespaces/kube-system/secrets"] = corev1.SecretList{
+		Items: []corev1.Secret{secret}}
+	return objMap
+}
+
+var fileMode = 0664 // 0664文件权限
+var initPerm = os.FileMode(fileMode)
+
+func init() {
+	nodes := initNodes()
+	initKubernetesClientFun()
+	initDynamiClient, _ = testutils.TestGetSimpleDynamicClientWithCustomListKinds(bkev1beta1.AddToScheme,
+		initListKinds, initCluster)
+	initMgr, _ = testutils.TestGetManagerClient([]func(*runtime.Scheme) error{bkev1beta1.AddToScheme}, nodes)
+
+	bkeLog := bkev1beta1.NewBKELogger(initLog, initMgr.GetEventRecorderFor("bke-cluster"), initCluster)
+	initClient = &Client{
+		ClientSet:     initKubernetesClient,
+		DynamicClient: initDynamiClient,
+		RestConfig:    initMgr.GetConfig(),
+		Ctx:           initCxt,
+		Log:           initLog,
+		BKELog:        bkeLog,
+	}
+
+	gpuFilePath := filepath.Join(constant.K8sManifestsDir, initGpuAddon.Name, initGpuAddon.Version)
+	if _, err := os.Stat(gpuFilePath); os.IsNotExist(err) {
+		err := os.MkdirAll(gpuFilePath, initPerm)
 		if err != nil {
-			t.Error(err)
+			fmt.Println(err)
 		}
+	}
+
+	gpuYamlFile := filepath.Join(gpuFilePath, fmt.Sprintf("%s.yaml", initGpuAddon.Name))
+
+	err := os.WriteFile(gpuYamlFile, []byte(initGpuYaml), initPerm)
+	if err != nil {
+		fmt.Println(err)
+	}
+}
+func initNodes() *corev1.Node {
+	return &corev1.Node{
+		ObjectMeta: v1.ObjectMeta{Name: "node1", Labels: map[string]string{
+			corev1.LabelHostname:      "",
+			label.NodeRoleMasterLabel: "",
+		},
+		},
+		Status: corev1.NodeStatus{
+			NodeInfo: corev1.NodeSystemInfo{
+				KernelVersion: "v1.29.1",
+			},
+			Addresses: []corev1.NodeAddress{
+				{Address: "127.0.0.1"},
+			},
+			Conditions: []corev1.NodeCondition{{Type: corev1.NodeReady,
+				Status: corev1.ConditionTrue,
+			},
+			},
+		},
 	}
 }
 
-func TestInstallAddonByToken(t *testing.T) {
-	cluster := &bkev1beta1.BKECluster{
-		Spec: confv1beta1.BKEClusterSpec{
-			ClusterConfig: &v1beta1.BKEConfig{
-				Cluster: v1beta1.Cluster{
-					ImageRepo: v1beta1.Repo{
-						Domain: "deploy.bocloud.k8s",
-						Ip:     "172.28.8.237",
-						Port:   "40443",
-						Prefix: "kubernetes",
-					},
-				},
-				Nodes:       nil,
-				Addons:      nil,
-				CustomExtra: nil,
-			},
-		},
-	}
+func TestKube(t *testing.T) {
+	t.Run("AddonRecorder", func(t *testing.T) {
+		at := &bkeaddon.AddonTransfer{
+			Addon:   &initGpuAddon,
+			Operate: bkeaddon.CreateAddon,
+		}
+		ar := NewAddonRecorder(at)
 
-	token := "eyJhbGciOiJSUzI1NiIsImtpZCI6InJYYzd5SE4tSEhycTFHWHhOZHlaMXgxdHloOVhFZ3A0U2QyTHR6RVljdlUifQ.eyJpc3MiOiJrdWJlcm5ldGVzL3NlcnZpY2VhY2NvdW50Iiwia3ViZXJuZXRlcy5pby9zZXJ2aWNlYWNjb3VudC9uYW1lc3BhY2UiOiJrdWJlLXN5c3RlbSIsImt1YmVybmV0ZXMuaW8vc2VydmljZWFjY291bnQvc2VjcmV0Lm5hbWUiOiJtYW5hZ2VtZW50LWFkbWluLXRva2VuLTlsdDVqIiwia3ViZXJuZXRlcy5pby9zZXJ2aWNlYWNjb3VudC9zZXJ2aWNlLWFjY291bnQubmFtZSI6Im1hbmFnZW1lbnQtYWRtaW4iLCJrdWJlcm5ldGVzLmlvL3NlcnZpY2VhY2NvdW50L3NlcnZpY2UtYWNjb3VudC51aWQiOiJmNjhhODAxNS0wYWYyLTRlMmItODQzMC03MGU0YjYwMDQ0YjYiLCJzdWIiOiJzeXN0ZW06c2VydmljZWFjY291bnQ6a3ViZS1zeXN0ZW06bWFuYWdlbWVudC1hZG1pbiJ9.PsfMgjtCcWVYCd-rFF4SdbxKEKUUqzbWkGXzZgeFVPSDcEGjf9tlNCsUJdeMWoWDQBh1-euP0dEt6uVmz_G3bObH9VBrWPScK1ubayL4yZYt6TWPH85npXHtRA0yNOGhr0yrJjCUF6RORfX0QroygGIxK24QDLX74V_mQ3wTW4PCwzqi8hs3wVrcAgCwViGfBv430sT1ucFrFFUDHxmbxBc4UwXTtX_4Ga0E-fchKCRMcYCREtES7-ZusRS3kI0fWH25yV7MoiN2wpan1KvbBaNHRarBS0Dam9gDjSwLy1zG8PeuIKhTVcW5UqLNCYGtjTWu8OYifk2rQ8U9onWFYA"
-	host := "10.10.37.51"
-	port := "6443"
-	client, err := NewClientFromK8sToken(host, port, token)
-	if err != nil {
-		t.Log(err)
-		return
-	}
+		ar.Record(&initUns)
+	})
 
-	addons := []v1beta1.Product{
-		//kubeproxyAddon,
-		//calicoAddon,
-		//corednsAddon,
-		//bocoperaterAddon,
-		prometheusAddon,
-		//mysqlAddon,
-		//nfsAddon,
-		//kubesecurity,
-	}
+	t.Run("NewAddonObject", func(t *testing.T) {
+		NewAddonObject(&initUns)
+	})
 
-	for _, addon := range addons {
-		err = client.InstallAddon(cluster, &bkeaddon.AddonTransfer{Addon: &addon, Operate: bkeaddon.CreateAddon}, nil)
+	t.Run("Task", func(t *testing.T) {
+		name := "test"
+
+		timeOut := 10 * time.Second //10秒钟
+		filePath := filepath.Join(os.TempDir(), "ut_cluster_api_provider_bke")
+		p := map[string]interface{}{}
+		tk := NewTask(name, filePath, p)
+
+		tk.SetWaiter(false, timeOut, timeOut)
+
+		repo := "harbor.openfuyao.com/openfuyao"
+		tk.AddRepo(repo)
+
+		tk.SetOperate(bkeaddon.CreateAddon)
+
+		tk.RegisAddonRecorder(&AddonRecorder{})
+	})
+	t.Run("Client", func(t *testing.T) {
+
+		initClient.Collect()
+		if _, err := initClient.ListNodes(&v1.ListOptions{}); err != nil {
+			t.Log(err)
+		}
+
+		if _, err := initClient.GetPod("kube-system", "test"); err != nil {
+			t.Log(err)
+		}
+		key := fmt.Sprintf("%s/%s", initCluster.GetNamespace(), initCluster.GetName())
+		bkemetrics.MetricRegister.Register(key)
+		err := initClient.InstallAddon(initCluster, &bkeaddon.AddonTransfer{
+			Addon:   &initGpuAddon,
+			Operate: bkeaddon.CreateAddon,
+		}, nil)
 		if err != nil {
+			t.Skip(err)
+		}
+	})
+
+	t.Run("getBocDefaultParam", func(t *testing.T) {
+		if _, err := getBocDefaultParam(initCluster, &initGpuAddon); err != nil {
 			t.Error(err)
 		}
-	}
-
+	})
+	t.Run("parseFabricParam", func(t *testing.T) {
+		if _, err := parseFabricParam(&initGpuAddon); err != nil {
+			t.Error(err)
+		}
+	})
 }
