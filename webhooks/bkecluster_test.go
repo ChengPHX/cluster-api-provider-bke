@@ -293,86 +293,95 @@ func TestWebhooksValidateControlPlaneEndpoint(t *testing.T) {
 		}
 	})
 }
+
+var oldbkeClusterVUP = initBkeCluster.DeepCopy()
+var newbkeClusterVUP = initBkeCluster.DeepCopy()
+
 func TestWebhooksValidateVersionUpdate(t *testing.T) {
 	t.Run("validateVersionUpdate", func(t *testing.T) {
 		hook := BKECluster{
 			Client: initMgr.GetClient(),
 		}
 
-		oldbkeClusterVUP := initBkeCluster.DeepCopy()
-		newbkeClusterVUP := initBkeCluster.DeepCopy()
 		oldbkeClusterVUP.Spec.ClusterConfig.Cluster.KubernetesVersion = ""
 		if err := hook.validateVersionUpdate(newbkeClusterVUP, oldbkeClusterVUP); err != nil {
 			t.Log(err)
 		}
 
 		oldbkeClusterVUP.Spec.ClusterConfig.Cluster.KubernetesVersion = "-29-2"
-		if err := hook.validateVersionUpdate(newbkeClusterVUP, oldbkeClusterVUP); err != nil {
-			t.Log(err)
+		if err1 := hook.validateVersionUpdate(newbkeClusterVUP, oldbkeClusterVUP); err1 != nil {
+			t.Log(err1)
 		}
 
 		oldbkeClusterVUP.Spec.ClusterConfig.Cluster.KubernetesVersion = "v1.24.1"
 		newbkeClusterVUP.Spec.ClusterConfig.Cluster.KubernetesVersion = "-29-2"
-		if err := hook.validateVersionUpdate(newbkeClusterVUP, oldbkeClusterVUP); err != nil {
-			t.Log(err)
+		if err2 := hook.validateVersionUpdate(newbkeClusterVUP, oldbkeClusterVUP); err2 != nil {
+			t.Log(err2)
 		}
 
 		oldbkeClusterVUP.Spec.ClusterConfig.Cluster.KubernetesVersion = "v1.29.2"
 		newbkeClusterVUP.Spec.ClusterConfig.Cluster.KubernetesVersion = "v1.29.2"
-		if err := hook.validateVersionUpdate(newbkeClusterVUP, oldbkeClusterVUP); err != nil {
-			t.Log(err)
+		if err3 := hook.validateVersionUpdate(newbkeClusterVUP, oldbkeClusterVUP); err3 != nil {
+			t.Log(err3)
 		}
 
 		oldbkeClusterVUP.Spec.ClusterConfig.Cluster.KubernetesVersion = "v1.24.2"
 		newbkeClusterVUP.Spec.ClusterConfig.Cluster.KubernetesVersion = "v1.23.2"
-		if err := hook.validateVersionUpdate(newbkeClusterVUP, oldbkeClusterVUP); err != nil {
-			t.Log(err)
+		if err4 := hook.validateVersionUpdate(newbkeClusterVUP, oldbkeClusterVUP); err4 != nil {
+			t.Log(err4)
 		}
 
 		oldbkeClusterVUP.Spec.ClusterConfig.Cluster.KubernetesVersion = "v1.24.2"
 		newbkeClusterVUP.Spec.ClusterConfig.Cluster.KubernetesVersion = "v1.24.3"
 		newbkeClusterVUP.SetAnnotations(map[string]string{
 			bkecommon.BKEClusterFromAnnotationKey: bkecommon.BKEClusterFromAnnotationValueOther})
-		if err := hook.validateVersionUpdate(newbkeClusterVUP, oldbkeClusterVUP); err != nil {
-			t.Log(err)
+		if err5 := hook.validateVersionUpdate(newbkeClusterVUP, oldbkeClusterVUP); err5 != nil {
+			t.Log(err5)
 		}
 
 		newbkeClusterVUP.Spec.ClusterConfig.Cluster.KubernetesVersion = "v1.26.9"
 		newbkeClusterVUP.SetAnnotations(map[string]string{})
 		oldbkeClusterVUP.SetAnnotations(map[string]string{})
-		if err := hook.validateVersionUpdate(newbkeClusterVUP, oldbkeClusterVUP); err != nil {
-			t.Log(err)
+		if err6 := hook.validateVersionUpdate(newbkeClusterVUP, oldbkeClusterVUP); err6 != nil {
+			t.Log(err6)
 		}
 
 		newbkeClusterVUP.Spec.ClusterConfig.Cluster.KubernetesVersion = "v1.29.9"
-		if err := hook.validateVersionUpdate(newbkeClusterVUP, oldbkeClusterVUP); err != nil {
-			t.Log(err)
+		if err7 := hook.validateVersionUpdate(newbkeClusterVUP, oldbkeClusterVUP); err7 != nil {
+			t.Log(err7)
 		}
 
 		newbkeClusterVUP.Spec.ClusterConfig.Cluster.KubernetesVersion = "v1.29.7"
 		newbkeClusterVUP.Status.ClusterHealthState = v1beta1.Unhealthy
-		if err := hook.validateVersionUpdate(newbkeClusterVUP, oldbkeClusterVUP); err != nil {
-			t.Log(err)
+		if err8 := hook.validateVersionUpdate(newbkeClusterVUP, oldbkeClusterVUP); err8 != nil {
+			t.Log(err8)
+		}
+	})
+}
+func TestWebhooksValidateVersionUpdate1(t *testing.T) {
+	t.Run("validateVersionUpdate", func(t *testing.T) {
+		hook := BKECluster{
+			Client: initMgr.GetClient(),
 		}
 
 		newbkeClusterVUP.Status.ClusterHealthState = v1beta1.Healthy
 		newbkeClusterVUP.Spec.ClusterConfig.Nodes = append(newbkeClusterVUP.Spec.ClusterConfig.Nodes,
 			confv1beta1.Node{IP: initIp2, Username: initPortStr, Password: initPortStr,
 				Port: initPortStr, Role: []string{bkenode.WorkerNodeRole}})
-		if err := hook.validateVersionUpdate(newbkeClusterVUP, oldbkeClusterVUP); err != nil {
-			t.Log(err)
+		if err9 := hook.validateVersionUpdate(newbkeClusterVUP, oldbkeClusterVUP); err9 != nil {
+			t.Log(err9)
 		}
 
 		newbkeClusterVUP.Spec.ClusterConfig.Nodes = initBkeCluster.Spec.ClusterConfig.Nodes
 		newbkeClusterVUP.Status.NodesStatus = confv1beta1.NodesStates{
 			{Node: confv1beta1.Node{IP: initIp}, StateCode: 129},
 		}
-		if err := hook.validateVersionUpdate(newbkeClusterVUP, oldbkeClusterVUP); err != nil {
-			t.Log(err)
+		if err10 := hook.validateVersionUpdate(newbkeClusterVUP, oldbkeClusterVUP); err10 != nil {
+			t.Log(err10)
 		}
 		newbkeClusterVUP.Status.NodesStatus[0].StateCode = 1
-		if err := hook.validateVersionUpdate(newbkeClusterVUP, oldbkeClusterVUP); err != nil {
-			t.Log(err)
+		if err11 := hook.validateVersionUpdate(newbkeClusterVUP, oldbkeClusterVUP); err11 != nil {
+			t.Log(err11)
 		}
 	})
 }

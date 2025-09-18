@@ -198,7 +198,10 @@ func TestDeepcopyBKEMachineTemplate(t *testing.T) {
 			nilBKEMachineTemplate.DeepCopy()
 			nilBKEMachineTemplate.DeepCopyObject()
 		}
-
+	})
+}
+func TestDeepcopyBKEMachineTemplateList(t *testing.T) {
+	t.Run("BKEMachineTemplateList", func(t *testing.T) {
 		var bkeMachineTemplateList = BKEMachineTemplateList{
 			Items: []BKEMachineTemplate{{Spec: BKEMachineTemplateSpec{
 				Template: BKEMachineTemplateResource{Spec: BKEMachineSpec{Pause: true}}}}},
@@ -214,7 +217,6 @@ func TestDeepcopyBKEMachineTemplate(t *testing.T) {
 			nilBKEMachineTemplateList.DeepCopy()
 			nilBKEMachineTemplateList.DeepCopyObject()
 		}
-
 	})
 }
 func TestDeepcopyBKEMachineTemplateResource(t *testing.T) {

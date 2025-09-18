@@ -123,6 +123,16 @@ func TestPredicatesBkeCluster3(t *testing.T) {
 			ObjectNew: initBkecluster,
 			ObjectOld: oldBkecluster,
 		})
+	})
+}
+func TestPredicatesBkeCluster5(t *testing.T) {
+	t.Run("BKEClusterSpecChange1", func(t *testing.T) {
+		csc := BKEClusterSpecChange()
+
+		oldBkecluster := initBkecluster.DeepCopy()
+		oldBkecluster.SetGeneration(int64(3)) // 3状态值
+		oldBkecluster.DeletionTimestamp = nil
+		oldBkecluster.Spec.Pause = false
 
 		newBkeCluster := initBkecluster.DeepCopy()
 		newBkeCluster.Status.Conditions = v1beta1.ClusterConditions{

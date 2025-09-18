@@ -91,6 +91,11 @@ func TestPhaseUtil(t *testing.T) {
 		})
 		nbkecluster.Status.NodesStatus[0].StateCode = 1
 		GetNeedInitEnvNodes(nbkecluster)
+	})
+}
+
+func TestPhaseUtil1(t *testing.T) {
+	t.Run("Util1", func(t *testing.T) {
 
 		GetNeedJoinNodes(initBkeCluster)
 
@@ -139,6 +144,11 @@ func TestPhaseUtil(t *testing.T) {
 			annotation.AppointmentDeletedNodesAnnotationKey: initHostName,
 		})
 		GetAppointmentDeletedNodes(nbkeclusterDeletedNodes)
+	})
+}
+
+func TestPhaseUtil12(t *testing.T) {
+	t.Run("Util2", func(t *testing.T) {
 
 		// RemoveAppointmentDeletedNodes
 		nbkeclusteramdd := initBkeCluster.DeepCopy()

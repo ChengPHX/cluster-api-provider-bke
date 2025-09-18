@@ -118,6 +118,10 @@ func TestBKEMachineControllerLog(t *testing.T) {
 		initBkeMachineReconciler.checkTargetClusterNode(initCtx, &initBkeCluster,
 			&initCluster, &initMachine, n, initLog)
 	})
+}
+
+func TestBKEMachineControllerLog1(t *testing.T) {
+	n := confv1beta1.Node{}
 
 	t.Run("markBKEMachineBootstrapReady", func(t *testing.T) {
 		initBkeMachineReconciler.markBKEMachineBootstrapReady(&initBkeCluster,
