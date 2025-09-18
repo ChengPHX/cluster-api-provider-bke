@@ -1,47 +1,65 @@
+/*
+ *
+ * Copyright (c) 2025 Bocloud Technologies Co., Ltd.
+ * installer is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain n copy of Mulan PSL v2 at:
+ *          http://license.coscl.org.cn/MulanPSL2
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
+ *
+ */
 package testutils
 
 import (
-	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"time"
 
-	"fmt"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/util/json"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
 	clientcmdapi "k8s.io/client-go/tools/clientcmd/api"
-	"time"
 )
 
-func TestGetK8sServerHttp(mapObjs map[string]interface{}) (*rest.Config, *httptest.Server) {
-	handlerMap := map[string]interface{}{
-		"/":        &metav1.RootPaths{Paths: []string{"/api", "/apis"}},
-		"/version": &metav1.APIVersions{Versions: []string{"v1.29.9"}},
-		"/api":     &metav1.APIVersions{Versions: []string{"v1"}},
-		"/apis": &metav1.APIGroupList{
-			Groups: []metav1.APIGroup{
-				{
-					Name: "apps",
-					Versions: []metav1.GroupVersionForDiscovery{
-						{GroupVersion: "apps/v1", Version: "v1"},
-					},
-				},
-			},
-		},
-		"/api/v1": &metav1.APIResourceList{
-			GroupVersion: "v1",
-			APIResources: []metav1.APIResource{
-				{Name: "pods", Namespaced: true, Kind: "Pod"},
-				{Name: "nodes", Namespaced: false, Kind: "Node"},
-			},
-		},
-		"/apis/apps/v1": &metav1.APIResourceList{
-			GroupVersion: "apps/v1",
-			APIResources: []metav1.APIResource{
-				{Name: "deployments", Namespaced: true, Kind: "Deployment"},
-			},
+func getDefaultMap() map[string]interface{} {
+	rootReturn := &metav1.RootPaths{Paths: []string{"/api", "/apis"}}
+	versionReturn := &metav1.APIVersions{Versions: []string{"v1.29.9"}}
+	apiReturn := &metav1.APIVersions{Versions: []string{"v1"}}
+	apisReturn := &metav1.APIGroupList{
+		Groups: []metav1.APIGroup{{Name: "apps", Versions: []metav1.GroupVersionForDiscovery{
+			{GroupVersion: "apps/v1", Version: "v1"}}},
 		},
 	}
+	v1Return := &metav1.APIResourceList{
+		GroupVersion: "v1", APIResources: []metav1.APIResource{
+			{Name: "pods", Namespaced: true, Kind: "Pod"},
+			{Name: "nodes", Namespaced: false, Kind: "Node"},
+		},
+	}
+	appsV1Return := &metav1.APIResourceList{
+		GroupVersion: "apps/v1",
+		APIResources: []metav1.APIResource{{Name: "deployments", Namespaced: true, Kind: "Deployment"}},
+	}
+	handlerMap := map[string]interface{}{
+		"/":             rootReturn,
+		"/version":      versionReturn,
+		"/api":          apiReturn,
+		"/apis":         apisReturn,
+		"/api/v1":       v1Return,
+		"/apis/apps/v1": appsV1Return,
+	}
+
+	return handlerMap
+}
+
+// TestGetK8sServerHttp for kubernetes.Clientset test
+func TestGetK8sServerHttp(mapObjs map[string]interface{}) (*rest.Config, *httptest.Server) {
+	handlerMap := getDefaultMap()
 	if mapObjs != nil && len(mapObjs) > 0 {
 		for k, v := range mapObjs {
 			handlerMap[k] = v
@@ -56,26 +74,31 @@ func TestGetK8sServerHttp(mapObjs map[string]interface{}) (*rest.Config, *httpte
 		if obj, ok = handlerMap[key]; !ok {
 			fmt.Println(fmt.Sprintf("[ info_k8s_http_server_request: %s not found ]", key))
 			w.WriteHeader(http.StatusNotFound)
-			json.Unmarshal([]byte(`{"kind":"Status","apiVersion":"v1","status":"Failure","message":"not found"}`), &obj)
+			if err := json.Unmarshal(
+				[]byte(`{"kind":"Status","apiVersion":"v1","status":"Failure","message":"not found"}`), &obj); err != nil {
+				fmt.Println(err)
+			}
 		}
 		w.Header().Set("Content-Type", "application/json")
-		objBytes, _ := json.Marshal(obj)
+		objBytes, err := json.Marshal(obj)
+		if err != nil {
+			fmt.Println(err)
+		}
 
-		w.Write(objBytes)
-
+		if _, err := w.Write(objBytes); err != nil {
+			fmt.Println(err)
+		}
 	})
 	ts := httptest.NewServer(httpHandlerFunc)
 	config := &rest.Config{
-		Host: ts.URL,
-		// 禁用 TLS 验证
-		TLSClientConfig: rest.TLSClientConfig{
-			Insecure: true,
-		},
-		Timeout: 1 * time.Minute,
+		Host:            ts.URL,
+		TLSClientConfig: rest.TLSClientConfig{Insecure: true},
+		Timeout:         1 * time.Minute, // 1分钟超时
 	}
 	return config, ts
 }
 
+// RestConfigToKubeConfig for rest.Config
 func RestConfigToKubeConfig(config *rest.Config, contextName string) ([]byte, error) {
 	// 1. 构建集群配置
 	cluster := &clientcmdapi.Cluster{

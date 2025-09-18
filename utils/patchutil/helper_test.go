@@ -15,6 +15,7 @@ package patchutil
 
 import (
 	"encoding/json"
+	"fmt"
 	"testing"
 
 	"github.com/evanphx/json-patch"
@@ -70,14 +71,17 @@ func TestPatchutilPredicatesPatchutilDiff(t *testing.T) {
 				}
 			})
 		}
-		if _, err := Diff(nil, func() {}); err != nil {
+	})
+}
+func TestPatchutilPredicatesPatchutilDiff1(t *testing.T) {
+	t.Run("predicatesPatchutilDiff1", func(t *testing.T) {
+		if _, err := Diff(nil, func() { fmt.Println("") }); err != nil {
 			t.Log(err)
 		}
-		if _, err := Diff(func() {}, nil); err != nil {
+		if _, err := Diff(func() { fmt.Println("") }, nil); err != nil {
 			t.Log(err)
 		}
 
-		//okByte := []byte(`{"name": "Alice"}`)
 		badByte := []byte(`{"name": "Alice"`)
 		if _, err := Diff(badByte, badByte); err != nil {
 			t.Log(err)

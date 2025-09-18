@@ -14,77 +14,77 @@
 package kube
 
 import (
-	"os"
 	"context"
-	"testing"
 	"fmt"
+	"os"
+	"testing"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
+	client2 "sigs.k8s.io/controller-runtime/pkg/client"
 
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 )
 
+var initBkeCluster = bkev1beta1.BKECluster{
+	ObjectMeta: metav1.ObjectMeta{
+		Name:      "bkecluster",
+		Namespace: "kube-system",
+		UID:       "test",
+		OwnerReferences: []metav1.OwnerReference{
+			{
+				Kind:       "Cluster",
+				APIVersion: fmt.Sprintf("%s/%s", clusterv1.GroupVersion.Group, clusterv1.GroupVersion.Version),
+			},
+		},
+	},
+}
+
 func TestMetricsKube(t *testing.T) {
 	t.Run("Metricsube", func(t *testing.T) {
-		bkeCluster := bkev1beta1.BKECluster{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "bkecluster",
-				Namespace: "kube-system",
-				UID:       "test",
-				OwnerReferences: []metav1.OwnerReference{
-					{
-						Kind:       "Cluster",
-						APIVersion: fmt.Sprintf("%s/%s", clusterv1.GroupVersion.Group, clusterv1.GroupVersion.Version),
-					},
-				},
-			},
+		var client client2.Client
+		if initMgr != nil {
+			client = initMgr.GetClient()
 		}
 
-		_, err := NewRemoteClusterClient(context.Background(), initMgr.GetClient(), &bkeCluster)
-		if err != nil {
+		if _, err := NewRemoteClusterClient(context.Background(), client, &initBkeCluster); err != nil {
 			t.Log(err)
 		}
 
-		_, err = NewClientFromRestConfig(context.Background(), initMgr.GetConfig())
-		if err != nil {
+		if _, err := NewClientFromRestConfig(context.Background(), initMgr.GetConfig()); err != nil {
 			t.Log(err)
 		}
 		cc := clusterv1.Cluster{}
-		_, err = NewRemoteClientByCluster(context.Background(), initMgr.GetClient(), &cc)
-		if err != nil {
-			t.Log(err)
-		}
-		_, err = NewRemoteClientByBKECluster(context.Background(), initMgr.GetClient(), &bkeCluster)
-		if err != nil {
+
+		if _, err := NewRemoteClientByCluster(context.Background(), client, &cc); err != nil {
 			t.Log(err)
 		}
 
-		_, err = NewClientFromConfig(os.TempDir())
-		if err != nil {
-			t.Log(err)
-		}
-		_, err = NewClientFromKubeConfig([]byte(""))
-		if err != nil {
-			t.Log(err)
-		}
-		_, err = NewClientFromK8sToken("localhost", "6443", "")
-		if err != nil {
+		if _, err := NewRemoteClientByBKECluster(context.Background(), client, &initBkeCluster); err != nil {
 			t.Log(err)
 		}
 
-		_, _, err = GetTargetClusterClient(context.Background(), initMgr.GetClient(), &bkeCluster)
-		if err != nil {
+		if _, err := NewClientFromConfig(os.TempDir()); err != nil {
+			t.Log(err)
+		}
+
+		if _, err := NewClientFromKubeConfig([]byte("")); err != nil {
+			t.Log(err)
+		}
+
+		if _, err := NewClientFromK8sToken("localhost", "6443", ""); err != nil {
+			t.Log(err)
+		}
+
+		if _, _, err := GetTargetClusterClient(context.Background(), client, &initBkeCluster); err != nil {
 			t.Log(err)
 		}
 
 		initClient.KubeClient()
-
 		initClient.SetLogger(initLog)
 		initClient.SetBKELogger(&bkev1beta1.BKELogger{})
 
-		_, err = getRestConfigByToken(context.Background(), initMgr.GetClient(), &bkeCluster)
-		if err != nil {
+		if _, err := getRestConfigByToken(context.Background(), client, &initBkeCluster); err != nil {
 			t.Log(err)
 		}
 	})

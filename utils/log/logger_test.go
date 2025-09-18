@@ -27,38 +27,15 @@ func TestLog(t *testing.T) {
 
 	t.Run("Debug", func(t *testing.T) {
 		Debug("this is test")
-	})
-	t.Run("Debugf", func(t *testing.T) {
 		Debugf("this is %s", "test")
-	})
-	t.Run("Info", func(t *testing.T) {
 		Info("this is test")
-	})
-	t.Run("Infof", func(t *testing.T) {
 		Infof("this is %s", "test")
-	})
-	t.Run("Warn", func(t *testing.T) {
 		Warn("this is test")
-	})
-	t.Run("Warnf", func(t *testing.T) {
 		Warnf("this is %s", "test")
-	})
-	t.Run("Error", func(t *testing.T) {
 		Error("this is test")
-	})
-	t.Run("Errorf", func(t *testing.T) {
 		Errorf("this is %s", "test")
-	})
-
-	t.Run("With", func(t *testing.T) {
 		With("this is %s", "test")
-	})
-
-	t.Run("Named", func(t *testing.T) {
 		Named("this is test")
-	})
-
-	t.Run("WriteTo", func(t *testing.T) {
 		WriteTo()
 	})
 

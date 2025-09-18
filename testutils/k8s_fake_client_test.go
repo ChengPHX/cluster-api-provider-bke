@@ -18,33 +18,26 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/pkg/errors"
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
-
-	"github.com/pkg/errors"
-	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
-	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 )
 
-var initBkeCluster = &bkev1beta1.BKECluster{
-	TypeMeta: metav1.TypeMeta{
-		Kind:       "BKECluster",
-		APIVersion: "bke.bocloud.com/v1beta1",
-	},
-	ObjectMeta: metav1.ObjectMeta{
-		Name:      "test",
-		Namespace: "default",
-		UID:       "test",
-	},
+var initBkeCluster = &bkev1beta1.BKECluster{TypeMeta: metav1.TypeMeta{
+	Kind: "BKECluster", APIVersion: "bke.bocloud.com/v1beta1"},
+	ObjectMeta: metav1.ObjectMeta{Name: "test", Namespace: "default", UID: "test"},
 	Spec: confv1beta1.BKEClusterSpec{
 		ClusterConfig: &confv1beta1.BKEConfig{
 			Cluster: confv1beta1.Cluster{
 				ControlPlane: confv1beta1.ControlPlane{
 					Etcd: &confv1beta1.Etcd{
-						ServerCertSANs: []string{"1.1.1.1", "abc.com"},
+						ServerCertSANs: []string{"127.0.0.1", "abc.com"},
 					},
 					APIServer: &confv1beta1.APIServer{
 						CertSANs: []string{fmt.Sprintf("%s.%s.%s.%s", "2", "2", "2", "2"), "def.com"},
@@ -56,8 +49,7 @@ var initBkeCluster = &bkev1beta1.BKECluster{
 }
 var initApiResource = []*v1.APIResourceList{
 	{
-		GroupVersion: "bke.bocloud.com/v1beta1",
-		APIResources: []v1.APIResource{
+		GroupVersion: "bke.bocloud.com/v1beta1", APIResources: []v1.APIResource{
 			{
 				Name:       "bkeclusters",
 				Namespaced: false,
@@ -67,8 +59,7 @@ var initApiResource = []*v1.APIResourceList{
 		},
 	},
 	{
-		GroupVersion: "v1",
-		APIResources: []v1.APIResource{
+		GroupVersion: "v1", APIResources: []v1.APIResource{
 			{
 				Name:       "management-admin",
 				Namespaced: true,

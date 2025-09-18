@@ -15,11 +15,14 @@ package phaseutil
 
 import (
 	"context"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
+	"fmt"
+	"testing"
+
 	v1 "k8s.io/api/core/v1"
 	v12 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"testing"
+
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
 )
 
 func TestUpgrade(t *testing.T) {
@@ -28,7 +31,7 @@ func TestUpgrade(t *testing.T) {
 
 		wt := writer{
 			logFunc: func(reason, msg string, args ...interface{}) {
-
+				fmt.Println("")
 			},
 		}
 		wt.Write([]byte("this is test"))

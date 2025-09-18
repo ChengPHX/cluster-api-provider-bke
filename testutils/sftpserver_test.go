@@ -22,7 +22,7 @@ var initUser = "root"
 var initPassword = "password"
 var initAddr = "127.0.0.1"
 
-func TestUtilsSftp(t *testing.T) {
+func TestSftp(t *testing.T) {
 	t.Run("sftp", func(t *testing.T) {
 		initSshServer := StartTestSSHServer(initUser, initPassword)
 		defer initSshServer.Shutdown()

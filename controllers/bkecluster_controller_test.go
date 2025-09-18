@@ -129,6 +129,7 @@ var initCommand = v1beta12.Command{
 var initMgr *testutils.BocloudFakeManager
 var initManager ctrl.Manager
 var initLog *zap.SugaredLogger
+var initBkeMachineReconciler BKEMachineReconciler
 
 func init() {
 	initLog = newLog()
@@ -143,6 +144,12 @@ func init() {
 	initManager, err = ctrl.NewManager(initMgr.GetConfig(), options)
 	if err != nil {
 		fmt.Println(err)
+	}
+
+	initBkeMachineReconciler = BKEMachineReconciler{
+		Client:   initMgr.GetClient(),
+		Recorder: initMgr.GetEventRecorderFor("bke-cluster"),
+		Scheme:   initMgr.GetScheme(),
 	}
 }
 func newLog() *zap.SugaredLogger {
@@ -202,7 +209,8 @@ func TestBKEClusterController(t *testing.T) {
 		markBKEClusterHealthyStatus(&initBkeCluster, confv1beta1.ClusterHealthState("normal"))
 	})
 	t.Run("clusterToBKEClusterMapFunc", func(t *testing.T) {
-		returnFun := clusterToBKEClusterMapFunc(initCtx, v1beta1.GroupVersion.WithKind("BKECluster"), initMgr.GetClient(), &initBkeCluster)
+		returnFun := clusterToBKEClusterMapFunc(initCtx,
+			v1beta1.GroupVersion.WithKind("BKECluster"), initMgr.GetClient(), &initBkeCluster)
 		returnFun(context.Background(), &initCluster)
 	})
 }

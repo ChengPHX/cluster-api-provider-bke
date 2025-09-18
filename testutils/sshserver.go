@@ -23,6 +23,7 @@ import (
 	"github.com/gliderlabs/ssh"
 )
 
+// SshTestServer for get port、ip、close
 type SshTestServer struct {
 	addr   string
 	Port   string
@@ -59,7 +60,6 @@ func StartTestSSHServer(user, passwd string, handlers ...ssh.Handler) *SshTestSe
 		if err := server.ListenAndServe(); err != nil {
 			select {
 			case <-ts.stop:
-				// expected shutdown
 			default:
 				fmt.Errorf("SSH server error: %v", err)
 			}
@@ -69,6 +69,8 @@ func StartTestSSHServer(user, passwd string, handlers ...ssh.Handler) *SshTestSe
 	waitForServer(addr)
 	return ts
 }
+
+// Shutdown done close
 func (ts *SshTestServer) Shutdown() {
 	ts.Server.Close()
 	close(ts.stop)
@@ -93,7 +95,7 @@ func defaultHandler(s ssh.Session) {
 	}
 }
 func waitForServer(addr string) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second) // 5秒钟超时时间
 	defer cancel()
 
 	for {
@@ -102,18 +104,27 @@ func waitForServer(addr string) {
 			fmt.Println("SSH server failed to start")
 		default:
 			conn, err := net.Dial("tcp", addr)
-			if err == nil {
-				conn.Close()
-				return
+			if err != nil {
+				time.Sleep(100 * time.Millisecond) // 暂停100毫秒
+				continue                           // 继续循环
 			}
-			time.Sleep(100 * time.Millisecond)
+			// 连接成功，关闭并返回
+			if err := conn.Close(); err != nil {
+				fmt.Println(err)
+			}
+			return
 		}
 	}
 }
 func findFreePort() int {
-	listener, _ := net.Listen("tcp", "127.0.0.1:0")
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+	}
 	defer listener.Close()
-	addr := listener.Addr().(*net.TCPAddr)
+	addr, ok := listener.Addr().(*net.TCPAddr)
+	if !ok {
+		fmt.Println(ok)
+	}
 
 	return addr.Port
 }

@@ -14,10 +14,11 @@
 package v1beta1
 
 import (
+	"testing"
+
 	"gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	corev1 "k8s.io/api/core/v1"
 	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
-	"testing"
 )
 
 func TestDeepcopyBkeCluster(t *testing.T) {
@@ -31,9 +32,7 @@ func TestDeepcopyBkeCluster(t *testing.T) {
 
 		bkeClusterList := BKEClusterList{
 			Items: []BKECluster{
-				{
-					Spec: v1beta1.BKEClusterSpec{},
-				},
+				{Spec: v1beta1.BKEClusterSpec{}},
 			},
 		}
 		bkeClusterListOut := &BKEClusterList{}
@@ -42,9 +41,10 @@ func TestDeepcopyBkeCluster(t *testing.T) {
 		bkeClusterList.DeepCopyInto(bkeClusterListOut)
 
 		var nilBkeClusterList *BKEClusterList
-
-		nilBkeClusterList.DeepCopy()
-		nilBkeClusterList.DeepCopyObject()
+		if nilBkeClusterList == nil {
+			nilBkeClusterList.DeepCopy()
+			nilBkeClusterList.DeepCopyObject()
+		}
 	})
 }
 
@@ -59,9 +59,10 @@ func TestDeepcopyBKEClusterTemplate(t *testing.T) {
 		bkeClusterTemplate.DeepCopyInto(bkeClusterTemplateOut)
 
 		var nilBKEClusterTemplate *BKEClusterTemplate
-
-		nilBKEClusterTemplate.DeepCopy()
-		nilBKEClusterTemplate.DeepCopyObject()
+		if nilBKEClusterTemplate == nil {
+			nilBKEClusterTemplate.DeepCopy()
+			nilBKEClusterTemplate.DeepCopyObject()
+		}
 
 		bkeClusterTemplateList := BKEClusterTemplateList{
 			Items: []BKEClusterTemplate{
@@ -76,8 +77,10 @@ func TestDeepcopyBKEClusterTemplate(t *testing.T) {
 		bkeClusterTemplateList.DeepCopyInto(bkeClusterTemplateListOut)
 
 		var nilBKEClusterTemplateList *BKEClusterTemplateList
-		nilBKEClusterTemplateList.DeepCopy()
-		nilBKEClusterTemplateList.DeepCopyObject()
+		if nilBKEClusterTemplateList == nil {
+			nilBKEClusterTemplateList.DeepCopy()
+			nilBKEClusterTemplateList.DeepCopyObject()
+		}
 	})
 }
 func TestDeepcopyBKEClusterTemplateResource(t *testing.T) {
@@ -90,7 +93,10 @@ func TestDeepcopyBKEClusterTemplateResource(t *testing.T) {
 		bkeClusterTemplateResource.DeepCopyInto(bkeClusterTemplateResourceOut)
 
 		var nilBKEClusterTemplateResource *BKEClusterTemplateResource
-		nilBKEClusterTemplateResource.DeepCopy()
+		if nilBKEClusterTemplateResource == nil {
+			nilBKEClusterTemplateResource.DeepCopy()
+		}
+
 	})
 }
 func TestDeepcopyBKEClusterTemplateSpec(t *testing.T) {
@@ -103,8 +109,10 @@ func TestDeepcopyBKEClusterTemplateSpec(t *testing.T) {
 		bkeClusterTemplateSpec.DeepCopyInto(bkeClusterTemplateSpecOut)
 
 		var nilBKEClusterTemplateSpec *BKEClusterTemplateSpec
+		if nilBKEClusterTemplateSpec == nil {
+			nilBKEClusterTemplateSpec.DeepCopy()
+		}
 
-		nilBKEClusterTemplateSpec.DeepCopy()
 	})
 }
 func TestDeepcopyBKEMachine(t *testing.T) {
@@ -118,8 +126,10 @@ func TestDeepcopyBKEMachine(t *testing.T) {
 		bkeMachine.DeepCopyInto(bkeMachineOut)
 
 		var nilBKEMachine *BKEMachine
-		nilBKEMachine.DeepCopy()
-		nilBKEMachine.DeepCopyObject()
+		if nilBKEMachine == nil {
+			nilBKEMachine.DeepCopy()
+			nilBKEMachine.DeepCopyObject()
+		}
 
 		var bkeMachineList = BKEMachineList{
 			Items: []BKEMachine{{Spec: BKEMachineSpec{Pause: true}}},
@@ -131,8 +141,10 @@ func TestDeepcopyBKEMachine(t *testing.T) {
 		bkeMachineList.DeepCopyInto(bkeMachineListOut)
 
 		var nilBKEMachineList *BKEMachineList
-		nilBKEMachineList.DeepCopy()
-		nilBKEMachineList.DeepCopyObject()
+		if nilBKEMachineList == nil {
+			nilBKEMachineList.DeepCopy()
+			nilBKEMachineList.DeepCopyObject()
+		}
 
 	})
 }
@@ -146,7 +158,9 @@ func TestDeepcopyBKEMachineSpec(t *testing.T) {
 		bkeMachineSpec.DeepCopyInto(bkeMachineOut)
 
 		var nilBKEMachineSpec *BKEMachineSpec
-		nilBKEMachineSpec.DeepCopy()
+		if nilBKEMachineSpec == nil {
+			nilBKEMachineSpec.DeepCopy()
+		}
 
 	})
 }
@@ -163,7 +177,10 @@ func TestDeepcopyBKEMachineStatus(t *testing.T) {
 		bkeMachineStatus.DeepCopyInto(bkeMbkeMachineStatusOut)
 
 		var nilBKEMachineStatus *BKEMachineStatus
-		nilBKEMachineStatus.DeepCopy()
+		if nilBKEMachineStatus == nil {
+			nilBKEMachineStatus.DeepCopy()
+		}
+
 	})
 }
 
@@ -177,11 +194,17 @@ func TestDeepcopyBKEMachineTemplate(t *testing.T) {
 		bkeMachineTemplate.DeepCopyInto(bkeMachineTemplateOut)
 
 		var nilBKEMachineTemplate *BKEMachineTemplate
-		nilBKEMachineTemplate.DeepCopy()
-		nilBKEMachineTemplate.DeepCopyObject()
-
+		if nilBKEMachineTemplate == nil {
+			nilBKEMachineTemplate.DeepCopy()
+			nilBKEMachineTemplate.DeepCopyObject()
+		}
+	})
+}
+func TestDeepcopyBKEMachineTemplateList(t *testing.T) {
+	t.Run("BKEMachineTemplateList", func(t *testing.T) {
 		var bkeMachineTemplateList = BKEMachineTemplateList{
-			Items: []BKEMachineTemplate{{Spec: BKEMachineTemplateSpec{Template: BKEMachineTemplateResource{Spec: BKEMachineSpec{Pause: true}}}}},
+			Items: []BKEMachineTemplate{{Spec: BKEMachineTemplateSpec{
+				Template: BKEMachineTemplateResource{Spec: BKEMachineSpec{Pause: true}}}}},
 		}
 		bkeMachineTemplateList.DeepCopy()
 		bkeMachineTemplateList.DeepCopyObject()
@@ -190,8 +213,10 @@ func TestDeepcopyBKEMachineTemplate(t *testing.T) {
 		bkeMachineTemplateList.DeepCopyInto(bkeMachineTemplateListOut)
 
 		var nilBKEMachineTemplateList *BKEMachineTemplateList
-		nilBKEMachineTemplateList.DeepCopy()
-		nilBKEMachineTemplateList.DeepCopyObject()
+		if nilBKEMachineTemplateList == nil {
+			nilBKEMachineTemplateList.DeepCopy()
+			nilBKEMachineTemplateList.DeepCopyObject()
+		}
 	})
 }
 func TestDeepcopyBKEMachineTemplateResource(t *testing.T) {
@@ -204,7 +229,10 @@ func TestDeepcopyBKEMachineTemplateResource(t *testing.T) {
 		bkeMachineTemplateResource.DeepCopyInto(bkeMachineTemplateResourceOut)
 
 		var nilBKEMachineTemplateResource *BKEMachineTemplateResource
-		nilBKEMachineTemplateResource.DeepCopy()
+		if nilBKEMachineTemplateResource == nil {
+			nilBKEMachineTemplateResource.DeepCopy()
+		}
+
 	})
 }
 func TestDeepcopyBKEMachineTemplateSpec(t *testing.T) {
@@ -216,7 +244,9 @@ func TestDeepcopyBKEMachineTemplateSpec(t *testing.T) {
 		bkeMachineTemplateSpec.DeepCopyInto(bkeMachineTemplateSpecOut)
 
 		var nilBKEMachineTemplateSpec *BKEMachineTemplateSpec
-		nilBKEMachineTemplateSpec.DeepCopy()
+		if nilBKEMachineTemplateSpec == nil {
+			nilBKEMachineTemplateSpec.DeepCopy()
+		}
 	})
 }
 func TestDeepcopyMachineAddress(t *testing.T) {
@@ -228,6 +258,8 @@ func TestDeepcopyMachineAddress(t *testing.T) {
 		bkeMachineAddress.DeepCopyInto(bkeMachineAddressOut)
 
 		var nilMachineAddress *MachineAddress
-		nilMachineAddress.DeepCopy()
+		if nilMachineAddress == nil {
+			nilMachineAddress.DeepCopy()
+		}
 	})
 }

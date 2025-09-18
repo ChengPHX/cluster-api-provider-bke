@@ -91,6 +91,11 @@ func TestPhaseUtil(t *testing.T) {
 		})
 		nbkecluster.Status.NodesStatus[0].StateCode = 1
 		GetNeedInitEnvNodes(nbkecluster)
+	})
+}
+
+func TestPhaseUtil1(t *testing.T) {
+	t.Run("Util1", func(t *testing.T) {
 
 		GetNeedJoinNodes(initBkeCluster)
 
@@ -139,6 +144,11 @@ func TestPhaseUtil(t *testing.T) {
 			annotation.AppointmentDeletedNodesAnnotationKey: initHostName,
 		})
 		GetAppointmentDeletedNodes(nbkeclusterDeletedNodes)
+	})
+}
+
+func TestPhaseUtil12(t *testing.T) {
+	t.Run("Util2", func(t *testing.T) {
 
 		// RemoveAppointmentDeletedNodes
 		nbkeclusteramdd := initBkeCluster.DeepCopy()
@@ -175,11 +185,9 @@ func TestPhaseUtil(t *testing.T) {
 		nbkeclusterun.Spec.ClusterConfig.Cluster.KubernetesVersion = "v1.29.8"
 		GetNeedUpgradeNodes(nbkeclusterun)
 
-		//fmt.Println(fmt.Sprintf("|||||||||||||||||||||||||||||||||||||||||"))
 		GetRemoteBKEConfigCM(initCxt, initClientset)
 		MigrateBKEConfigCM(initCxt, initClient, initClientset)
 		GetRemoteNodeByBKENode(initCxt, initClientset, confv1beta1.Node{})
-		//fmt.Println(fmt.Sprintf("|||||||||||||||||||||||||||||||||||||||||"))
 
 		GetNeedUpgradeMasterNodes(initBkeCluster)
 		GetNeedUpgradeWorkerNodes(initBkeCluster)

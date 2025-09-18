@@ -27,6 +27,7 @@ import (
 	"k8s.io/client-go/rest"
 	ctrl "sigs.k8s.io/controller-runtime"
 	client2 "sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/manager"
 
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
@@ -71,6 +72,10 @@ var bkeLog *v1beta1.BKELogger
 var initTimeout = 10 * time.Second // 10秒钟
 var initRestConfig *rest.Config
 var initTServer *httptest.Server
+var initCxt = context.Background()
+var initObjectKey client2.ObjectKey
+var initCCt *ClusterCacheTracker
+var initManager manager.Manager
 
 func initFun() {
 	pod := initPodFun()
@@ -108,100 +113,110 @@ func initPodFun() v13.Pod {
 func TestMain(m *testing.M) {
 	initFun()
 	m.Run()
-	initTServer.Close()
+	if initTServer != nil {
+		initTServer.Close()
+	}
 }
-func TestClusterTrackerTracker(t *testing.T) {
-	t.Run("Tracker", func(t *testing.T) {
-		cxt := context.Background()
+func TestClusterTrackerTracker1(t *testing.T) {
+	t.Run("First", func(t *testing.T) {
 		slog := log.Named("BkeCluster").With("ut", "bkeCluster", "consts", "consts")
-		//restConfig := &rest.Config{}
-		ccto := ClusterCacheTrackerOptions{
-			Log:                 slog,
-			ControllerName:      clusterCacheControllerName,
-			SecretCachingClient: initMgr.GetClient(),
+		ccto := ClusterCacheTrackerOptions{Log: slog, ControllerName: clusterCacheControllerName}
+		if initMgr != nil {
+			ccto.SecretCachingClient = initMgr.GetClient()
 		}
-
 		setDefaultOptions(&ccto)
-
 		ccto.Log = nil
 		setDefaultOptions(&ccto)
 
-		mgr, err := ctrl.NewManager(initRestConfig, ctrl.Options{
-			MetricsBindAddress: ":38080",
-		})
-		if err != nil {
+		var err error
+		if initManager, err = ctrl.NewManager(initRestConfig, ctrl.Options{MetricsBindAddress: ":38080"}); err != nil {
 			t.Log(err)
 		}
-
-		if _, err := NewClusterCacheTracker(mgr, ccto); err != nil {
+		if _, err := NewClusterCacheTracker(initManager, ccto); err != nil {
 			t.Log(err)
 		}
-
 		ccto.ControllerName = ""
-		cct, err := NewClusterCacheTracker(mgr, ccto)
-		if err != nil {
+
+		if initCCt, err = NewClusterCacheTracker(initManager, ccto); err != nil {
+			t.Log(err)
+		}
+		initObjectKey = client2.ObjectKey{Name: "bke-config", Namespace: initNamespace}
+		wi := WatchInput{BKECluster: initCluster, Cluster: initObjectKey}
+		if bkeLog != nil {
+			wi.EventRecorder = bkeLog.Recorder
+		}
+		if initCCt == nil {
+			return
+		}
+		if _, err := initCCt.getClusterAccessor(initCxt, wi); err != nil {
+			t.Log(err)
+		}
+	})
+}
+
+func TestClusterTrackerTracker2(t *testing.T) {
+	t.Run("Second", func(t *testing.T) {
+		if initCCt == nil {
+			return
+		}
+		if initMgr == nil {
+			return
+		}
+		initCCt.clusterAccessorExists(initObjectKey)
+		ac, _ := initCCt.loadAccessor(initObjectKey)
+		initCCt.storeAccessor(initObjectKey, ac)
+		wi1 := WatchInput{BKECluster: initCluster, Cluster: initObjectKey}
+		if bkeLog != nil {
+			wi1.EventRecorder = bkeLog.Recorder
+		}
+		if _, err := initCCt.getClusterAccessor(initCxt, wi1); err != nil {
 			t.Log(err)
 		}
 
-		objectKey := client2.ObjectKey{
-			Name: "bke-config",
-			//Name:      initName,
-			Namespace: initNamespace,
-		}
-		if _, err := cct.getClusterAccessor(cxt, WatchInput{BKECluster: initCluster, Cluster: objectKey, EventRecorder: bkeLog.Recorder}); err != nil {
-			t.Log(err)
-		}
-
-		cct.clusterAccessorExists(objectKey)
-		ac, _ := cct.loadAccessor(objectKey)
-		cct.storeAccessor(objectKey, ac)
-		if _, err := cct.getClusterAccessor(cxt, WatchInput{BKECluster: initCluster, Cluster: objectKey, EventRecorder: bkeLog.Recorder}); err != nil {
-			t.Log(err)
-		}
-		//cct.healthCheckCluster(cxt, &healthCheckInput{path: "version", cfg: initRestConfig, cluster: objectKey})
-		cct.deleteAccessor(cxt, objectKey)
-
-		cct.newClusterAccessor(cxt, objectKey, bkeLog, Index{})
-		cct.runningOnWorkloadCluster(cxt, initMgr.GetClient(), objectKey)
-
-		cct.controllerPodMetadata = initCluster.ObjectMeta.DeepCopy()
-		cct.runningOnWorkloadCluster(cxt, initMgr.GetClient(), objectKey)
-
-		cct.createHTTPClientAndMapper(initRestConfig, objectKey)
-		cct.createUncachedClient(initRestConfig, objectKey, nil, mgr.GetRESTMapper())
-		cct.createCachedClient(cxt, initRestConfig, objectKey, nil, mgr.GetRESTMapper(), []Index{}, bkeLog)
-
+		initCCt.deleteAccessor(initCxt, initObjectKey)
+		initCCt.newClusterAccessor(initCxt, initObjectKey, bkeLog, Index{})
+		initCCt.runningOnWorkloadCluster(initCxt, initMgr.GetClient(), initObjectKey)
+		initCCt.controllerPodMetadata = initCluster.ObjectMeta.DeepCopy()
+		initCCt.runningOnWorkloadCluster(initCxt, initMgr.GetClient(), initObjectKey)
+		initCCt.createHTTPClientAndMapper(initRestConfig, initObjectKey)
+		initCCt.createUncachedClient(initRestConfig, initObjectKey, nil, initManager.GetRESTMapper())
+		initCCt.createCachedClient(initCxt, initRestConfig, initObjectKey,
+			nil, initManager.GetRESTMapper(), []Index{}, bkeLog)
 		hci := healthCheckInput{}
-
 		hci.setDefaults()
-
 		AllowTrackerRemoteCluster((initCluster))
 	})
 }
 
 func TestClusterTrackerClientGet(t *testing.T) {
-	t.Run("Get", func(t *testing.T) {
-		cxt := context.Background()
-		clientwt := newClientWithTimeout(initMgr.GetClient(), initTimeout)
+	t.Run("Third", func(t *testing.T) {
 
-		key := client2.ObjectKey{
-			Name:      initCluster.Name,
-			Namespace: initCluster.Namespace,
+		if initMgr != nil {
+			cxt := context.Background()
+			clientwt := newClientWithTimeout(initMgr.GetClient(), initTimeout)
+
+			key := client2.ObjectKey{
+				Name:      initCluster.Name,
+				Namespace: initCluster.Namespace,
+			}
+			var ob client2.Object
+			if err := clientwt.Get(cxt, key, ob); err != nil {
+				t.Skip(err)
+			}
 		}
-		var ob client2.Object
-		if err := clientwt.Get(cxt, key, ob); err != nil {
-			t.Skip(err)
-		}
+
 	})
 }
 func TestClusterTrackerClientList(t *testing.T) {
-	t.Run("List", func(t *testing.T) {
-		cxt := context.Background()
-		clientwt := newClientWithTimeout(initMgr.GetClient(), initTimeout)
+	t.Run("five", func(t *testing.T) {
+		if initMgr != nil {
+			cxt := context.Background()
+			clientwt := newClientWithTimeout(initMgr.GetClient(), initTimeout)
 
-		var obs client2.ObjectList
-		if err := clientwt.List(cxt, obs); err != nil {
-			t.Skip(err)
+			var obs client2.ObjectList
+			if err := clientwt.List(cxt, obs); err != nil {
+				t.Skip(err)
+			}
 		}
 	})
 }

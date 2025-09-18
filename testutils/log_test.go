@@ -17,7 +17,7 @@ import (
 	"testing"
 )
 
-func TestUtilsLog(t *testing.T) {
+func TestLog(t *testing.T) {
 	t.Run("log", func(t *testing.T) {
 		NewLog()
 	})

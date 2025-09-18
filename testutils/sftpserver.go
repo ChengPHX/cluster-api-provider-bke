@@ -21,6 +21,7 @@ import (
 	"github.com/pkg/sftp"
 )
 
+// SftpTestServer for close
 type SftpTestServer struct {
 	sshAddr string
 	sshSrv  *ssh.Server
@@ -29,6 +30,7 @@ type SftpTestServer struct {
 	stop    chan struct{}
 }
 
+// StartTestSFTPServer for sftp test
 func StartTestSFTPServer(sshTestServer *SshTestServer, opt ...string) *SftpTestServer {
 	tempDir := os.TempDir() // 自动清理的临时目录
 
@@ -60,7 +62,6 @@ func StartTestSFTPServer(sshTestServer *SshTestServer, opt ...string) *SftpTestS
 		if err := sshTestServer.Server.ListenAndServe(); err != nil {
 			select {
 			case <-ts.stop:
-				// expected shutdown
 			default:
 				fmt.Errorf("SSH server error: %v", err)
 			}
@@ -71,6 +72,7 @@ func StartTestSFTPServer(sshTestServer *SshTestServer, opt ...string) *SftpTestS
 	return ts
 }
 
+// Shutdown done close
 func (ts *SftpTestServer) Shutdown() {
 	close(ts.stop)
 	if ts.sftpSrv != nil {

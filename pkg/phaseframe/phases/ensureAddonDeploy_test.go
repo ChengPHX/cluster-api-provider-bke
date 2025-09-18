@@ -16,6 +16,7 @@ package phases
 import (
 	"context"
 	"fmt"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -25,6 +26,8 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	v12 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/client-go/rest"
+	"k8s.io/client-go/tools/record"
 	v1beta12 "sigs.k8s.io/cluster-api/api/v1beta1"
 
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
@@ -33,9 +36,6 @@ import (
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
-	"k8s.io/client-go/rest"
-	"k8s.io/client-go/tools/record"
-	"net/http/httptest"
 )
 
 var initCxt = context.Background()
@@ -58,54 +58,31 @@ func initNewBkeClusterFun() {
 			Annotations: map[string]string{},
 			UID:         "newxasdfawefraqwerqwer",
 			OwnerReferences: []v12.OwnerReference{
-				{
-					Kind:       "Cluster",
-					Name:       initCluster.Name,
+				{Kind: "Cluster", Name: initCluster.Name,
 					APIVersion: fmt.Sprintf("%s/%s", v1beta1.GroupVersion.Group, v1beta1.GroupVersion.Version),
 				},
 			},
 		},
 		Spec: confv1beta1.BKEClusterSpec{
-			ControlPlaneEndpoint: confv1beta1.APIEndpoint{
-				Host: "127.0.0.1",
-				Port: 6443,
-			},
+			ControlPlaneEndpoint: confv1beta1.APIEndpoint{Host: "127.0.0.1", Port: 6443},
 			ClusterConfig: &confv1beta1.BKEConfig{
 				Cluster: confv1beta1.Cluster{
-					ImageRepo: confv1beta1.Repo{
-						Domain: "deploy.bocloud.k8s",
-						Port:   "40443",
-						Prefix: "kubernetes",
-					},
+					ImageRepo:         confv1beta1.Repo{Domain: "deploy.bocloud.k8s", Port: "40443", Prefix: "kubernetes"},
 					KubernetesVersion: "v1.29.2",
 				},
 				Nodes: []confv1beta1.Node{
-					{
-						Hostname: "cluster",
-						Port:     "22",
-						Role:     []string{bkenode.MasterWorkerNodeRole, bkenode.EtcdNodeRole, bkenode.MasterNodeRole},
-					},
+					{Hostname: "cluster", Port: "22", Role: []string{bkenode.MasterWorkerNodeRole, bkenode.EtcdNodeRole,
+						bkenode.MasterNodeRole}},
 				},
-				Addons:      nil,
-				CustomExtra: nil,
+				Addons: nil, CustomExtra: nil,
 			},
 		},
 		Status: confv1beta1.BKEClusterStatus{
-			ClusterStatus: v1beta1.ClusterDeleting,
-			PhaseStatus: confv1beta1.PhaseStatus{
-				{
-					Status: v1beta1.PhaseSucceeded,
-				},
-			},
+			ClusterStatus:     v1beta1.ClusterDeleting,
+			PhaseStatus:       confv1beta1.PhaseStatus{{Status: v1beta1.PhaseSucceeded}},
 			KubernetesVersion: "v1.24.1",
 			NodesStatus: confv1beta1.NodesStates{
-				{
-					Node: confv1beta1.Node{
-						Role: []string{bkenode.WorkerNodeRole},
-						IP:   "127.0.0.1",
-					},
-					StateCode: 1,
-				},
+				{Node: confv1beta1.Node{Role: []string{bkenode.WorkerNodeRole}, IP: "127.0.0.1"}, StateCode: 1},
 			},
 		},
 	}
@@ -170,12 +147,14 @@ func InitinitPhaseContextFun() {
 
 	initPhaseContext = &phaseframe.PhaseContext{
 		BKECluster: &initNewBkeCluster,
-		Client:     initClient.GetClient(),
-		RestConfig: initClient.GetConfig(),
 		Scheme:     initScheme,
 		Cluster:    &initCluster,
 		Context:    context.Background(),
 		Log:        initLog,
+	}
+	if initClient != nil {
+		initPhaseContext.Client = initClient.GetClient()
+		initPhaseContext.RestConfig = initClient.GetConfig()
 	}
 
 }
@@ -190,7 +169,8 @@ func GenClient() {
 	localKubeconfigSecret.SetName(constant.LocalKubeConfigName)
 	localKubeconfigSecret.SetNamespace(v12.NamespaceSystem)
 	initClient, initScheme = testutils.TestGetManagerClient([]func(*runtime.Scheme) error{corev1.AddToScheme,
-		v1beta1.AddToScheme, v1beta12.AddToScheme, agentv1beta1.AddToScheme}, &initOldBkeCluster, &initCluster, kubeConfigSecret, nodes, localKubeconfigSecret, command)
+		v1beta1.AddToScheme, v1beta12.AddToScheme, agentv1beta1.AddToScheme},
+		&initOldBkeCluster, &initCluster, kubeConfigSecret, nodes, localKubeconfigSecret, command)
 
 }
 func initKubeconfigSecret() *corev1.Secret {
@@ -212,11 +192,9 @@ func initKubeconfigSecret() *corev1.Secret {
 }
 func initNodes() *corev1.Node {
 	return &corev1.Node{
-		ObjectMeta: v12.ObjectMeta{
-			Name: "node1",
+		ObjectMeta: v12.ObjectMeta{Name: "node1",
 			Labels: map[string]string{
-				corev1.LabelHostname:      "",
-				label.NodeRoleMasterLabel: "",
+				corev1.LabelHostname: "", label.NodeRoleMasterLabel: "",
 			},
 		},
 		Status: corev1.NodeStatus{
@@ -226,12 +204,7 @@ func initNodes() *corev1.Node {
 			Addresses: []corev1.NodeAddress{
 				{Address: "127.0.0.1"},
 			},
-			Conditions: []corev1.NodeCondition{
-				{
-					Type:   corev1.NodeReady,
-					Status: corev1.ConditionTrue,
-				},
-			},
+			Conditions: []corev1.NodeCondition{{Type: corev1.NodeReady, Status: corev1.ConditionTrue}},
 		},
 	}
 }
@@ -245,20 +218,6 @@ func initCommand() *agentv1beta1.Command {
 				label.NodeRoleMasterLabel: "",
 			},
 		},
-		//Status: corev1.NodeStatus{
-		//	NodeInfo: corev1.NodeSystemInfo{
-		//		KernelVersion: "v1.29.1",
-		//	},
-		//	Addresses: []corev1.NodeAddress{
-		//		{Address: "127.0.0.1"},
-		//	},
-		//	Conditions: []corev1.NodeCondition{
-		//		{
-		//			Type:   corev1.NodeReady,
-		//			Status: corev1.ConditionTrue,
-		//		},
-		//	},
-		//},
 	}
 }
 func TestEnsureAddonDeploy(t *testing.T) {
@@ -273,13 +232,16 @@ func TestEnsureAddonDeploy(t *testing.T) {
 		deepBkeCluster := initNewBkeCluster.DeepCopy()
 		pp.NeedExecute(&initOldBkeCluster, deepBkeCluster)
 
-		initPhaseContext.Cluster = nil
+		if initPhaseContext != nil {
+			initPhaseContext.Cluster = nil
+		}
+
 		pp = NewEnsureAddonDeploy(initPhaseContext)
 
 		deepBkeCluster.Status.NodesStatus = nil
 		pp.NeedExecute(&initOldBkeCluster, deepBkeCluster)
 
-		deepBkeCluster.DeletionTimestamp = &v12.Time{time.Now()}
+		deepBkeCluster.DeletionTimestamp = &v12.Time{Time: time.Now()}
 		pp.NeedExecute(&initOldBkeCluster, deepBkeCluster)
 
 	})

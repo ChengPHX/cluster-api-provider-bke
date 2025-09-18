@@ -71,27 +71,11 @@ func TestCommandMethod(t *testing.T) {
 }
 func TestCommand(t *testing.T) {
 	t.Run("BaseCommand", func(t *testing.T) {
-
 		command := v1beta1.Command{
 			Status: map[string]*v1beta1.CommandStatus{
-				"localhost": {
-					Phase: v1beta1.CommandSuspend,
-				},
-				"localhost1": {
-					Phase: v1beta1.CommandRunning,
-				},
-				"localhost2": {
-					Phase: v1beta1.CommandFailed,
-				},
-				"localhost3": {
-					Phase: v1beta1.CommandSuspend,
-				},
-				"localhost4": {
-					Status: metav1.ConditionTrue,
-				},
-				"localhost5": {
-					Failed: 1,
-				},
+				"localhost": {Phase: v1beta1.CommandSuspend}, "localhost1": {Phase: v1beta1.CommandRunning},
+				"localhost2": {Phase: v1beta1.CommandFailed}, "localhost3": {Phase: v1beta1.CommandSuspend},
+				"localhost4": {Status: metav1.ConditionTrue}, "localhost5": {Failed: 1},
 			},
 		}
 		if err := ValidateCommand(&command); err != nil {
@@ -99,11 +83,9 @@ func TestCommand(t *testing.T) {
 		}
 
 		command.Spec = v1beta1.CommandSpec{
-			Suspend:  false,
-			NodeName: initCommandName,
-			NodeSelector: &metav1.LabelSelector{
-				MatchLabels: map[string]string{},
-			},
+			Suspend:      false,
+			NodeName:     initCommandName,
+			NodeSelector: &metav1.LabelSelector{MatchLabels: map[string]string{}},
 		}
 		if err := ValidateCommand(&command); err != nil {
 			t.Error(err)
@@ -114,17 +96,10 @@ func TestCommand(t *testing.T) {
 		command.Spec.Suspend = false
 		CheckCommandStatus(&command)
 
-		metav1Object := metav1.ObjectMeta{
-			UID: "xxxxxxxxxxxxxxxxx",
-		}
 		command.UID = "xxxxxxxxxxxxxxxxx"
-		IsOwnerRefCommand(&metav1Object, command)
+		IsOwnerRefCommand(&metav1.ObjectMeta{UID: "xxxxxxxxxxxxxxxxx"}, command)
 
-		nodes := bkenode.Nodes{
-			{
-				IP: "localhost",
-			},
-		}
+		nodes := bkenode.Nodes{{IP: "localhost"}}
 		getNodeSelector(nodes)
 
 	})

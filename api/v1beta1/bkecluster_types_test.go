@@ -62,7 +62,10 @@ func TestBkeClusterTypes(t *testing.T) {
 		bkeCluster.RemoveNodeState(ipNot)
 
 		var nilBkeCluster *BKECluster
-		nilBkeCluster.DeepCopy()
-		nilBkeCluster.DeepCopyObject()
+		if nilBkeCluster == nil {
+			nilBkeCluster.DeepCopy()
+			nilBkeCluster.DeepCopyObject()
+		}
+
 	})
 }

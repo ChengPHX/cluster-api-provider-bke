@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	"go.uber.org/zap"
+
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 )
 
@@ -36,14 +37,16 @@ func TestMain(m *testing.M) {
 	startServer()
 	initLog = testutils.NewLog()
 	m.Run()
-	initsftpServer.Shutdown()
-	initSshServer.Shutdown()
+	if initsftpServer != nil {
+		initsftpServer.Shutdown()
+	}
+	if initSshServer != nil {
+		initSshServer.Shutdown()
+	}
 }
 func startServer() {
 	initSshServer = testutils.StartTestSSHServer(initHost.User, initHost.Password)
-	//defer initSshServer.Shutdown()
 	initsftpServer = testutils.StartTestSFTPServer(initSshServer)
-	//defer sftpServer.Shutdown()
 	initHost.Port = initSshServer.Port
 }
 func TestMulticli(t *testing.T) {
@@ -77,7 +80,6 @@ func TestMulticli(t *testing.T) {
 }
 func TestMulticli2(t *testing.T) {
 	t.Run("Multicli2", func(t *testing.T) {
-		//cxt, _ := context.WithTimeout(context.Background(), 1*time.Second)
 		cxt := context.Background()
 		multiCli := NewMultiCli(cxt)
 		multiCli.SetLogger(initLog)
@@ -96,7 +98,6 @@ func TestMulticli2(t *testing.T) {
 
 		multiCli.RemoveCustomCmdFunc(initHost.Address)
 
-		//multiCli.Run(Command{Cmds: Commands{"echo"}})
 		multiCli.Close()
 	})
 }

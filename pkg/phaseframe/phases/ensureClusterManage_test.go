@@ -14,8 +14,9 @@
 package phases
 
 import (
-	"gopkg.openfuyao.cn/bkecommon"
 	"testing"
+
+	"gopkg.openfuyao.cn/bkecommon"
 )
 
 func TestEnsureClusterManage(t *testing.T) {
@@ -27,9 +28,5 @@ func TestEnsureClusterManage(t *testing.T) {
 			bkecommon.BKEClusterFromAnnotationKey: "asdfasdf",
 		})
 		ecm.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
-
-		//if _, err := ecm.Execute(); err != nil {
-		//	t.Log(err)
-		//}
 	})
 }

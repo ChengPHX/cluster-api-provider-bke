@@ -14,9 +14,10 @@
 package phases
 
 import (
-	v12 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"testing"
 	"time"
+
+	v12 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 func TestEnsureDryRun(t *testing.T) {
@@ -35,7 +36,7 @@ func TestEnsureDryRun(t *testing.T) {
 		nb.Spec.Pause = true
 		edr.NeedExecute(&initOldBkeCluster, nb)
 
-		nb.DeletionTimestamp = &v12.Time{time.Now()}
+		nb.DeletionTimestamp = &v12.Time{Time: time.Now()}
 		edr.NeedExecute(&initOldBkeCluster, nb)
 	})
 }

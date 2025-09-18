@@ -19,40 +19,42 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
+var initUst = []unstructured.Unstructured{
+	{
+		Object: map[string]interface{}{
+			"apiVersion": "bke.bocloud.com/v1beta1",
+			"kind":       "BKECluster",
+			"metadata": map[string]interface{}{
+				"name":      "bkecluster-1",
+				"namespace": "default",
+			},
+			"itmes": "abcd",
+		},
+	},
+	{
+		Object: map[string]interface{}{
+			"apiVersion": "v1",
+			"kind":       "SecretList",
+			"metadata": map[string]interface{}{
+				"name":      "secret-1",
+				"namespace": "default",
+			},
+		},
+	},
+}
+
 func TestAddonutil(t *testing.T) {
-	ust := []unstructured.Unstructured{
-		{
-			Object: map[string]interface{}{
-				"apiVersion": "bke.bocloud.com/v1beta1",
-				"kind":       "BKECluster",
-				"metadata": map[string]interface{}{
-					"name":      "bkecluster-1",
-					"namespace": "default",
-				},
-				"itmes": "abcd",
-			},
-		},
-		{
-			Object: map[string]interface{}{
-				"apiVersion": "v1",
-				"kind":       "SecretList",
-				"metadata": map[string]interface{}{
-					"name":      "secret-1",
-					"namespace": "default",
-				},
-			},
-		},
-	}
+
 	t.Run("SortInstallUnstructuredByKind", func(t *testing.T) {
-		SortInstallUnstructuredByKind(ust)
+		SortInstallUnstructuredByKind(initUst)
 	})
 
 	t.Run("SortUninstallUnstructuredByKind", func(t *testing.T) {
-		SortUninstallUnstructuredByKind(ust)
+		SortUninstallUnstructuredByKind(initUst)
 	})
 
 	t.Run("UnwrapList", func(t *testing.T) {
-		deepUst := ust[0].DeepCopy()
+		deepUst := initUst[0].DeepCopy()
 		if _, err := UnwrapList(*deepUst); err != nil {
 			t.Log(err)
 		}
@@ -76,7 +78,7 @@ func TestAddonutil(t *testing.T) {
 			t.Log(err1)
 		}
 
-		deepUst1 := ust[1].DeepCopy()
+		deepUst1 := initUst[1].DeepCopy()
 		UnwrapList(*deepUst1)
 	})
 }

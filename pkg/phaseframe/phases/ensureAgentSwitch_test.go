@@ -23,7 +23,5 @@ func TestEnsureAgentSwitch(t *testing.T) {
 		if _, err := eas.Execute(); err != nil {
 			t.Log(err)
 		}
-		//initPhaseContext.BKECluster.SetAnnotations(map[string]string{})
-		//eas.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
 	})
 }

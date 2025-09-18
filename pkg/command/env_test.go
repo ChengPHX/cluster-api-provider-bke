@@ -14,8 +14,9 @@
 package command
 
 import (
-	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	"testing"
+
+	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 )
 
 func TestCommandENV(t *testing.T) {
@@ -25,8 +26,6 @@ func TestCommandENV(t *testing.T) {
 			BaseCommand:  initRs,
 			DryRun:       true,
 			PrePullImage: true,
-			//Nodes:         initNodes,
-			//BkeConfigName: "test",
 		}
 
 		rs.Client = nil

@@ -15,6 +15,7 @@
 package statusmanage
 
 import (
+	"fmt"
 	"os"
 	"testing"
 
@@ -26,14 +27,19 @@ import (
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/annotation"
 )
 
-func TestStatusManager(t *testing.T) {
-	hostName, err := os.Hostname()
+var initHostname = ""
+var initBkeCluster *bkev1beta1.BKECluster
+
+func init() {
+	var err error
+	initHostname, err = os.Hostname()
 	if err != nil {
-		t.Log(err)
+		fmt.Println(err)
 	}
+
 	role := []string{bkenode.MasterWorkerNodeRole, bkenode.EtcdNodeRole}
 
-	bkeCluster := &bkev1beta1.BKECluster{
+	initBkeCluster = &bkev1beta1.BKECluster{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "test",
 			Namespace: "kube-system",
@@ -44,7 +50,7 @@ func TestStatusManager(t *testing.T) {
 		Spec: confv1beta1.BKEClusterSpec{
 			ClusterConfig: &confv1beta1.BKEConfig{
 				Nodes: []confv1beta1.Node{
-					{Hostname: hostName, Port: "1122", Role: role},
+					{Hostname: initHostname, Port: "1122", Role: role},
 				},
 			},
 		},
@@ -54,18 +60,21 @@ func TestStatusManager(t *testing.T) {
 				{
 					State: bkev1beta1.NodeInitializing,
 					Node: confv1beta1.Node{
-						IP: hostName,
+						IP: initHostname,
 					},
 					StateCode: 257,
 				},
 			},
 		},
 	}
+}
+func TestStatusManager(t *testing.T) {
+
 	sm := &StatusManager{}
 	t.Run("ConfigurationFlag", func(t *testing.T) {
 		sm = NewStatusManager()
 
-		nclusterforstatus := bkeCluster.DeepCopy()
+		nclusterforstatus := initBkeCluster.DeepCopy()
 		nclusterforstatus.Status.ClusterStatus = confv1beta1.ClusterStatus(bkev1beta1.ClusterPauseFailed)
 		nclusterforstatus.Status.NodesStatus[0].State = confv1beta1.NodeStates(bkev1beta1.NodeInitFailed)
 		sm.SetStatus(nclusterforstatus)
@@ -74,30 +83,36 @@ func TestStatusManager(t *testing.T) {
 		nclusterforstatus.SetAnnotations(map[string]string{})
 		sm.SetStatus(nclusterforstatus)
 
-		sm.GetCtrlResult(bkeCluster)
-		ncluster := bkeCluster.DeepCopy()
+		sm.GetCtrlResult(initBkeCluster)
+		ncluster := initBkeCluster.DeepCopy()
 		ncluster.SetName("")
 		sm.GetCtrlResult(ncluster)
 
 		ncluster.Status.ClusterStatus = bkev1beta1.ClusterPaused
 		sm.GetCtrlResult(ncluster)
+	})
+}
 
-		sm.GetNodesResult(bkeCluster, hostName)
+func TestStatusManager1(t *testing.T) {
+	sm := &StatusManager{}
+	t.Run("ConfigurationFlag1", func(t *testing.T) {
+		sm = NewStatusManager()
 
-		nbkecluster := bkeCluster.DeepCopy()
+		sm.GetNodesResult(initBkeCluster, initHostname)
+
+		nbkecluster := initBkeCluster.DeepCopy()
 
 		sm.GetNodesResult(nbkecluster, "127.0.0.100")
 
-		//sm.RemoveSingleNodeStatusCache(nbkecluster, "22222222222")
-		sm.RemoveSingleNodeStatusCache(nbkecluster, hostName)
+		sm.RemoveSingleNodeStatusCache(nbkecluster, initHostname)
 
-		sm.RemoveClusterStatusManagerCache(bkeCluster)
+		sm.RemoveClusterStatusManagerCache(initBkeCluster)
 
 		sm.GetNodesResult(nbkecluster, "127.0.0.101")
 
-		sm.RemoveBKEClusterStatusCache(bkeCluster)
-		sm.RemoveNodesStatusCache(bkeCluster)
+		sm.RemoveBKEClusterStatusCache(initBkeCluster)
+		sm.RemoveNodesStatusCache(initBkeCluster)
 
-		sm.RemoveSingleNodeStatusCache(nbkecluster, hostName)
+		sm.RemoveSingleNodeStatusCache(nbkecluster, initHostname)
 	})
 }

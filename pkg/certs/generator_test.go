@@ -57,7 +57,8 @@ var initBkeCluster = &bkev1beta1.BKECluster{
 var initClient client.Client
 
 func init() {
-	initClient, _ = testutils.TestGetRuntimeFakeClient([]func(*runtime.Scheme) error{bkev1beta1.AddToScheme}, initBkeCluster)
+	initClient, _ = testutils.TestGetRuntimeFakeClient(
+		[]func(*runtime.Scheme) error{bkev1beta1.AddToScheme}, initBkeCluster)
 }
 
 func TestGenerateCert(t *testing.T) {
@@ -85,7 +86,7 @@ func TestGenerateKubeconfig(t *testing.T) {
 		bkeinit.SetDefaultBKEConfig(&cfg)
 
 		generator := NewKubernetesCertGenerator(context.Background(), initClient, initBkeCluster)
-		generator.ConfigKubeConfig(net.JoinHostPort("3.3.3.3", "6443"))
+		generator.ConfigKubeConfig(net.JoinHostPort("127.0.0.1", "6443"))
 		if err := generator.LookUpOrGenerate(); err != nil {
 			t.Skip(err)
 		}

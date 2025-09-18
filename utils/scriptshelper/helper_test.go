@@ -15,13 +15,15 @@ package scriptshelper
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
+
+	v12 "k8s.io/api/core/v1"
+	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
-	v12 "k8s.io/api/core/v1"
-	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"path/filepath"
+	labelhelper "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
 )
 
 var initPerm = os.FileMode(0664) // 0664文件权限
@@ -29,7 +31,8 @@ var initPerm = os.FileMode(0664) // 0664文件权限
 func TestHelper(t *testing.T) {
 
 	testCm := &v12.ConfigMap{
-		ObjectMeta: v1.ObjectMeta{Name: "test", Namespace: "cluster-system"},
+		ObjectMeta: v1.ObjectMeta{Name: "test",
+			Namespace: "cluster-system", Labels: map[string]string{labelhelper.ScriptsLabelKey: ""}},
 	}
 	client, _ := testutils.TestGetManagerClient(nil, testCm)
 
@@ -55,10 +58,13 @@ echo "============================"`
 		if err := os.WriteFile(pyf, []byte(pyContent), initPerm); err != nil {
 			t.Log(err)
 		}
-		CreateScriptsConfigMaps(client.GetClient())
+		if err := CreateScriptsConfigMaps(client.GetClient()); err != nil {
+			t.Log(err)
+		}
 	})
 	t.Run("ListScriptsConfigMaps", func(t *testing.T) {
-
-		ListScriptsConfigMaps(client.GetClient())
+		if _, err := ListScriptsConfigMaps(client.GetClient()); err != nil {
+			t.Log(err)
+		}
 	})
 }

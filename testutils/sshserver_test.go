@@ -22,7 +22,7 @@ import (
 	gossh "golang.org/x/crypto/ssh"
 )
 
-func TestUtilsSsh(t *testing.T) {
+func TestSsh(t *testing.T) {
 	t.Run("ssh", func(t *testing.T) {
 		initSshServer := StartTestSSHServer(initUser, initPassword)
 		defer initSshServer.Shutdown()
@@ -30,10 +30,9 @@ func TestUtilsSsh(t *testing.T) {
 		config := &gossh.ClientConfig{
 			User:            initUser,
 			Auth:            []gossh.AuthMethod{gossh.Password(initPassword)},
-			Timeout:         30 * time.Second,
+			Timeout:         30 * time.Second, // 30秒超时时间
 			HostKeyCallback: func(hostname string, remote net.Addr, key gossh.PublicKey) error { return nil },
 		}
-		//config.SetDefaults()
 
 		sshClient, err := gossh.Dial("tcp", initSshServer.Server.Addr, config)
 		if err != nil {
