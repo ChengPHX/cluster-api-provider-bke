@@ -33,7 +33,6 @@ func TestUtilsSsh(t *testing.T) {
 			Timeout:         30 * time.Second,
 			HostKeyCallback: func(hostname string, remote net.Addr, key gossh.PublicKey) error { return nil },
 		}
-		//config.SetDefaults()
 
 		sshClient, err := gossh.Dial("tcp", initSshServer.Server.Addr, config)
 		if err != nil {

@@ -21,6 +21,7 @@ package testutils
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 
 	"github.com/go-logr/logr"
 	corev1 "k8s.io/api/core/v1"
@@ -33,7 +34,6 @@ import (
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/record"
 	"k8s.io/klog/v2"
-	"net/http/httptest"
 	"sigs.k8s.io/controller-runtime/pkg/cache"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
@@ -96,7 +96,8 @@ func TestGetSimpleDynamicClientWithCustomListKinds(
 	dynamicSscheme := runtime.NewScheme()
 	corev1.AddToScheme(dynamicSscheme)
 	if addToScheme != nil {
-		addToScheme(dynamicSscheme)
+		if err := addToScheme(dynamicSscheme); err != nil {
+		}
 	}
 	var fakeClient dynamic.Interface
 

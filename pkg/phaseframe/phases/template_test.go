@@ -14,10 +14,12 @@
 package phases
 
 import (
+	"testing"
+
 	"go.uber.org/zap"
+
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/phaseframe"
-	"testing"
 )
 
 func TestNewXXX(t *testing.T) {

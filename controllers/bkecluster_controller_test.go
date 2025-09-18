@@ -202,7 +202,8 @@ func TestBKEClusterController(t *testing.T) {
 		markBKEClusterHealthyStatus(&initBkeCluster, confv1beta1.ClusterHealthState("normal"))
 	})
 	t.Run("clusterToBKEClusterMapFunc", func(t *testing.T) {
-		returnFun := clusterToBKEClusterMapFunc(initCtx, v1beta1.GroupVersion.WithKind("BKECluster"), initMgr.GetClient(), &initBkeCluster)
+		returnFun := clusterToBKEClusterMapFunc(initCtx,
+			v1beta1.GroupVersion.WithKind("BKECluster"), initMgr.GetClient(), &initBkeCluster)
 		returnFun(context.Background(), &initCluster)
 	})
 }

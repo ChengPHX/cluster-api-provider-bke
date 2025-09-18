@@ -2,17 +2,18 @@ package testutils
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"time"
 
-	"fmt"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
 	clientcmdapi "k8s.io/client-go/tools/clientcmd/api"
-	"time"
 )
 
+// TestGetK8sServerHttp for kubernetes.Clientset test
 func TestGetK8sServerHttp(mapObjs map[string]interface{}) (*rest.Config, *httptest.Server) {
 	handlerMap := map[string]interface{}{
 		"/":        &metav1.RootPaths{Paths: []string{"/api", "/apis"}},
@@ -56,12 +57,20 @@ func TestGetK8sServerHttp(mapObjs map[string]interface{}) (*rest.Config, *httpte
 		if obj, ok = handlerMap[key]; !ok {
 			fmt.Println(fmt.Sprintf("[ info_k8s_http_server_request: %s not found ]", key))
 			w.WriteHeader(http.StatusNotFound)
-			json.Unmarshal([]byte(`{"kind":"Status","apiVersion":"v1","status":"Failure","message":"not found"}`), &obj)
+			if err := json.Unmarshal(
+				[]byte(`{"kind":"Status","apiVersion":"v1","status":"Failure","message":"not found"}`), &obj); err != nil {
+				fmt.Println(err)
+			}
 		}
 		w.Header().Set("Content-Type", "application/json")
-		objBytes, _ := json.Marshal(obj)
+		objBytes, err := json.Marshal(obj)
+		if err != nil {
+			fmt.Println(err)
+		}
 
-		w.Write(objBytes)
+		if _, err := w.Write(objBytes); err != nil {
+			fmt.Println(err)
+		}
 
 	})
 	ts := httptest.NewServer(httpHandlerFunc)
@@ -76,6 +85,7 @@ func TestGetK8sServerHttp(mapObjs map[string]interface{}) (*rest.Config, *httpte
 	return config, ts
 }
 
+// RestConfigToKubeConfig for rest.Config
 func RestConfigToKubeConfig(config *rest.Config, contextName string) ([]byte, error) {
 	// 1. 构建集群配置
 	cluster := &clientcmdapi.Cluster{

@@ -57,7 +57,8 @@ var initBkeCluster = &bkev1beta1.BKECluster{
 var initClient client.Client
 
 func init() {
-	initClient, _ = testutils.TestGetRuntimeFakeClient([]func(*runtime.Scheme) error{bkev1beta1.AddToScheme}, initBkeCluster)
+	initClient, _ = testutils.TestGetRuntimeFakeClient(
+		[]func(*runtime.Scheme) error{bkev1beta1.AddToScheme}, initBkeCluster)
 }
 
 func TestGenerateCert(t *testing.T) {

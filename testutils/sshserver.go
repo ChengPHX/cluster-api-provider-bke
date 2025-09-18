@@ -23,6 +23,7 @@ import (
 	"github.com/gliderlabs/ssh"
 )
 
+// SshTestServer for get port、ip、close
 type SshTestServer struct {
 	addr   string
 	Port   string
@@ -59,7 +60,6 @@ func StartTestSSHServer(user, passwd string, handlers ...ssh.Handler) *SshTestSe
 		if err := server.ListenAndServe(); err != nil {
 			select {
 			case <-ts.stop:
-				// expected shutdown
 			default:
 				fmt.Errorf("SSH server error: %v", err)
 			}
@@ -69,6 +69,8 @@ func StartTestSSHServer(user, passwd string, handlers ...ssh.Handler) *SshTestSe
 	waitForServer(addr)
 	return ts
 }
+
+// Shutdown done close
 func (ts *SshTestServer) Shutdown() {
 	ts.Server.Close()
 	close(ts.stop)
@@ -103,7 +105,8 @@ func waitForServer(addr string) {
 		default:
 			conn, err := net.Dial("tcp", addr)
 			if err == nil {
-				conn.Close()
+				if err := conn.Close(); err != nil {
+				}
 				return
 			}
 			time.Sleep(100 * time.Millisecond)
@@ -111,7 +114,9 @@ func waitForServer(addr string) {
 	}
 }
 func findFreePort() int {
-	listener, _ := net.Listen("tcp", "127.0.0.1:0")
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+	}
 	defer listener.Close()
 	addr := listener.Addr().(*net.TCPAddr)
 

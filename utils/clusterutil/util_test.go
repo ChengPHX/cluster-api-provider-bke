@@ -20,11 +20,11 @@ import (
 
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
-
-	"gopkg.openfuyao.cn/bkecommon"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 	corev1 "k8s.io/api/core/v1"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"gopkg.openfuyao.cn/bkecommon"
+
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 )
 
 func TestClusterutil(t *testing.T) {

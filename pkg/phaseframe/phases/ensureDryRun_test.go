@@ -14,9 +14,10 @@
 package phases
 
 import (
-	v12 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"testing"
 	"time"
+
+	v12 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 func TestEnsureDryRun(t *testing.T) {

@@ -14,9 +14,10 @@
 package command
 
 import (
-	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	"os"
 	"testing"
+
+	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 )
 
 func TestCommandLoadbalance(t *testing.T) {

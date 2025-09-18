@@ -15,10 +15,11 @@ package kube
 
 import (
 	"fmt"
-	bkeaddon "gopkg.openfuyao.cn/bkecommon/cluster/addon"
 	"os"
 	"path/filepath"
 	"testing"
+
+	bkeaddon "gopkg.openfuyao.cn/bkecommon/cluster/addon"
 )
 
 var initTaskFilePath = filepath.Join(os.TempDir(), "yaml")

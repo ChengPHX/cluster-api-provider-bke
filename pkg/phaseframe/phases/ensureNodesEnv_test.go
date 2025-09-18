@@ -14,8 +14,9 @@
 package phases
 
 import (
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/annotation"
 	"testing"
+
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/annotation"
 )
 
 func TestEnsureNodesEnv(t *testing.T) {

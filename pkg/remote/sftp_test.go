@@ -30,7 +30,9 @@ func TestSftp(t *testing.T) {
 		}
 		spath := filepath.Join(os.TempDir(), "abcd")
 		if _, err := os.Stat(spath); os.IsNotExist(err) {
-			os.WriteFile(spath, []byte(""), os.ModePerm)
+			if err := os.WriteFile(spath, []byte(""), os.ModePerm); err != nil {
+				t.Log(err)
+			}
 		}
 		if err := sftpClient.UploadFile(spath, os.TempDir()); err != nil {
 			t.Log(err)

@@ -16,6 +16,7 @@ package phases
 import (
 	"context"
 	"fmt"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -25,6 +26,8 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	v12 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/client-go/rest"
+	"k8s.io/client-go/tools/record"
 	v1beta12 "sigs.k8s.io/cluster-api/api/v1beta1"
 
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
@@ -33,9 +36,6 @@ import (
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
-	"k8s.io/client-go/rest"
-	"k8s.io/client-go/tools/record"
-	"net/http/httptest"
 )
 
 var initCxt = context.Background()
@@ -170,12 +170,14 @@ func InitinitPhaseContextFun() {
 
 	initPhaseContext = &phaseframe.PhaseContext{
 		BKECluster: &initNewBkeCluster,
-		Client:     initClient.GetClient(),
-		RestConfig: initClient.GetConfig(),
 		Scheme:     initScheme,
 		Cluster:    &initCluster,
 		Context:    context.Background(),
 		Log:        initLog,
+	}
+	if initClient != nil {
+		initPhaseContext.Client = initClient.GetClient()
+		initPhaseContext.RestConfig = initClient.GetConfig()
 	}
 
 }
@@ -190,7 +192,8 @@ func GenClient() {
 	localKubeconfigSecret.SetName(constant.LocalKubeConfigName)
 	localKubeconfigSecret.SetNamespace(v12.NamespaceSystem)
 	initClient, initScheme = testutils.TestGetManagerClient([]func(*runtime.Scheme) error{corev1.AddToScheme,
-		v1beta1.AddToScheme, v1beta12.AddToScheme, agentv1beta1.AddToScheme}, &initOldBkeCluster, &initCluster, kubeConfigSecret, nodes, localKubeconfigSecret, command)
+		v1beta1.AddToScheme, v1beta12.AddToScheme, agentv1beta1.AddToScheme},
+		&initOldBkeCluster, &initCluster, kubeConfigSecret, nodes, localKubeconfigSecret, command)
 
 }
 func initKubeconfigSecret() *corev1.Secret {
@@ -245,20 +248,6 @@ func initCommand() *agentv1beta1.Command {
 				label.NodeRoleMasterLabel: "",
 			},
 		},
-		//Status: corev1.NodeStatus{
-		//	NodeInfo: corev1.NodeSystemInfo{
-		//		KernelVersion: "v1.29.1",
-		//	},
-		//	Addresses: []corev1.NodeAddress{
-		//		{Address: "127.0.0.1"},
-		//	},
-		//	Conditions: []corev1.NodeCondition{
-		//		{
-		//			Type:   corev1.NodeReady,
-		//			Status: corev1.ConditionTrue,
-		//		},
-		//	},
-		//},
 	}
 }
 func TestEnsureAddonDeploy(t *testing.T) {
@@ -273,7 +262,10 @@ func TestEnsureAddonDeploy(t *testing.T) {
 		deepBkeCluster := initNewBkeCluster.DeepCopy()
 		pp.NeedExecute(&initOldBkeCluster, deepBkeCluster)
 
-		initPhaseContext.Cluster = nil
+		if initPhaseContext != nil {
+			initPhaseContext.Cluster = nil
+		}
+
 		pp = NewEnsureAddonDeploy(initPhaseContext)
 
 		deepBkeCluster.Status.NodesStatus = nil

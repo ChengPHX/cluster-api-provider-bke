@@ -175,11 +175,9 @@ func TestPhaseUtil(t *testing.T) {
 		nbkeclusterun.Spec.ClusterConfig.Cluster.KubernetesVersion = "v1.29.8"
 		GetNeedUpgradeNodes(nbkeclusterun)
 
-		//fmt.Println(fmt.Sprintf("|||||||||||||||||||||||||||||||||||||||||"))
 		GetRemoteBKEConfigCM(initCxt, initClientset)
 		MigrateBKEConfigCM(initCxt, initClient, initClientset)
 		GetRemoteNodeByBKENode(initCxt, initClientset, confv1beta1.Node{})
-		//fmt.Println(fmt.Sprintf("|||||||||||||||||||||||||||||||||||||||||"))
 
 		GetNeedUpgradeMasterNodes(initBkeCluster)
 		GetNeedUpgradeWorkerNodes(initBkeCluster)

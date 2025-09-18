@@ -15,15 +15,15 @@ package predicates
 
 import (
 	"testing"
+	"time"
 
+	"gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/event"
 
-	"gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/annotation"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/config"
-	"time"
 )
 
 var initGenerationNum = int64(1111)
@@ -127,7 +127,7 @@ func TestPredicatesBkeCluster3(t *testing.T) {
 
 		newBkeCluster := initBkecluster.DeepCopy()
 		newBkeCluster.Status.Conditions = v1beta1.ClusterConditions{
-			{Type: v1beta1.ClusterConditionType(v1beta1.ConditionStatus(bkev1beta1.InternalSpecChangeCondition))},
+			{Type: bkev1beta1.InternalSpecChangeCondition},
 		}
 		csc.UpdateFunc(event.UpdateEvent{
 			ObjectNew: newBkeCluster,
@@ -135,7 +135,7 @@ func TestPredicatesBkeCluster3(t *testing.T) {
 		})
 
 		newBkeCluster.Status.ClusterHealthState = bkev1beta1.Deploying
-		newBkeCluster.Status.Conditions[0].Type = v1beta1.ClusterConditionType(v1beta1.ConditionStatus(bkev1beta1.TypeOfManagementClusterGuessCondition))
+		newBkeCluster.Status.Conditions[0].Type = bkev1beta1.TypeOfManagementClusterGuessCondition
 		csc.UpdateFunc(event.UpdateEvent{
 			ObjectNew: newBkeCluster,
 			ObjectOld: oldBkecluster,

@@ -15,14 +15,15 @@ package scriptshelper
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
 	labelhelper "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
 	v12 "k8s.io/api/core/v1"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"path/filepath"
+
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
 )
 
 var initPerm = os.FileMode(0664) // 0664文件权限
@@ -30,7 +31,8 @@ var initPerm = os.FileMode(0664) // 0664文件权限
 func TestHelper(t *testing.T) {
 
 	testCm := &v12.ConfigMap{
-		ObjectMeta: v1.ObjectMeta{Name: "test", Namespace: "cluster-system", Labels: map[string]string{labelhelper.ScriptsLabelKey: ""}},
+		ObjectMeta: v1.ObjectMeta{Name: "test",
+			Namespace: "cluster-system", Labels: map[string]string{labelhelper.ScriptsLabelKey: ""}},
 	}
 	client, _ := testutils.TestGetManagerClient(nil, testCm)
 

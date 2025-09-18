@@ -14,9 +14,10 @@
 package phases
 
 import (
+	"testing"
+
 	"gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	v1 "k8s.io/api/core/v1"
-	"testing"
 )
 
 func TestEnsureWorkerJoin(t *testing.T) {

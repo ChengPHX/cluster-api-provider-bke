@@ -20,6 +20,7 @@ import (
 	"go.uber.org/zap/zapcore"
 )
 
+// NewLog util
 func NewLog() *zap.SugaredLogger {
 	// 1. 配置编码器（JSON格式，适合日志收集系统）
 	encoderConfig := zap.NewProductionEncoderConfig()

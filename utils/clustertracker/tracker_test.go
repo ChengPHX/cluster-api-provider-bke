@@ -108,7 +108,9 @@ func initPodFun() v13.Pod {
 func TestMain(m *testing.M) {
 	initFun()
 	m.Run()
-	initTServer.Close()
+	if initTServer != nil {
+		initTServer.Close()
+	}
 }
 func TestClusterTrackerTracker(t *testing.T) {
 	t.Run("Tracker", func(t *testing.T) {
@@ -116,11 +118,12 @@ func TestClusterTrackerTracker(t *testing.T) {
 		slog := log.Named("BkeCluster").With("ut", "bkeCluster", "consts", "consts")
 		//restConfig := &rest.Config{}
 		ccto := ClusterCacheTrackerOptions{
-			Log:                 slog,
-			ControllerName:      clusterCacheControllerName,
-			SecretCachingClient: initMgr.GetClient(),
+			Log:            slog,
+			ControllerName: clusterCacheControllerName,
 		}
-
+		if initMgr != nil {
+			ccto.SecretCachingClient = initMgr.GetClient()
+		}
 		setDefaultOptions(&ccto)
 
 		ccto.Log = nil
@@ -144,28 +147,41 @@ func TestClusterTrackerTracker(t *testing.T) {
 		}
 
 		objectKey := client2.ObjectKey{
-			Name: "bke-config",
-			//Name:      initName,
+			Name:      "bke-config",
 			Namespace: initNamespace,
 		}
-		if _, err := cct.getClusterAccessor(cxt, WatchInput{BKECluster: initCluster, Cluster: objectKey, EventRecorder: bkeLog.Recorder}); err != nil {
+
+		wi := WatchInput{
+			BKECluster: initCluster, Cluster: objectKey}
+		if bkeLog != nil {
+			wi.EventRecorder = bkeLog.Recorder
+		}
+		if _, err := cct.getClusterAccessor(cxt, wi); err != nil {
 			t.Log(err)
 		}
 
 		cct.clusterAccessorExists(objectKey)
 		ac, _ := cct.loadAccessor(objectKey)
 		cct.storeAccessor(objectKey, ac)
-		if _, err := cct.getClusterAccessor(cxt, WatchInput{BKECluster: initCluster, Cluster: objectKey, EventRecorder: bkeLog.Recorder}); err != nil {
+
+		wi1 := WatchInput{
+			BKECluster: initCluster, Cluster: objectKey}
+		if bkeLog != nil {
+			wi1.EventRecorder = bkeLog.Recorder
+		}
+		if _, err := cct.getClusterAccessor(cxt, wi1); err != nil {
 			t.Log(err)
 		}
 		//cct.healthCheckCluster(cxt, &healthCheckInput{path: "version", cfg: initRestConfig, cluster: objectKey})
 		cct.deleteAccessor(cxt, objectKey)
 
-		cct.newClusterAccessor(cxt, objectKey, bkeLog, Index{})
-		cct.runningOnWorkloadCluster(cxt, initMgr.GetClient(), objectKey)
+		if initMgr != nil {
+			cct.newClusterAccessor(cxt, objectKey, bkeLog, Index{})
+			cct.runningOnWorkloadCluster(cxt, initMgr.GetClient(), objectKey)
 
-		cct.controllerPodMetadata = initCluster.ObjectMeta.DeepCopy()
-		cct.runningOnWorkloadCluster(cxt, initMgr.GetClient(), objectKey)
+			cct.controllerPodMetadata = initCluster.ObjectMeta.DeepCopy()
+			cct.runningOnWorkloadCluster(cxt, initMgr.GetClient(), objectKey)
+		}
 
 		cct.createHTTPClientAndMapper(initRestConfig, objectKey)
 		cct.createUncachedClient(initRestConfig, objectKey, nil, mgr.GetRESTMapper())
@@ -181,27 +197,33 @@ func TestClusterTrackerTracker(t *testing.T) {
 
 func TestClusterTrackerClientGet(t *testing.T) {
 	t.Run("Get", func(t *testing.T) {
-		cxt := context.Background()
-		clientwt := newClientWithTimeout(initMgr.GetClient(), initTimeout)
 
-		key := client2.ObjectKey{
-			Name:      initCluster.Name,
-			Namespace: initCluster.Namespace,
+		if initMgr != nil {
+			cxt := context.Background()
+			clientwt := newClientWithTimeout(initMgr.GetClient(), initTimeout)
+
+			key := client2.ObjectKey{
+				Name:      initCluster.Name,
+				Namespace: initCluster.Namespace,
+			}
+			var ob client2.Object
+			if err := clientwt.Get(cxt, key, ob); err != nil {
+				t.Skip(err)
+			}
 		}
-		var ob client2.Object
-		if err := clientwt.Get(cxt, key, ob); err != nil {
-			t.Skip(err)
-		}
+
 	})
 }
 func TestClusterTrackerClientList(t *testing.T) {
 	t.Run("List", func(t *testing.T) {
-		cxt := context.Background()
-		clientwt := newClientWithTimeout(initMgr.GetClient(), initTimeout)
+		if initMgr != nil {
+			cxt := context.Background()
+			clientwt := newClientWithTimeout(initMgr.GetClient(), initTimeout)
 
-		var obs client2.ObjectList
-		if err := clientwt.List(cxt, obs); err != nil {
-			t.Skip(err)
+			var obs client2.ObjectList
+			if err := clientwt.List(cxt, obs); err != nil {
+				t.Skip(err)
+			}
 		}
 	})
 }

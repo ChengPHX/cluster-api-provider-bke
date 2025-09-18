@@ -14,8 +14,9 @@
 package phases
 
 import (
-	corev1 "k8s.io/api/core/v1"
 	"testing"
+
+	corev1 "k8s.io/api/core/v1"
 )
 
 func TestEnsurePaused(t *testing.T) {

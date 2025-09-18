@@ -14,8 +14,9 @@
 package phaseutil
 
 import (
-	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
 	"testing"
+
+	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
 )
 
 func TestPhaseUtilAgent(t *testing.T) {

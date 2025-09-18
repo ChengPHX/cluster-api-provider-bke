@@ -19,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"net/http/httptest"
 	"time"
 
 	"go.etcd.io/etcd/server/v3/embed"
@@ -34,6 +35,8 @@ import (
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
 	testing2 "k8s.io/client-go/testing"
+	v12 "k8s.io/api/rbac/v1"
+	"k8s.io/client-go/rest"
 
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	bkemetrics "gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/metrics"
@@ -41,9 +44,6 @@ import (
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
-	v12 "k8s.io/api/rbac/v1"
-	"k8s.io/client-go/rest"
-	"net/http/httptest"
 )
 
 var initGpuYaml = `apiVersion: bke.bocloud.com/v1beta1
@@ -364,7 +364,8 @@ func initListPodsFun(objMap map[string]interface{}) map[string]interface{} {
 	objMap["/apis/rbac.authorization.k8s.io/v1/clusterrolebindings"] = clusterrolebindings
 
 	objMap["/api/v1/namespaces/kube-system/pods"] = corev1.PodList{
-		Items: []corev1.Pod{*pod, *testPod, *kubeApiserverNode1, *kubeControllerNode1, *kubeschedulerNode1, *kubeControllerManagerLocalhostPod, *kubeApiserverLocalhostPod},
+		Items: []corev1.Pod{*pod, *testPod, *kubeApiserverNode1, *kubeControllerNode1,
+			*kubeschedulerNode1, *kubeControllerManagerLocalhostPod, *kubeApiserverLocalhostPod},
 	}
 
 	return objMap

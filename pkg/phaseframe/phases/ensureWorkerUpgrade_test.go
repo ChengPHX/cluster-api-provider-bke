@@ -14,10 +14,11 @@
 package phases
 
 import (
-	v12 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	v1beta12 "sigs.k8s.io/cluster-api/api/v1beta1"
 	"testing"
 	"time"
+
+	v12 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	v1beta12 "sigs.k8s.io/cluster-api/api/v1beta1"
 )
 
 func TestEnsureWorkerUpgrade(t *testing.T) {

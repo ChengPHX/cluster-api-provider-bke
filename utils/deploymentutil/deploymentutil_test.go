@@ -15,6 +15,7 @@ package deploymentutil
 
 import (
 	"testing"
+	"time"
 
 	"github.com/pkg/errors"
 	apps "k8s.io/api/apps/v1"
@@ -22,10 +23,9 @@ import (
 	v12 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	intstrutil "k8s.io/apimachinery/pkg/util/intstr"
+	"k8s.io/apimachinery/pkg/selection"
 
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
-	"k8s.io/apimachinery/pkg/selection"
-	"time"
 )
 
 var initUid = types.UID("a5ab267f-c20c-41b1-8fb6-dc7153dd0991")

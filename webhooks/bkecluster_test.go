@@ -16,21 +16,21 @@ package webhooks
 import (
 	"context"
 	"fmt"
+	"os"
 	"testing"
 
+	"gopkg.openfuyao.cn/bkecommon"
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+	"gopkg.openfuyao.cn/bkecommon/cluster/initialize"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	v12 "k8s.io/api/core/v1"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
 
-	"gopkg.openfuyao.cn/bkecommon"
-	"gopkg.openfuyao.cn/bkecommon/cluster/initialize"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/annotation"
-	"os"
 )
 
 var (
@@ -81,8 +81,10 @@ var (
 					KubernetesVersion: "v1.29.1",
 				},
 				Nodes: []confv1beta1.Node{
-					{IP: initIp, Port: initPortStr, Username: initPortStr, Password: initPortStr, Role: []string{bkenode.MasterNodeRole}},
-					{IP: initIp1, Port: initPortStr, Username: initPortStr, Password: initPortStr, Role: []string{bkenode.EtcdNodeRole}},
+					{IP: initIp, Port: initPortStr,
+						Username: initPortStr, Password: initPortStr, Role: []string{bkenode.MasterNodeRole}},
+					{IP: initIp1, Port: initPortStr,
+						Username: initPortStr, Password: initPortStr, Role: []string{bkenode.EtcdNodeRole}},
 				},
 			},
 		},
@@ -106,7 +108,8 @@ var (
 )
 
 func init() {
-	initMgr, _ = testutils.TestGetManagerClient([]func(*runtime.Scheme) error{v1beta1.AddToScheme}, &initCm, initBkeCluster)
+	initMgr, _ = testutils.TestGetManagerClient(
+		[]func(*runtime.Scheme) error{v1beta1.AddToScheme}, &initCm, initBkeCluster)
 
 	options := ctrl.Options{
 		Scheme: initMgr.GetScheme(),
@@ -124,9 +127,6 @@ func TestWebhooksDefault(t *testing.T) {
 		hook := BKECluster{
 			Client: initMgr.GetClient(),
 		}
-		//if err := hook.SetupWebhookWithManager(initManager); err != nil {
-		//	t.Log(err)
-		//}
 
 		if err := hook.Default(initCxt, nil); err != nil {
 			t.Log(err)
@@ -174,9 +174,6 @@ func TestWebhooksValidateCreate(t *testing.T) {
 		hook := BKECluster{
 			Client: initMgr.GetClient(),
 		}
-		//if err := hook.SetupWebhookWithManager(initManager); err != nil {
-		//	t.Log(err)
-		//}
 
 		newValidateCreate := initBkeCluster.DeepCopy()
 		newValidateCreate.SetName("asdfasdf")
@@ -185,7 +182,6 @@ func TestWebhooksValidateCreate(t *testing.T) {
 		}
 
 		newValidateCreate.SetName(initBkeCluster.Name)
-		//newValidateCreate.Spec.DryRun = false
 		newValidateCreate.Spec.ClusterConfig.Nodes = nil
 		if _, err := hook.ValidateCreate(initCxt, newValidateCreate); err != nil {
 			t.Log(err)
@@ -194,7 +190,8 @@ func TestWebhooksValidateCreate(t *testing.T) {
 		newValidateCreate.Spec.ControlPlaneEndpoint.Host = "localhosasdasdft"
 		newValidateCreate.Spec.ClusterConfig.Nodes = initBkeCluster.Spec.ClusterConfig.Nodes
 		newValidateCreate.Spec.ClusterConfig.Nodes = append(newValidateCreate.Spec.ClusterConfig.Nodes,
-			confv1beta1.Node{IP: initIp2, Username: initPortStr, Password: initPortStr, Port: initPortStr, Role: []string{bkenode.WorkerNodeRole}})
+			confv1beta1.Node{IP: initIp2, Username: initPortStr,
+				Password: initPortStr, Port: initPortStr, Role: []string{bkenode.WorkerNodeRole}})
 		if _, err := hook.ValidateCreate(initCxt, newValidateCreate); err != nil {
 			t.Log(err)
 		}
@@ -215,9 +212,6 @@ func TestWebhooksValidateUpdate(t *testing.T) {
 		hook := BKECluster{
 			Client: initMgr.GetClient(),
 		}
-		//if err := hook.SetupWebhookWithManager(initManager); err != nil {
-		//	t.Log(err)
-		//}
 
 		bkeClusterNew := initBkeCluster.DeepCopy()
 
@@ -257,9 +251,6 @@ func TestWebhooksValidateControlPlaneEndpoint(t *testing.T) {
 		hook := BKECluster{
 			Client: initMgr.GetClient(),
 		}
-		//if err := hook.SetupWebhookWithManager(initManager); err != nil {
-		//	t.Log(err)
-		//}
 
 		bkeClusterNew := initBkeCluster.DeepCopy()
 
@@ -310,9 +301,6 @@ func TestWebhooksValidateVersionUpdate(t *testing.T) {
 		hook := BKECluster{
 			Client: initMgr.GetClient(),
 		}
-		//if err := hook.SetupWebhookWithManager(initManager); err != nil {
-		//	t.Log(err)
-		//}
 
 		oldbkeClusterVUP := initBkeCluster.DeepCopy()
 		newbkeClusterVUP := initBkeCluster.DeepCopy()
@@ -352,7 +340,6 @@ func TestWebhooksValidateVersionUpdate(t *testing.T) {
 			t.Log(err)
 		}
 
-		//oldbkeClusterVUP.Spec.ClusterConfig.Cluster.KubernetesVersion = "v1.26.2"
 		newbkeClusterVUP.Spec.ClusterConfig.Cluster.KubernetesVersion = "v1.26.9"
 		newbkeClusterVUP.SetAnnotations(map[string]string{})
 		oldbkeClusterVUP.SetAnnotations(map[string]string{})
@@ -373,7 +360,8 @@ func TestWebhooksValidateVersionUpdate(t *testing.T) {
 
 		newbkeClusterVUP.Status.ClusterHealthState = v1beta1.Healthy
 		newbkeClusterVUP.Spec.ClusterConfig.Nodes = append(newbkeClusterVUP.Spec.ClusterConfig.Nodes,
-			confv1beta1.Node{IP: initIp2, Username: initPortStr, Password: initPortStr, Port: initPortStr, Role: []string{bkenode.WorkerNodeRole}})
+			confv1beta1.Node{IP: initIp2, Username: initPortStr, Password: initPortStr,
+				Port: initPortStr, Role: []string{bkenode.WorkerNodeRole}})
 		if err := hook.validateVersionUpdate(newbkeClusterVUP, oldbkeClusterVUP); err != nil {
 			t.Log(err)
 		}
@@ -396,9 +384,6 @@ func TestWebhooks(t *testing.T) {
 		hook := BKECluster{
 			Client: initMgr.GetClient(),
 		}
-		//if err := hook.SetupWebhookWithManager(initManager); err != nil {
-		//	t.Log(err)
-		//}
 
 		newBkeClusterDr := initBkeCluster.DeepCopy()
 		newBkeClusterDr.Spec.DryRun = true
@@ -428,9 +413,11 @@ func TestWebhooks(t *testing.T) {
 
 		newBkeClusterDr.Spec.ClusterConfig = initBkeCluster.Spec.ClusterConfig
 		newBkeClusterDr.Spec.ClusterConfig.Nodes = append(newBkeClusterDr.Spec.ClusterConfig.Nodes,
-			confv1beta1.Node{IP: initIp2, Username: initPortStr, Password: initPortStr, Port: initPortStr, Role: []string{bkenode.WorkerNodeRole}})
+			confv1beta1.Node{IP: initIp2, Username: initPortStr,
+				Password: initPortStr, Port: initPortStr, Role: []string{bkenode.WorkerNodeRole}})
 		oldBkeClusterDr.Spec.ClusterConfig.Nodes = append(oldBkeClusterDr.Spec.ClusterConfig.Nodes,
-			confv1beta1.Node{IP: initIp2, Username: initPortStr, Password: initPortStr, Port: initPortStr, Role: []string{bkenode.WorkerNodeRole}})
+			confv1beta1.Node{IP: initIp2, Username: initPortStr,
+				Password: initPortStr, Port: initPortStr, Role: []string{bkenode.WorkerNodeRole}})
 		if err := hook.validateStandBKECluster(newBkeClusterDr, oldBkeClusterDr); err != nil {
 			t.Log(err)
 		}
