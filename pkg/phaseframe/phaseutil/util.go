@@ -467,3 +467,7 @@ func GetReadyBootstrapNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.No
 func GetRemoteNodeByBKENode(ctx context.Context, clientSet *kubernetes.Clientset, node confv1beta1.Node) (*corev1.Node, error) {
 	return clientSet.CoreV1().Nodes().Get(ctx, node.Hostname, metav1.GetOptions{})
 }
+
+func GetClientURLByIP(ip string) string {
+	return fmt.Sprintf("https://%s:2379", ip)
+}

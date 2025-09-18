@@ -10,7 +10,6 @@ import (
 	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
 	backupPlugin "gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/backup"
 	certPlugin "gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/kubeadm/certs"
-	"gopkg.openfuyao.cn/bkeagent/utils/etcd"
 	"gopkg.openfuyao.cn/bkecommon"
 	bkeaddon "gopkg.openfuyao.cn/bkecommon/cluster/addon"
 	"gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
@@ -537,7 +536,7 @@ func (e *EnsureClusterManage) compatibilityPatch() error {
 		if _, ok := annotation.HasAnnotation(&pod, annotation.EtcdAdvertiseClientUrlsAnnotationKey); ok {
 			continue
 		}
-		annotation.SetAnnotation(&pod, annotation.EtcdAdvertiseClientUrlsAnnotationKey, etcd.GetClientURLByIP(nodes[0].IP))
+		annotation.SetAnnotation(&pod, annotation.EtcdAdvertiseClientUrlsAnnotationKey, phaseutil.GetClientURLByIP(nodes[0].IP))
 		// update etcd pod
 		_, err = clientSet.CoreV1().Pods(metav1.NamespaceSystem).Update(ctx, &pod, metav1.UpdateOptions{})
 		if err != nil {

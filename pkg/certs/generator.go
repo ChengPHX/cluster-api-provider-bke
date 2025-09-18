@@ -2,6 +2,7 @@ package certs
 
 import (
 	"context"
+	"crypto/rsa"
 	"crypto/x509"
 	"fmt"
 	"reflect"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"github.com/pkg/errors"
+	"github.com/wsva/lib_go/crypto"
 	"go.uber.org/zap"
 	agentutils "gopkg.openfuyao.cn/bkeagent/utils"
 	"gopkg.openfuyao.cn/bkeagent/utils/pkiutil"
@@ -361,7 +363,7 @@ func (k *BKEKubernetesCertGenerator) generateCertAndKeyWithCA(cert *pkiutil.BKEC
 		return errors.Errorf("failed to find CA certificate %q", cert.CAName)
 	}
 
-	caCrt, err := pkiutil.ParseCertsPEM(caCertContent[TLSCrtDataName])
+	caCrt, err := crypto.ParseCertsPEM(caCertContent[TLSCrtDataName])
 	if err != nil {
 		return errors.Errorf("failed to parse CA certificate %q: %v", cert.CAName, err)
 	}
@@ -369,12 +371,17 @@ func (k *BKEKubernetesCertGenerator) generateCertAndKeyWithCA(cert *pkiutil.BKEC
 		return errors.Errorf("certificate %q is not a CA", cert.CAName)
 	}
 
-	caKey, err := pkiutil.ParsePrivateKeyPEM(caCertContent[TLSKeyDataName])
+	caKey, err := crypto.ParsePrivateKeyPEM(caCertContent[TLSKeyDataName])
 	if err != nil {
 		return errors.Errorf("failed to parse CA private key %q: %v", cert.CAName, err)
 	}
 
-	crt, key, err := pkiutil.NewCertAndKey(cert, caCrt[0], caKey)
+	rsaKey, ok := caKey.(*rsa.PrivateKey)
+	if !ok {
+		return errors.Errorf("CA private key %q is not RSA private key", cert.CAName)
+	}
+
+	crt, key, err := pkiutil.NewCertAndKey(cert, caCrt[0], rsaKey)
 	if err != nil {
 		return errors.Errorf("failed to generate cert and key: %v", err)
 	}
@@ -405,7 +412,7 @@ func (k *BKEKubernetesCertGenerator) VerifyExpirationTime() error {
 		if !ok {
 			return errors.Errorf("failed to find certificate data %q in secret %q", TLSCrtDataName, utils.ClientObjNS(secret))
 		}
-		crt, err := pkiutil.ParseCertsPEM(crtBytes)
+		crt, err := crypto.ParseCertsPEM(crtBytes)
 		if err != nil {
 			return errors.Errorf("failed to parse certificate data %q in secret %q: %v", TLSCrtDataName, utils.ClientObjNS(secret), err)
 		}
@@ -435,7 +442,7 @@ func (k *BKEKubernetesCertGenerator) VerifyCertificateSans() error {
 		if !ok {
 			return errors.Errorf("failed to find certificate data %q in secret %q", TLSCrtDataName, utils.ClientObjNS(secret))
 		}
-		crt, err := pkiutil.ParseCertsPEM(crtBytes)
+		crt, err := crypto.ParseCertsPEM(crtBytes)
 		if err != nil {
 			return errors.Errorf("failed to parse certificate data %q in secret %q: %v", TLSCrtDataName, utils.ClientObjNS(secret), err)
 		}

@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/pkg/errors"
-	"gopkg.openfuyao.cn/bkeagent/utils/etcd"
 	"gopkg.openfuyao.cn/bkeagent/utils/mfutil"
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkeinit "gopkg.openfuyao.cn/bkecommon/cluster/initialize"
@@ -354,7 +353,7 @@ func (e *EnsureMasterUpgrade) ensureEtcdAdvertiseClientUrlsAnnotation(etcdNodes 
 		if v, ok := annotations[annotation.EtcdAdvertiseClientUrlsAnnotationKey]; ok && v != "" {
 			continue
 		}
-		annotations[annotation.EtcdAdvertiseClientUrlsAnnotationKey] = etcd.GetClientURLByIP(n.IP)
+		annotations[annotation.EtcdAdvertiseClientUrlsAnnotationKey] = phaseutil.GetClientURLByIP(n.IP)
 		pod.SetAnnotations(annotations)
 		if _, err = podClient.Update(ctx, pod, metav1.UpdateOptions{}); err != nil {
 			return err

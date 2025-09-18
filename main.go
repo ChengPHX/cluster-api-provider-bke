@@ -48,7 +48,6 @@ import (
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/controllers"
 	bkemetrics "gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/metrics"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/clustertracker"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/config"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
 	scriptshelper "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/scriptshelper"
