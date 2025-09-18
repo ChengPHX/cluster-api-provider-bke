@@ -170,12 +170,10 @@ func TestClusterTrackerTracker1(t *testing.T) {
 			t.Log(err)
 		}
 		initCCt.deleteAccessor(initCxt, initObjectKey)
-		if initMgr != nil {
-			initCCt.newClusterAccessor(initCxt, initObjectKey, bkeLog, Index{})
-			initCCt.runningOnWorkloadCluster(initCxt, initMgr.GetClient(), initObjectKey)
-			initCCt.controllerPodMetadata = initCluster.ObjectMeta.DeepCopy()
-			initCCt.runningOnWorkloadCluster(initCxt, initMgr.GetClient(), initObjectKey)
-		}
+		initCCt.newClusterAccessor(initCxt, initObjectKey, bkeLog, Index{})
+		initCCt.runningOnWorkloadCluster(initCxt, initMgr.GetClient(), initObjectKey)
+		initCCt.controllerPodMetadata = initCluster.ObjectMeta.DeepCopy()
+		initCCt.runningOnWorkloadCluster(initCxt, initMgr.GetClient(), initObjectKey)
 		initCCt.createHTTPClientAndMapper(initRestConfig, initObjectKey)
 		initCCt.createUncachedClient(initRestConfig, initObjectKey, nil, initManager.GetRESTMapper())
 		initCCt.createCachedClient(initCxt, initRestConfig, initObjectKey,
