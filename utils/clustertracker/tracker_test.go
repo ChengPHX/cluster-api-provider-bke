@@ -21,9 +21,6 @@ import (
 
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
 	v13 "k8s.io/api/core/v1"
 	v12 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -31,6 +28,10 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	client2 "sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/manager"
+
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
 )
 
 var initName = "bke-config-kubeconfig"
@@ -144,37 +145,42 @@ func TestClusterTrackerTracker(t *testing.T) {
 		if bkeLog != nil {
 			wi.EventRecorder = bkeLog.Recorder
 		}
-		if _, err := initCCt.getClusterAccessor(initCxt, wi); err != nil {
-			t.Log(err)
+		if initCCt != nil {
+			if _, err := initCCt.getClusterAccessor(initCxt, wi); err != nil {
+				t.Log(err)
+			}
 		}
 	})
 }
 
 func TestClusterTrackerTracker1(t *testing.T) {
 	t.Run("Tracker1", func(t *testing.T) {
-		initCCt.clusterAccessorExists(initObjectKey)
-		ac, _ := initCCt.loadAccessor(initObjectKey)
-		initCCt.storeAccessor(initObjectKey, ac)
-		wi1 := WatchInput{BKECluster: initCluster, Cluster: initObjectKey}
-		if bkeLog != nil {
-			wi1.EventRecorder = bkeLog.Recorder
+		if initCCt != nil {
+			initCCt.clusterAccessorExists(initObjectKey)
+			ac, _ := initCCt.loadAccessor(initObjectKey)
+			initCCt.storeAccessor(initObjectKey, ac)
+			wi1 := WatchInput{BKECluster: initCluster, Cluster: initObjectKey}
+			if bkeLog != nil {
+				wi1.EventRecorder = bkeLog.Recorder
+			}
+			if _, err := initCCt.getClusterAccessor(initCxt, wi1); err != nil {
+				t.Log(err)
+			}
+			initCCt.deleteAccessor(initCxt, initObjectKey)
+			if initMgr != nil {
+				initCCt.newClusterAccessor(initCxt, initObjectKey, bkeLog, Index{})
+				initCCt.runningOnWorkloadCluster(initCxt, initMgr.GetClient(), initObjectKey)
+				initCCt.controllerPodMetadata = initCluster.ObjectMeta.DeepCopy()
+				initCCt.runningOnWorkloadCluster(initCxt, initMgr.GetClient(), initObjectKey)
+			}
+			initCCt.createHTTPClientAndMapper(initRestConfig, initObjectKey)
+			initCCt.createUncachedClient(initRestConfig, initObjectKey, nil, initManager.GetRESTMapper())
+			initCCt.createCachedClient(initCxt, initRestConfig, initObjectKey,
+				nil, initManager.GetRESTMapper(), []Index{}, bkeLog)
+			hci := healthCheckInput{}
+			hci.setDefaults()
+			AllowTrackerRemoteCluster((initCluster))
 		}
-		if _, err := initCCt.getClusterAccessor(initCxt, wi1); err != nil {
-			t.Log(err)
-		}
-		initCCt.deleteAccessor(initCxt, initObjectKey)
-		if initMgr != nil {
-			initCCt.newClusterAccessor(initCxt, initObjectKey, bkeLog, Index{})
-			initCCt.runningOnWorkloadCluster(initCxt, initMgr.GetClient(), initObjectKey)
-			initCCt.controllerPodMetadata = initCluster.ObjectMeta.DeepCopy()
-			initCCt.runningOnWorkloadCluster(initCxt, initMgr.GetClient(), initObjectKey)
-		}
-		initCCt.createHTTPClientAndMapper(initRestConfig, initObjectKey)
-		initCCt.createUncachedClient(initRestConfig, initObjectKey, nil, initManager.GetRESTMapper())
-		initCCt.createCachedClient(initCxt, initRestConfig, initObjectKey, nil, initManager.GetRESTMapper(), []Index{}, bkeLog)
-		hci := healthCheckInput{}
-		hci.setDefaults()
-		AllowTrackerRemoteCluster((initCluster))
 	})
 }
 

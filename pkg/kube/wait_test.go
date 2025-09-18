@@ -50,10 +50,12 @@ func TestWait(t *testing.T) {
 		if _, err := checker.paasReady(context.Background(), initWaitBkecluster); err != nil {
 			t.Log(err)
 		}
-		if _, err := checker.podsReadyForObject(context.Background(), initWaitBkecluster.GetNamespace(), initWaitBkecluster); err != nil {
+		if _, err := checker.podsReadyForObject(context.Background(),
+			initWaitBkecluster.GetNamespace(), initWaitBkecluster); err != nil {
 			t.Log(err)
 		}
-		if _, err := checker.podsforObject(context.Background(), initWaitBkecluster.GetNamespace(), initWaitBkecluster); err != nil {
+		if _, err := checker.podsforObject(context.Background(),
+			initWaitBkecluster.GetNamespace(), initWaitBkecluster); err != nil {
 			t.Log(err)
 		}
 	})

@@ -104,7 +104,6 @@ func getObjectNewFun() *corev1.Node {
 }
 func TestPredicatesNodeUpdateFunc(t *testing.T) {
 	t.Run("UpdateFunc", func(t *testing.T) {
-		//var nilNode *corev1.Node
 
 		uea := event.UpdateEvent{ObjectNew: getObjectNewFun(), ObjectOld: nil}
 		initP.UpdateFunc(uea)

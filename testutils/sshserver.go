@@ -109,7 +109,9 @@ func waitForServer(addr string) {
 				continue                           // 继续循环
 			}
 			// 连接成功，关闭并返回
-			conn.Close()
+			if err := conn.Close(); err != nil {
+				fmt.Println(err)
+			}
 			return
 		}
 	}
