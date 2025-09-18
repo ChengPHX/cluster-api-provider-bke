@@ -353,7 +353,9 @@ func (r *BKEMachineReconciler) reconcileCommand(ctx context.Context, machine *cl
 
 				metricrecord.NodeBootstrapDurationRecord(bkeCluster, currentNode, cmd.CreationTimestamp.Time, output)
 
-				conditions.MarkFalse(bkeMachine, bkev1beta1.BootstrapSucceededCondition, constant.NodeBootStrapFailedReason, clusterv1.ConditionSeverityWarning, constant.NodeBootStrapFailedReason, "Bootstrap failed err: %s", output)
+				conditions.MarkFalse(bkeMachine, bkev1beta1.BootstrapSucceededCondition, constant.NodeBootStrapFailedReason,
+					clusterv1.ConditionSeverityWarning, fmt.Sprintf("%s%s", constant.NodeBootStrapFailedReason, "%s"),
+					fmt.Sprintf("Bootstrap failed err: %s", output))
 				// 忽略该函数的错误，重点是将信息输出
 				_ = r.reconcileBKEMachine(ctx, bkeCluster, bkeMachine, currentNode, log)
 

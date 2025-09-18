@@ -11,22 +11,35 @@
  * See the Mulan PSL v2 for more details.
  *
  */
+
 package statusmanage
 
 import (
-	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
-	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
-	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/annotation"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"fmt"
 	"os"
 	"testing"
+
+	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/annotation"
 )
 
-func TestStatusManager(t *testing.T) {
-	hostName, _ := os.Hostname()
+var initHostname = ""
+var initBkeCluster *bkev1beta1.BKECluster
 
-	bkeCluster := &bkev1beta1.BKECluster{
+func init() {
+	var err error
+	initHostname, err = os.Hostname()
+	if err != nil {
+		fmt.Println(err)
+	}
+
+	role := []string{bkenode.MasterWorkerNodeRole, bkenode.EtcdNodeRole}
+
+	initBkeCluster = &bkev1beta1.BKECluster{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "test",
 			Namespace: "kube-system",
@@ -37,14 +50,7 @@ func TestStatusManager(t *testing.T) {
 		Spec: confv1beta1.BKEClusterSpec{
 			ClusterConfig: &confv1beta1.BKEConfig{
 				Nodes: []confv1beta1.Node{
-					{
-						Hostname: "localhost",
-						Port:     "22",
-						Role: []string{
-							bkenode.MasterWorkerNodeRole,
-							bkenode.EtcdNodeRole,
-						},
-					},
+					{Hostname: initHostname, Port: "1122", Role: role},
 				},
 			},
 		},
@@ -54,24 +60,59 @@ func TestStatusManager(t *testing.T) {
 				{
 					State: bkev1beta1.NodeInitializing,
 					Node: confv1beta1.Node{
-						IP: hostName,
+						IP: initHostname,
 					},
-					StateCode: 1,
+					StateCode: 257,
 				},
 			},
 		},
 	}
+}
+func TestStatusManager(t *testing.T) {
+
 	sm := &StatusManager{}
 	t.Run("ConfigurationFlag", func(t *testing.T) {
 		sm = NewStatusManager()
-		sm.SetStatus(bkeCluster)
 
-		sm.RemoveClusterStatusManagerCache(bkeCluster)
+		nclusterforstatus := initBkeCluster.DeepCopy()
+		nclusterforstatus.Status.ClusterStatus = confv1beta1.ClusterStatus(bkev1beta1.ClusterPauseFailed)
+		nclusterforstatus.Status.NodesStatus[0].State = confv1beta1.NodeStates(bkev1beta1.NodeInitFailed)
+		sm.SetStatus(nclusterforstatus)
+		nclusterforstatus.Status.ClusterHealthState = confv1beta1.ClusterHealthState(bkev1beta1.PhaseFailed)
+		sm.SetStatus(nclusterforstatus)
+		nclusterforstatus.SetAnnotations(map[string]string{})
+		sm.SetStatus(nclusterforstatus)
 
-		sm.GetNodesResult(bkeCluster, hostName)
-		sm.GetCtrlResult(bkeCluster)
-		sm.RemoveBKEClusterStatusCache(bkeCluster)
-		sm.RemoveNodesStatusCache(bkeCluster)
-		sm.RemoveSingleNodeStatusCache(bkeCluster, hostName)
+		sm.GetCtrlResult(initBkeCluster)
+		ncluster := initBkeCluster.DeepCopy()
+		ncluster.SetName("")
+		sm.GetCtrlResult(ncluster)
+
+		ncluster.Status.ClusterStatus = bkev1beta1.ClusterPaused
+		sm.GetCtrlResult(ncluster)
+	})
+}
+
+func TestStatusManager1(t *testing.T) {
+	sm := &StatusManager{}
+	t.Run("ConfigurationFlag1", func(t *testing.T) {
+		sm = NewStatusManager()
+
+		sm.GetNodesResult(initBkeCluster, initHostname)
+
+		nbkecluster := initBkeCluster.DeepCopy()
+
+		sm.GetNodesResult(nbkecluster, "127.0.0.100")
+
+		sm.RemoveSingleNodeStatusCache(nbkecluster, initHostname)
+
+		sm.RemoveClusterStatusManagerCache(initBkeCluster)
+
+		sm.GetNodesResult(nbkecluster, "127.0.0.101")
+
+		sm.RemoveBKEClusterStatusCache(initBkeCluster)
+		sm.RemoveNodesStatusCache(initBkeCluster)
+
+		sm.RemoveSingleNodeStatusCache(nbkecluster, initHostname)
 	})
 }

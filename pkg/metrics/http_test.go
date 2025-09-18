@@ -40,13 +40,29 @@ func TestHttp(t *testing.T) {
 			t.Error(err)
 		}
 
-		startTime := time.Now().Add(-10 * time.Hour)
-		startTimeStr := time.Now().Add(-10 * time.Hour).String()
-		endTime := time.Now().Add(-5 * time.Hour)
-		endTimeStr := time.Now().Add(-5 * time.Hour).String()
-		calculateTimeDifference(startTimeStr, endTimeStr)
+		startTime := time.Now().Format("2006-01-02 15:04:05")
+		endTime := time.Now().Format("2006-01-02 15:04:05")
+		if intNum := calculateTimeDifference("", endTime); intNum == 0 {
+			t.Log(intNum)
+		}
 
-		metricsGather := map[string][]map[string]string{}
-		filterMetricsData(metricsGather, startTime, endTime)
+		if intNum := calculateTimeDifference(startTime, ""); intNum == 0 {
+			t.Log(intNum)
+		}
+
+		startTime = time.Now().Add(-10 * time.Hour).Format("2006-01-02 15:04:05") // 10个小时前
+		if intNum := calculateTimeDifference(startTime, endTime); intNum == 0 {
+			t.Log(intNum)
+		}
+
+		metricsGather := map[string][]map[string]string{
+			"metric": []map[string]string{
+				{
+					"start_time": time.Now().String(),
+					"end_time":   time.Now().String(),
+				},
+			},
+		}
+		filterMetricsData(metricsGather, time.Now(), time.Now())
 	})
 }

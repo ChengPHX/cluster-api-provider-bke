@@ -14,6 +14,7 @@
 package clustertracker
 
 import (
+	"fmt"
 	"sync"
 	"testing"
 )
@@ -24,8 +25,11 @@ func TestClusterTrackerStoppableCache(t *testing.T) {
 		spc := stoppableCache{
 			lock:       sync.Mutex{},
 			stopped:    false,
-			cancelFunc: func() {},
+			cancelFunc: func() { fmt.Println("this is test") },
 		}
+		spc.Stop()
+
+		spc.stopped = true
 		spc.Stop()
 	})
 }

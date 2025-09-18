@@ -11,15 +11,19 @@
  * See the Mulan PSL v2 for more details.
  *
  */
+
 package predicates
 
 import (
+	"testing"
+
 	corev1 "k8s.io/api/core/v1"
 	"sigs.k8s.io/controller-runtime/pkg/event"
-	"testing"
 )
 
-func TestPredicatesNode(t *testing.T) {
+var initP = NodeNotReadyPredicate()
+
+func TestPredicatesNodePredicatesNode(t *testing.T) {
 	t.Run("predicates_node", func(t *testing.T) {
 		readyNode := &corev1.Node{
 			Status: corev1.NodeStatus{
@@ -39,96 +43,101 @@ func TestPredicatesNode(t *testing.T) {
 				},
 			},
 		}
-
 		getNodeCondition(readyNode, corev1.NodeReady)
 		getNodeCondition(diskPressureNode, corev1.NodeReady)
 	})
-	t.Run("NodeNotReadyPredicate", func(t *testing.T) {
-		p := NodeNotReadyPredicate()
-		p.CreateFunc(event.CreateEvent{
+}
+func TestPredicatesNodeCreateFunc(t *testing.T) {
+	t.Run("CreateFunc", func(t *testing.T) {
+		createObj := event.CreateEvent{
 			Object: &corev1.Node{
 				Status: corev1.NodeStatus{
 					Conditions: nil,
 				},
 			},
-		})
-		p.CreateFunc(event.CreateEvent{
+		}
+		initP.CreateFunc(createObj)
+
+		initP.CreateFunc(event.CreateEvent{
 			Object: &corev1.Node{
 				Status: corev1.NodeStatus{
 					Conditions: []corev1.NodeCondition{
 						{
+							Type:   corev1.NodeReady,
 							Status: corev1.ConditionFalse,
 						},
 					},
 				},
 			},
 		})
-		p.UpdateFunc(event.UpdateEvent{
+		initP.CreateFunc(event.CreateEvent{
+			Object: &corev1.Node{
+				Status: corev1.NodeStatus{
+					Conditions: []corev1.NodeCondition{
+						{
+							Type:   corev1.NodeReady,
+							Status: corev1.ConditionTrue,
+						},
+					},
+				},
+			},
+		})
+
+		var nilNode *corev1.Node
+		initP.CreateFunc(event.CreateEvent{
+			Object: nilNode,
+		})
+
+	})
+}
+
+func getObjectNewFun() *corev1.Node {
+	return &corev1.Node{
+		Status: corev1.NodeStatus{
+			Conditions: []corev1.NodeCondition{
+				{
+					Type: corev1.NodeDiskPressure,
+				},
+			},
+		},
+	}
+}
+func TestPredicatesNodeUpdateFunc(t *testing.T) {
+	t.Run("UpdateFunc", func(t *testing.T) {
+
+		uea := event.UpdateEvent{ObjectNew: getObjectNewFun(), ObjectOld: nil}
+		initP.UpdateFunc(uea)
+
+		ueb := event.UpdateEvent{
 			ObjectNew: nil,
-			ObjectOld: &corev1.Node{
-				Status: corev1.NodeStatus{
-					Conditions: []corev1.NodeCondition{
-						{
-							Type: corev1.NodeDiskPressure,
-						},
-					},
-				},
-			},
-		})
+			ObjectOld: getObjectNewFun(),
+		}
+		initP.UpdateFunc(ueb)
 
-		p.UpdateFunc(event.UpdateEvent{
-			ObjectNew: &corev1.Node{
-				Status: corev1.NodeStatus{
-					Conditions: []corev1.NodeCondition{
-						{
-							Type: corev1.NodeDiskPressure,
-						},
-					},
-				},
-			},
-			ObjectOld: nil})
+		uec := event.UpdateEvent{ObjectNew: getObjectNewFun(), ObjectOld: getObjectNewFun()}
+		initP.UpdateFunc(uec)
 
-		p.UpdateFunc(event.UpdateEvent{
-			ObjectNew: &corev1.Node{
-				Status: corev1.NodeStatus{
-					Conditions: []corev1.NodeCondition{
-						{
-							Type: corev1.NodeDiskPressure,
-						},
-					},
-				},
-			},
-			ObjectOld: &corev1.Node{
-				Status: corev1.NodeStatus{
-					Conditions: []corev1.NodeCondition{
-						{
-							Type: corev1.NodeDiskPressure,
-						},
-					},
-				},
-			},
-		})
-		p.UpdateFunc(event.UpdateEvent{
-			ObjectNew: &corev1.Node{
-				Status: corev1.NodeStatus{
-					Conditions: []corev1.NodeCondition{
-						{
-							Status: corev1.ConditionFalse,
-						},
-					},
-				},
-			},
-			ObjectOld: &corev1.Node{
-				Status: corev1.NodeStatus{
-					Conditions: []corev1.NodeCondition{
-						{
-							Status: corev1.ConditionFalse,
-						},
-					},
-				},
-			},
-		})
-		p.GenericFunc(event.GenericEvent{})
-		p.DeleteFunc(event.DeleteEvent{})
+		objectNew := getObjectNewFun()
+		objectNew.Status.Conditions[0].Type = corev1.NodeReady
+		objectNew.Status.Conditions[0].Status = corev1.ConditionTrue
+		objectOld := objectNew.DeepCopy()
+		ued := event.UpdateEvent{ObjectNew: objectNew, ObjectOld: objectOld}
+		initP.UpdateFunc(ued)
+
+		objectNewUef := objectNew.DeepCopy()
+		objectNewUef.Status.Conditions[0].Status = corev1.ConditionFalse
+		objectOldUef := objectNew.DeepCopy()
+		uef := event.UpdateEvent{ObjectNew: objectNewUef, ObjectOld: objectOldUef}
+		initP.UpdateFunc(uef)
+	})
+}
+func TestPredicatesNodeGenericFunc(t *testing.T) {
+	t.Run("GenericFunc", func(t *testing.T) {
+		initP.GenericFunc(event.GenericEvent{})
+	})
+}
+func TestPredicatesNodeDeleteFunc(t *testing.T) {
+	t.Run("DeleteFunc", func(t *testing.T) {
+		initP.DeleteFunc(event.DeleteEvent{})
 	})
 }

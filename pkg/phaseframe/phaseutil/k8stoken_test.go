@@ -19,12 +19,14 @@ import (
 
 func TestPhaseUtilK8sToken(t *testing.T) {
 	t.Run("K8sToken", func(t *testing.T) {
+
 		if err := NewK8sTokenSecret(initCxt, "", initClient, initBkeCluster); err != nil {
 			t.Error(err)
 		}
 		if _, err := GetK8sTokenSecret(initCxt, initClient, initBkeCluster); err != nil {
 			t.Error(err)
 		}
+
 		if err := DeleteK8sTokenSecret(initCxt, initClient, initBkeCluster); err != nil {
 			t.Error(err)
 		}

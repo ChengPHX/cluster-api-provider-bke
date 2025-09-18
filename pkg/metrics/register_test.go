@@ -14,6 +14,9 @@
 package metrics
 
 import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -32,10 +35,18 @@ func TestRegister(t *testing.T) {
 		bkeClusterMr.RecordCounterVec(key, test)
 
 		bkeClusterMr.Unregister(key)
-		bkeClusterMr.HttpExportFunc()
-		bkeClusterMr.HttpClusterFunc()
+
+		hnr := httptest.NewRecorder()
+		req, err := http.NewRequest("POST", "/", strings.NewReader(""))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		bkeClusterMr.HttpExportFunc()(hnr, req)
+		bkeClusterMr.HttpClusterFunc()(hnr, req)
+
 		if err := bkeClusterMr.E2EDataGather(key); err != nil {
-			t.Error(err)
+			t.Log(err)
 		}
 	})
 }

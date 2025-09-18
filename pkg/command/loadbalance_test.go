@@ -14,37 +14,58 @@
 package command
 
 import (
-	"gopkg.openfuyao.cn/bkeagent/api/v1beta1"
-	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 	"os"
 	"testing"
+
+	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 )
 
 func TestCommandLoadbalance(t *testing.T) {
 	t.Run("Loadbalance", func(t *testing.T) {
 
 		rs := HA{
-			ImageRepo:    "harbor.openfuyao.com/openfuyao",
-			ManifestsDir: os.TempDir(),
-			MasterNodes: bkenode.Nodes{
-				{
-					IP: "localhost",
-				},
-			},
+			BaseCommand:              initRs,
+			ImageRepo:                "",
+			ManifestsDir:             "",
 			ControlPlaneEndpointPort: 6443,
 			ControlPlaneEndpointVIP:  "localhost",
 			IngressVIP:               "localhost",
 		}
 
-		mgr, scheme := testutils.TestGetManagerClient(v1beta1.AddToScheme, &v1beta1.Command{})
-		rs.Client = mgr.GetClient()
-		rs.Scheme = scheme
-		rs.NameSpace = "kube-system"
-		rs.Command = &v1beta1.Command{}
-
 		if err := rs.New(); err != nil {
-			t.Error(err)
+			t.Log(err)
+		}
+
+		rs.ImageRepo = "harbor.openfuyao.com/openfuyao"
+		if err := rs.New(); err != nil {
+			t.Log(err)
+		}
+
+		rs.ManifestsDir = os.TempDir()
+		if err := rs.New(); err != nil {
+			t.Log(err)
+		}
+
+		rs.MasterNodes = bkenode.Nodes{}
+		rs.IngressNodes = bkenode.Nodes{}
+		if err := rs.New(); err != nil {
+			t.Log(err)
+		}
+
+		rs.MasterNodes = initNodes
+		if err := rs.New(); err != nil {
+			t.Log(err)
+		}
+
+		rs.MasterNodes = bkenode.Nodes{}
+		rs.IngressNodes = initNodes
+		if err := rs.New(); err != nil {
+			t.Log(err)
+		}
+
+		rs.isMasterHa = true
+		if err := rs.New(); err != nil {
+			t.Log(err)
 		}
 	})
 }

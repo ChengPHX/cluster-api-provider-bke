@@ -13,41 +13,39 @@
  */
 package remote
 
-/*
-import "testing"
+import (
+	"bufio"
+	"testing"
+)
 
 func TestSsh(t *testing.T) {
-	t.Run("ssh", func(t *testing.T) {
-		h := &Host{
-			User:     "root",
-			Password: "",
-			Address:  "localhost",
-			Port:     "22",
-			SSHKey:   nil,
-		}
-		sc, err := NewSSHClient(h)
-		if err != nil {
-			t.Error(err)
-		}
-		defer sc.Close()
-
-		_, _, err = sc.Exec("echo 'this is test'")
-		if err != nil {
-			t.SkipNow()
+	t.Run("NewSSHClient", func(t *testing.T) {
+		if _, err := NewSSHClient(&Host{}); err != nil {
+			t.Log(err)
 		}
 
-		h = &Host{
-			SSHKey: "localhost",
+		sshClient := &Ssh{}
+		var err error
+		if sshClient, err = NewSSHClient(&initHost); err != nil {
+			t.Log(err)
 		}
-		sc, err = NewSSHClient(h)
-		if err != nil {
-			t.Error(err)
-		}
-		defer sc.Close()
 
-		_, _, err = sc.Exec("echo 'this is test'")
-		if err != nil {
-			t.SkipNow()
+		if _, err := NewNormalSSHClient(initHost.User, initHost.Password, initHost.Address, initHost.Port); err != nil {
+			t.Log(err)
+		}
+
+		if _, err := NewWithOutPassSSHClient(&initHost); err != nil {
+			t.Log(err)
+		}
+
+		if _, _, err := sshClient.Exec("ls"); err != nil {
+			t.Log(err)
+		}
+		if _, err := sshClient.readPipe(&bufio.Reader{}); err != nil {
+			t.Log(err)
+		}
+		if err := sshClient.Close(); err != nil {
+			t.Log(err)
 		}
 	})
-}*/
+}

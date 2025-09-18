@@ -14,12 +14,26 @@
 package clustertracker
 
 import (
+	"os"
 	"testing"
 )
 
 func TestClusterTracker(t *testing.T) {
 	t.Run("ClusterTrackerRestConfig", func(t *testing.T) {
-
 		DefaultClusterAPIUserAgent(unknowString)
+
+		emptyString := ""
+		adjustSourceName(emptyString)
+		adjustSourceName("abc")
+
+		adjustCommit(emptyString)
+		adjustCommit("11111111")
+		adjustCommit("22")
+
+		adjustVersion(emptyString)
+		adjustVersion("a-b-c-d")
+
+		adjustCommand(emptyString)
+		adjustCommand(os.TempDir())
 	})
 }

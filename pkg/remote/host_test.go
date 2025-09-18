@@ -13,7 +13,9 @@
  */
 package remote
 
-import "testing"
+import (
+	"testing"
+)
 
 func TestHost(t *testing.T) {
 	t.Run("Host", func(t *testing.T) {
@@ -35,10 +37,36 @@ func TestHost(t *testing.T) {
 		h.Port = "22"
 		h.Validate()
 
+		h1 := Host{
+			User:               "asd",
+			Password:           "asdf",
+			Address:            "127.0.0.1",
+			Port:               "22",
+			SSHKey:             "11",
+			Extra:              map[string]string{},
+			ExtraCustomCmdFunc: func(host *Host) Command { return Command{} },
+		}
+		h1.Password = ""
+		h1.SSHKey = ""
+		h1.Validate()
+
+		h1.Password = "1"
+		h1.SSHKey = "1"
+		h1.Port = ""
+		h1.Validate()
+
 		h.Fields()
 
 		hs := Hosts{
-			h,
+			{
+				User:               h.User,
+				Password:           h.Password,
+				Address:            h.Address,
+				Port:               h.Port,
+				SSHKey:             h.SSHKey,
+				Extra:              h.Extra,
+				ExtraCustomCmdFunc: h.ExtraCustomCmdFunc,
+			},
 		}
 		hs.Remove(ip)
 	})

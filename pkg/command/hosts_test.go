@@ -14,29 +14,28 @@
 package command
 
 import (
+	"testing"
+
 	"gopkg.openfuyao.cn/bkeagent/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
-	"testing"
 )
+
+var initNodes = bkenode.Nodes{
+	{
+		IP:   "localhost",
+		Role: []string{bkenode.MasterNodeRole, bkenode.MasterWorkerNodeRole},
+	},
+}
+var initCommand = &v1beta1.Command{}
 
 func TestCommandHosts(t *testing.T) {
 	t.Run("Hosts", func(t *testing.T) {
 
 		rs := Hosts{
-			Nodes: bkenode.Nodes{
-				{
-					IP: "localhost",
-				},
-			},
+			BaseCommand:   initRs,
+			Nodes:         initNodes,
 			BkeConfigName: "test",
 		}
-
-		mgr, scheme := testutils.TestGetManagerClient(v1beta1.AddToScheme, &v1beta1.Command{})
-		rs.Client = mgr.GetClient()
-		rs.Scheme = scheme
-		rs.NameSpace = "kube-system"
-		rs.Command = &v1beta1.Command{}
 
 		if err := rs.New(); err != nil {
 			t.Error(err)

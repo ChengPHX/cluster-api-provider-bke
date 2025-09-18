@@ -11,23 +11,18 @@
  * See the Mulan PSL v2 for more details.
  *
  */
-package phaseutil
+package phases
 
-import (
-	"testing"
-)
+import "testing"
 
-func TestPhaseUtilBocloud(t *testing.T) {
-	t.Run("Bocloud", func(t *testing.T) {
-		/*if err := DistributeKubeProxyKubeConfig(cxt, initClient, initBkeCluster, bkenode.Nodes{
-			{
-				Role: []string{},
-				IP:   initHostName,
-			},
-		}, &bkev1beta1.BKELogger{
-			Recorder: initMgr.GetEventRecorderFor("bke-cluster"),
-		}); err != nil {
-			t.Error(err)
-		}*/
+func TestEnsureAgent(t *testing.T) {
+	t.Run("Agent", func(t *testing.T) {
+		InitinitPhaseContextFun()
+		eba := NewEnsureBKEAgent(initPhaseContext)
+
+		if _, err := eba.Execute(); err != nil {
+			t.Log(err)
+		}
+		eba.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
 	})
 }

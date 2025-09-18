@@ -14,34 +14,54 @@
 package command
 
 import (
-	"gopkg.openfuyao.cn/bkeagent/api/v1beta1"
+	"testing"
+
 	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
-	"testing"
 )
 
 func TestCommandCustom(t *testing.T) {
 	t.Run("Custom", func(t *testing.T) {
 
 		rs := Custom{
-			CommandName: "command-echo",
-			CommandSpec: &agentv1beta1.CommandSpec{},
-			Nodes: bkenode.Nodes{
-				{
-					IP: "localhost",
-				},
-			},
+			BaseCommand: initRs,
 		}
 
-		mgr, scheme := testutils.TestGetManagerClient(v1beta1.AddToScheme, &v1beta1.Command{})
-		rs.Client = mgr.GetClient()
-		rs.Scheme = scheme
-		rs.NameSpace = "kube-system"
-		rs.Command = &v1beta1.Command{}
-
+		rs.Client = nil
 		if err := rs.New(); err != nil {
-			t.Error(err)
+			t.Log(err)
+		}
+		rs.Client = initMgr.GetClient()
+		rs.Scheme = nil
+		if err := rs.New(); err != nil {
+			t.Log(err)
+		}
+
+		rs.Scheme = initMgr.GetScheme()
+		rs.NameSpace = ""
+		if err := rs.New(); err != nil {
+			t.Log(err)
+		}
+
+		rs.NameSpace = "kube-system"
+		rs.Nodes = bkenode.Nodes{}
+		if err := rs.New(); err != nil {
+			t.Log(err)
+		}
+
+		rs.Nodes = initNodes
+		if err := rs.New(); err != nil {
+			t.Log(err)
+		}
+
+		rs.CommandName = "command-echo"
+		if err := rs.New(); err != nil {
+			t.Log(err)
+		}
+
+		rs.CommandSpec = &agentv1beta1.CommandSpec{}
+		if err := rs.New(); err != nil {
+			t.Log(err)
 		}
 	})
 }

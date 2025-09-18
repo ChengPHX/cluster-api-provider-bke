@@ -15,15 +15,23 @@ package clusterutil
 
 import (
 	"context"
-	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
-	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 	"os"
 	"testing"
+
+	"gopkg.openfuyao.cn/bkecommon"
+	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
+	corev1 "k8s.io/api/core/v1"
+	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 )
 
 func TestClusterutil(t *testing.T) {
-	hostName, _ := os.Hostname()
+	hostName, err := os.Hostname()
+	if err != nil {
+		t.Log(err)
+	}
 	t.Run("AvailableLoadBalancerEndPoint", func(t *testing.T) {
 		endPoint := confv1beta1.APIEndpoint{
 			Host: hostName,
@@ -31,6 +39,9 @@ func TestClusterutil(t *testing.T) {
 		}
 		nodes := bkenode.Nodes{}
 
+		AvailableLoadBalancerEndPoint(endPoint, nodes)
+
+		endPoint.Host = ""
 		AvailableLoadBalancerEndPoint(endPoint, nodes)
 	})
 
@@ -51,5 +62,15 @@ func TestClusterutil(t *testing.T) {
 	t.Run("GetBKEConfigCMData", func(t *testing.T) {
 		c, _ := testutils.TestGetRuntimeFakeClient(nil)
 		GetBKEConfigCMData(context.Background(), c)
+
+		cm := corev1.ConfigMap{
+			ObjectMeta: v1.ObjectMeta{
+				Namespace: "cluster-system",
+				Name:      bkecommon.BKEClusterConfigFileName,
+			},
+		}
+		c, _ = testutils.TestGetRuntimeFakeClient(nil, &cm)
+		GetBKEConfigCMData(context.Background(), c)
+
 	})
 }

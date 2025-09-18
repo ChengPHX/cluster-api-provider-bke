@@ -14,8 +14,9 @@
 package v1beta1
 
 import (
-	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	"testing"
+
+	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 )
 
 func TestBkeClusterTypes(t *testing.T) {
@@ -40,6 +41,15 @@ func TestBkeClusterTypes(t *testing.T) {
 			},
 		}
 
+		bkeCluster.MarkNodeStateFlag(ip, stateCode)
+		bkeCluster.MarkNodeStateFlag(ipNot, stateCode)
+
+		bkeCluster.UnmarkNodeState(ip, stateCode)
+		bkeCluster.UnmarkNodeState(ipNot, stateCode)
+
+		bkeCluster.GetNodeStateFlag(ip, stateCode)
+		bkeCluster.GetNodeStateFlag(ipNot, stateCode)
+
 		bkeCluster.GetNodeState(ip)
 		bkeCluster.GetNodeState(ipNot)
 		bkeCluster.SetNodeStateWithMessage(ip, state, msg)
@@ -50,12 +60,12 @@ func TestBkeClusterTypes(t *testing.T) {
 		bkeCluster.SetNodeStateMessage(ipNot, msg)
 		bkeCluster.RemoveNodeState(ip)
 		bkeCluster.RemoveNodeState(ipNot)
-		bkeCluster.MarkNodeStateFlag(ip, stateCode)
-		bkeCluster.MarkNodeStateFlag(ipNot, stateCode)
-		bkeCluster.UnmarkNodeState(ip, stateCode)
-		bkeCluster.UnmarkNodeState(ipNot, stateCode)
-		bkeCluster.GetNodeStateFlag(ip, stateCode)
-		bkeCluster.GetNodeStateFlag(ipNot, stateCode)
+
+		var nilBkeCluster *BKECluster
+		if nilBkeCluster == nil {
+			nilBkeCluster.DeepCopy()
+			nilBkeCluster.DeepCopyObject()
+		}
 
 	})
 }
