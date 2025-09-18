@@ -146,41 +146,43 @@ func TestClusterTrackerTracker(t *testing.T) {
 			wi.EventRecorder = bkeLog.Recorder
 		}
 		if initCCt != nil {
-			if _, err := initCCt.getClusterAccessor(initCxt, wi); err != nil {
-				t.Log(err)
-			}
+			return
+		}
+		if _, err := initCCt.getClusterAccessor(initCxt, wi); err != nil {
+			t.Log(err)
 		}
 	})
 }
 
 func TestClusterTrackerTracker1(t *testing.T) {
 	t.Run("Tracker1", func(t *testing.T) {
-		if initCCt != nil {
-			initCCt.clusterAccessorExists(initObjectKey)
-			ac, _ := initCCt.loadAccessor(initObjectKey)
-			initCCt.storeAccessor(initObjectKey, ac)
-			wi1 := WatchInput{BKECluster: initCluster, Cluster: initObjectKey}
-			if bkeLog != nil {
-				wi1.EventRecorder = bkeLog.Recorder
-			}
-			if _, err := initCCt.getClusterAccessor(initCxt, wi1); err != nil {
-				t.Log(err)
-			}
-			initCCt.deleteAccessor(initCxt, initObjectKey)
-			if initMgr != nil {
-				initCCt.newClusterAccessor(initCxt, initObjectKey, bkeLog, Index{})
-				initCCt.runningOnWorkloadCluster(initCxt, initMgr.GetClient(), initObjectKey)
-				initCCt.controllerPodMetadata = initCluster.ObjectMeta.DeepCopy()
-				initCCt.runningOnWorkloadCluster(initCxt, initMgr.GetClient(), initObjectKey)
-			}
-			initCCt.createHTTPClientAndMapper(initRestConfig, initObjectKey)
-			initCCt.createUncachedClient(initRestConfig, initObjectKey, nil, initManager.GetRESTMapper())
-			initCCt.createCachedClient(initCxt, initRestConfig, initObjectKey,
-				nil, initManager.GetRESTMapper(), []Index{}, bkeLog)
-			hci := healthCheckInput{}
-			hci.setDefaults()
-			AllowTrackerRemoteCluster((initCluster))
+		if initCCt == nil {
+			return
 		}
+		initCCt.clusterAccessorExists(initObjectKey)
+		ac, _ := initCCt.loadAccessor(initObjectKey)
+		initCCt.storeAccessor(initObjectKey, ac)
+		wi1 := WatchInput{BKECluster: initCluster, Cluster: initObjectKey}
+		if bkeLog != nil {
+			wi1.EventRecorder = bkeLog.Recorder
+		}
+		if _, err := initCCt.getClusterAccessor(initCxt, wi1); err != nil {
+			t.Log(err)
+		}
+		initCCt.deleteAccessor(initCxt, initObjectKey)
+		if initMgr != nil {
+			initCCt.newClusterAccessor(initCxt, initObjectKey, bkeLog, Index{})
+			initCCt.runningOnWorkloadCluster(initCxt, initMgr.GetClient(), initObjectKey)
+			initCCt.controllerPodMetadata = initCluster.ObjectMeta.DeepCopy()
+			initCCt.runningOnWorkloadCluster(initCxt, initMgr.GetClient(), initObjectKey)
+		}
+		initCCt.createHTTPClientAndMapper(initRestConfig, initObjectKey)
+		initCCt.createUncachedClient(initRestConfig, initObjectKey, nil, initManager.GetRESTMapper())
+		initCCt.createCachedClient(initCxt, initRestConfig, initObjectKey,
+			nil, initManager.GetRESTMapper(), []Index{}, bkeLog)
+		hci := healthCheckInput{}
+		hci.setDefaults()
+		AllowTrackerRemoteCluster((initCluster))
 	})
 }
 
