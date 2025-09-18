@@ -262,7 +262,6 @@ func callbackFun(action testing2.Action) (bool, runtime.Object, error) {
 }
 
 func initListPodsFun(objMap map[string]interface{}) map[string]interface{} {
-	//initKubernetesClient.(*fake.Clientset).Fake.PrependReactor("list", "pods", callbackFun)
 	if objMap == nil {
 		objMap = map[string]interface{}{}
 	}
@@ -609,9 +608,13 @@ func TestKube(t *testing.T) {
 	t.Run("Client", func(t *testing.T) {
 
 		initClient.Collect()
-		initClient.ListNodes(&v1.ListOptions{})
-		initClient.GetPod("kube-system", "test")
+		if _, err := initClient.ListNodes(&v1.ListOptions{}); err != nil {
+			t.Log(err)
+		}
 
+		if _, err := initClient.GetPod("kube-system", "test"); err != nil {
+			t.Log(err)
+		}
 		key := fmt.Sprintf("%s/%s", initCluster.GetNamespace(), initCluster.GetName())
 		bkemetrics.MetricRegister.Register(key)
 		err := initClient.InstallAddon(initCluster, &bkeaddon.AddonTransfer{
