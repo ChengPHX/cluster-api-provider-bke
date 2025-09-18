@@ -21,9 +21,9 @@ import (
 	apps "k8s.io/api/apps/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	v12 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/selection"
 	"k8s.io/apimachinery/pkg/types"
 	intstrutil "k8s.io/apimachinery/pkg/util/intstr"
-	"k8s.io/apimachinery/pkg/selection"
 
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 )
@@ -126,8 +126,8 @@ func TestDeploymentutilFindNewReplicaSet(t *testing.T) {
 		MaxUnavailable(initDeployment)
 
 		replicas = int32(1)
-		maxUnavailable = intstrutil.FromInt32(2)
-		maxSurge = intstrutil.FromInt32(2)
+		maxUnavailable = intstrutil.FromInt32(2) // 32位最大不可用数2
+		maxSurge = intstrutil.FromInt32(2)       // 32位滚动升级超过副本最大数
 		initDeployment.Spec.Replicas = &replicas
 		initDeployment.Spec.Strategy.RollingUpdate.MaxUnavailable = &maxUnavailable
 		initDeployment.Spec.Strategy.RollingUpdate.MaxSurge = &maxSurge
@@ -138,7 +138,7 @@ func TestDeploymentutil(t *testing.T) {
 	t.Run("ReplicaSetsByCreationTimestamp", func(t *testing.T) {
 		uid1 := types.UID("8a302e31-19ab-48ef-852f-58553cb0e698")
 		uid2 := types.UID("a2a05dea-3248-4509-8eb7-707d6d5a04fe")
-		nowTime := v12.Time{time.Now()}
+		nowTime := v12.Time{Time: time.Now()}
 		rs := ReplicaSetsByCreationTimestamp{
 			{
 				ObjectMeta: v12.ObjectMeta{
@@ -171,7 +171,7 @@ func TestDeploymentutil(t *testing.T) {
 		rs.Swap(i, j)
 		rs.Less(i, j)
 
-		nowTime = v12.Time{time.Now()}
+		nowTime = v12.Time{Time: time.Now()}
 		rs[j].CreationTimestamp = nowTime
 		rs.Less(i, j)
 	})

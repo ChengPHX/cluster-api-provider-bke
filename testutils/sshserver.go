@@ -95,7 +95,7 @@ func defaultHandler(s ssh.Session) {
 	}
 }
 func waitForServer(addr string) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second) // 5秒钟超时时间
 	defer cancel()
 
 	for {
@@ -109,7 +109,7 @@ func waitForServer(addr string) {
 				}
 				return
 			}
-			time.Sleep(100 * time.Millisecond)
+			time.Sleep(100 * time.Millisecond) // 暂停100毫秒
 		}
 	}
 }

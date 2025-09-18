@@ -155,9 +155,6 @@ func TestBKEMachineControllerLog(t *testing.T) {
 	})
 
 	cnode := corev1.Node{}
-	t.Run("cordonMasterNode", func(t *testing.T) {
-		//initBkeMachineReconciler.cordonMasterNode(initCtx, &initBkeCluster, &cnode, initLog)
-	})
 	t.Run("setTargetClusterNodeRole", func(t *testing.T) {
 		setTargetClusterNodeRole(initCtx, initMgr.GetClient(), &cnode, "")
 	})

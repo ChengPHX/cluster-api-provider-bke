@@ -16,10 +16,6 @@ package phases
 import (
 	"context"
 	"fmt"
-	"net/http/httptest"
-	"testing"
-	"time"
-
 	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
@@ -28,7 +24,9 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/record"
+	"net/http/httptest"
 	v1beta12 "sigs.k8s.io/cluster-api/api/v1beta1"
+	"testing"
 
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/command"
@@ -36,6 +34,7 @@ import (
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
+	"time"
 )
 
 var initCxt = context.Background()
@@ -215,8 +214,7 @@ func initKubeconfigSecret() *corev1.Secret {
 }
 func initNodes() *corev1.Node {
 	return &corev1.Node{
-		ObjectMeta: v12.ObjectMeta{
-			Name: "node1",
+		ObjectMeta: v12.ObjectMeta{Name: "node1",
 			Labels: map[string]string{
 				corev1.LabelHostname:      "",
 				label.NodeRoleMasterLabel: "",
@@ -229,12 +227,7 @@ func initNodes() *corev1.Node {
 			Addresses: []corev1.NodeAddress{
 				{Address: "127.0.0.1"},
 			},
-			Conditions: []corev1.NodeCondition{
-				{
-					Type:   corev1.NodeReady,
-					Status: corev1.ConditionTrue,
-				},
-			},
+			Conditions: []corev1.NodeCondition{{Type: corev1.NodeReady, Status: corev1.ConditionTrue}},
 		},
 	}
 }
@@ -271,7 +264,7 @@ func TestEnsureAddonDeploy(t *testing.T) {
 		deepBkeCluster.Status.NodesStatus = nil
 		pp.NeedExecute(&initOldBkeCluster, deepBkeCluster)
 
-		deepBkeCluster.DeletionTimestamp = &v12.Time{time.Now()}
+		deepBkeCluster.DeletionTimestamp = &v12.Time{Time: time.Now()}
 		pp.NeedExecute(&initOldBkeCluster, deepBkeCluster)
 
 	})

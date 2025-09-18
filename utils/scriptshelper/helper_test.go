@@ -18,12 +18,12 @@ import (
 	"path/filepath"
 	"testing"
 
-	labelhelper "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
 	v12 "k8s.io/api/core/v1"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
+	labelhelper "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
 )
 
 var initPerm = os.FileMode(0664) // 0664文件权限

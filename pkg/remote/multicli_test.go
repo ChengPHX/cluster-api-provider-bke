@@ -80,7 +80,6 @@ func TestMulticli(t *testing.T) {
 }
 func TestMulticli2(t *testing.T) {
 	t.Run("Multicli2", func(t *testing.T) {
-		//cxt, _ := context.WithTimeout(context.Background(), 1*time.Second)
 		cxt := context.Background()
 		multiCli := NewMultiCli(cxt)
 		multiCli.SetLogger(initLog)
@@ -99,7 +98,6 @@ func TestMulticli2(t *testing.T) {
 
 		multiCli.RemoveCustomCmdFunc(initHost.Address)
 
-		//multiCli.Run(Command{Cmds: Commands{"echo"}})
 		multiCli.Close()
 	})
 }

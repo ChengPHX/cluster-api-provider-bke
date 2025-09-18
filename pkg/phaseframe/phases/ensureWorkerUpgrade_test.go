@@ -38,7 +38,7 @@ func TestEnsureWorkerUpgrade(t *testing.T) {
 		initCluster.Status.Conditions[0].Type = v1beta12.ControlPlaneInitializedCondition
 		ewup.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
 
-		initNewBkeCluster.DeletionTimestamp = &v12.Time{time.Now()}
+		initNewBkeCluster.DeletionTimestamp = &v12.Time{Time: time.Now()}
 		ewup.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
 	})
 }

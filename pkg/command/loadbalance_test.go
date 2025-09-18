@@ -24,11 +24,9 @@ func TestCommandLoadbalance(t *testing.T) {
 	t.Run("Loadbalance", func(t *testing.T) {
 
 		rs := HA{
-			BaseCommand:  initRs,
-			ImageRepo:    "",
-			ManifestsDir: "",
-			//MasterNodes:              initNodes,
-			//IngressNodes:             initNodes,
+			BaseCommand:              initRs,
+			ImageRepo:                "",
+			ManifestsDir:             "",
 			ControlPlaneEndpointPort: 6443,
 			ControlPlaneEndpointVIP:  "localhost",
 			IngressVIP:               "localhost",

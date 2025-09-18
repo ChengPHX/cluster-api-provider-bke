@@ -111,10 +111,7 @@ func init() {
 	initMgr, _ = testutils.TestGetManagerClient(
 		[]func(*runtime.Scheme) error{v1beta1.AddToScheme}, &initCm, initBkeCluster)
 
-	options := ctrl.Options{
-		Scheme: initMgr.GetScheme(),
-		Logger: initMgr.GetLogger(),
-	}
+	options := ctrl.Options{Scheme: initMgr.GetScheme(), Logger: initMgr.GetLogger()}
 	var err error
 	initManager, err = ctrl.NewManager(initMgr.GetConfig(), options)
 	if err != nil {

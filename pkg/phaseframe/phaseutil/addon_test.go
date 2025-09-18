@@ -31,11 +31,11 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
+	"k8s.io/client-go/rest"
 	clusterv1beta1 "sigs.k8s.io/cluster-api/api/v1beta1"
 	bootstrapv1 "sigs.k8s.io/cluster-api/bootstrap/kubeadm/api/v1beta1"
 	"sigs.k8s.io/cluster-api/controlplane/kubeadm/api/v1beta1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-	"k8s.io/client-go/rest"
 
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
@@ -124,7 +124,6 @@ var initBkeMachine = bkev1beta1.BKEMachine{
 }
 var initClient client.Client
 
-// var initClientset kubernetes.Interface
 var initClientset *kubernetes.Clientset
 var initMgr *testutils.BocloudFakeManager
 var initDynamic dynamic.Interface

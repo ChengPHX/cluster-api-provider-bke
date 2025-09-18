@@ -88,7 +88,6 @@ func TestStatusManager(t *testing.T) {
 
 		sm.GetNodesResult(nbkecluster, "127.0.0.100")
 
-		//sm.RemoveSingleNodeStatusCache(nbkecluster, "22222222222")
 		sm.RemoveSingleNodeStatusCache(nbkecluster, hostName)
 
 		sm.RemoveClusterStatusManagerCache(bkeCluster)

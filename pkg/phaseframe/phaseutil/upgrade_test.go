@@ -14,6 +14,7 @@
 package phaseutil
 
 import (
+	"fmt"
 	"context"
 	"testing"
 
@@ -30,7 +31,7 @@ func TestUpgrade(t *testing.T) {
 
 		wt := writer{
 			logFunc: func(reason, msg string, args ...interface{}) {
-
+				fmt.Println("")
 			},
 		}
 		wt.Write([]byte("this is test"))

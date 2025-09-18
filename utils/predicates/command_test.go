@@ -25,11 +25,8 @@ import (
 var initCp = CommandUpdateCompleted()
 var initCs = &v1beta1.CommandStatus{}
 var initUe = event.UpdateEvent{
-	ObjectOld: &v1beta1.Command{
-		Status: map[string]*v1beta1.CommandStatus{
-			"abc": initCs,
-			"ef":  initCs,
-		},
+	ObjectOld: &v1beta1.Command{Status: map[string]*v1beta1.CommandStatus{
+		"abc": initCs, "ef": initCs},
 	},
 	ObjectNew: &v1beta1.Command{
 		Spec: v1beta1.CommandSpec{

@@ -29,11 +29,8 @@ import (
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 )
 
-var initBkeCluster = &bkev1beta1.BKECluster{
-	TypeMeta: metav1.TypeMeta{
-		Kind:       "BKECluster",
-		APIVersion: "bke.bocloud.com/v1beta1",
-	},
+var initBkeCluster = &bkev1beta1.BKECluster{TypeMeta: metav1.TypeMeta{
+	Kind: "BKECluster", APIVersion: "bke.bocloud.com/v1beta1"},
 	ObjectMeta: metav1.ObjectMeta{
 		Name:      "test",
 		Namespace: "default",
@@ -56,8 +53,7 @@ var initBkeCluster = &bkev1beta1.BKECluster{
 }
 var initApiResource = []*v1.APIResourceList{
 	{
-		GroupVersion: "bke.bocloud.com/v1beta1",
-		APIResources: []v1.APIResource{
+		GroupVersion: "bke.bocloud.com/v1beta1", APIResources: []v1.APIResource{
 			{
 				Name:       "bkeclusters",
 				Namespaced: false,
@@ -67,8 +63,7 @@ var initApiResource = []*v1.APIResourceList{
 		},
 	},
 	{
-		GroupVersion: "v1",
-		APIResources: []v1.APIResource{
+		GroupVersion: "v1", APIResources: []v1.APIResource{
 			{
 				Name:       "management-admin",
 				Namespaced: true,

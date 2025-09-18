@@ -20,9 +20,6 @@ func TestEnsureCluster(t *testing.T) {
 		InitinitPhaseContextFun()
 		ec := NewEnsureCluster(initPhaseContext)
 
-		//if _, err := ec.Execute(); err != nil {
-		//	t.Log(err)
-		//}
 		ec.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
 	})
 }

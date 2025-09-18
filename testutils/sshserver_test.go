@@ -30,7 +30,7 @@ func TestUtilsSsh(t *testing.T) {
 		config := &gossh.ClientConfig{
 			User:            initUser,
 			Auth:            []gossh.AuthMethod{gossh.Password(initPassword)},
-			Timeout:         30 * time.Second,
+			Timeout:         30 * time.Second, // 30秒超时时间
 			HostKeyCallback: func(hostname string, remote net.Addr, key gossh.PublicKey) error { return nil },
 		}
 

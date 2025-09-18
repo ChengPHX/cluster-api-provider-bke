@@ -116,7 +116,6 @@ func TestClusterTrackerTracker(t *testing.T) {
 	t.Run("Tracker", func(t *testing.T) {
 		cxt := context.Background()
 		slog := log.Named("BkeCluster").With("ut", "bkeCluster", "consts", "consts")
-		//restConfig := &rest.Config{}
 		ccto := ClusterCacheTrackerOptions{
 			Log:            slog,
 			ControllerName: clusterCacheControllerName,
@@ -172,7 +171,6 @@ func TestClusterTrackerTracker(t *testing.T) {
 		if _, err := cct.getClusterAccessor(cxt, wi1); err != nil {
 			t.Log(err)
 		}
-		//cct.healthCheckCluster(cxt, &healthCheckInput{path: "version", cfg: initRestConfig, cluster: objectKey})
 		cct.deleteAccessor(cxt, objectKey)
 
 		if initMgr != nil {

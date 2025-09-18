@@ -110,7 +110,6 @@ func TestPredicatesBkeCluster3(t *testing.T) {
 			ObjectOld: oldBkecluster,
 		})
 
-		//oldBkecluster = initBkecluster.DeepCopy()
 		oldBkecluster.DeletionTimestamp = nil
 		initBkecluster.DeletionTimestamp = nil
 		csc.UpdateFunc(event.UpdateEvent{

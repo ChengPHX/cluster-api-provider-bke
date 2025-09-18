@@ -108,14 +108,9 @@ func TestPredicatesNodeUpdateFunc(t *testing.T) {
 
 		ueb := event.UpdateEvent{
 			ObjectNew: nil,
-			ObjectOld: &corev1.Node{
-				Status: corev1.NodeStatus{
-					Conditions: []corev1.NodeCondition{
-						{
-							Type: corev1.NodeDiskPressure,
-						},
-					},
-				},
+			ObjectOld: &corev1.Node{Status: corev1.NodeStatus{Conditions: []corev1.NodeCondition{
+				{Type: corev1.NodeDiskPressure}},
+			},
 			},
 		}
 		initP.UpdateFunc(ueb)
@@ -130,14 +125,11 @@ func TestPredicatesNodeUpdateFunc(t *testing.T) {
 					},
 				},
 			},
-			ObjectOld: &corev1.Node{
-				Status: corev1.NodeStatus{
-					Conditions: []corev1.NodeCondition{
-						{
-							Type: corev1.NodeDiskPressure,
-						},
-					},
-				},
+			ObjectOld: &corev1.Node{Status: corev1.NodeStatus{Conditions: []corev1.NodeCondition{{
+				Type: corev1.NodeDiskPressure,
+			},
+			},
+			},
 			},
 		}
 		initP.UpdateFunc(uec)
@@ -177,15 +169,11 @@ func TestPredicatesNodeUpdateFunc(t *testing.T) {
 					},
 				},
 			},
-			ObjectOld: &corev1.Node{
-				Status: corev1.NodeStatus{
-					Conditions: []corev1.NodeCondition{
-						{
-							Type:   corev1.NodeReady,
-							Status: corev1.ConditionTrue,
-						},
-					},
-				},
+			ObjectOld: &corev1.Node{Status: corev1.NodeStatus{Conditions: []corev1.NodeCondition{{Type: corev1.NodeReady,
+				Status: corev1.ConditionTrue,
+			},
+			},
+			},
 			},
 		}
 		initP.UpdateFunc(uef)
