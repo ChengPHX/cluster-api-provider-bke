@@ -90,74 +90,45 @@ func TestPredicatesNodeCreateFunc(t *testing.T) {
 
 	})
 }
+
+func getObjectNewFun() *corev1.Node {
+	return &corev1.Node{
+		Status: corev1.NodeStatus{
+			Conditions: []corev1.NodeCondition{
+				{
+					Type: corev1.NodeDiskPressure,
+				},
+			},
+		},
+	}
+}
 func TestPredicatesNodeUpdateFunc(t *testing.T) {
 	t.Run("UpdateFunc", func(t *testing.T) {
 		//var nilNode *corev1.Node
-		uea := event.UpdateEvent{
-			ObjectNew: &corev1.Node{
-				Status: corev1.NodeStatus{
-					Conditions: []corev1.NodeCondition{
-						{
-							Type: corev1.NodeDiskPressure,
-						},
-					},
-				},
-			},
-			ObjectOld: nil}
+
+		uea := event.UpdateEvent{ObjectNew: getObjectNewFun(), ObjectOld: nil}
 		initP.UpdateFunc(uea)
 
 		ueb := event.UpdateEvent{
 			ObjectNew: nil,
-			ObjectOld: &corev1.Node{Status: corev1.NodeStatus{Conditions: []corev1.NodeCondition{
-				{Type: corev1.NodeDiskPressure}},
-			},
-			},
+			ObjectOld: getObjectNewFun(),
 		}
 		initP.UpdateFunc(ueb)
 
-		uec := event.UpdateEvent{
-			ObjectNew: &corev1.Node{
-				Status: corev1.NodeStatus{
-					Conditions: []corev1.NodeCondition{
-						{Type: corev1.NodeDiskPressure},
-					},
-				},
-			},
-			ObjectOld: &corev1.Node{Status: corev1.NodeStatus{Conditions: []corev1.NodeCondition{{
-				Type: corev1.NodeDiskPressure}}},
-			},
-		}
+		uec := event.UpdateEvent{ObjectNew: getObjectNewFun(), ObjectOld: getObjectNewFun()}
 		initP.UpdateFunc(uec)
 
-		ued := event.UpdateEvent{
-			ObjectNew: &corev1.Node{
-				Status: corev1.NodeStatus{
-					Conditions: []corev1.NodeCondition{
-						{Type: corev1.NodeReady, Status: corev1.ConditionTrue},
-					},
-				},
-			},
-			ObjectOld: &corev1.Node{
-				Status: corev1.NodeStatus{
-					Conditions: []corev1.NodeCondition{
-						{Type: corev1.NodeReady, Status: corev1.ConditionTrue},
-					},
-				},
-			},
-		}
+		objectNew := getObjectNewFun()
+		objectNew.Status.Conditions[0].Type = corev1.NodeReady
+		objectNew.Status.Conditions[0].Status = corev1.ConditionTrue
+		objectOld := objectNew.DeepCopy()
+		ued := event.UpdateEvent{ObjectNew: objectNew, ObjectOld: objectOld}
 		initP.UpdateFunc(ued)
 
-		uef := event.UpdateEvent{
-			ObjectNew: &corev1.Node{
-				Status: corev1.NodeStatus{
-					Conditions: []corev1.NodeCondition{
-						{Type: corev1.NodeReady, Status: corev1.ConditionFalse},
-					},
-				},
-			},
-			ObjectOld: &corev1.Node{Status: corev1.NodeStatus{Conditions: []corev1.NodeCondition{{Type: corev1.NodeReady,
-				Status: corev1.ConditionTrue}}}},
-		}
+		objectNewUef := objectNew.DeepCopy()
+		objectNewUef.Status.Conditions[0].Status = corev1.ConditionFalse
+		objectOldUef := objectNew.DeepCopy()
+		uef := event.UpdateEvent{ObjectNew: objectNewUef, ObjectOld: objectOldUef}
 		initP.UpdateFunc(uef)
 	})
 }

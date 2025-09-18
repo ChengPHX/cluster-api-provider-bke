@@ -16,6 +16,7 @@ package phases
 import (
 	"context"
 	"fmt"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -27,7 +28,6 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/record"
-	"net/http/httptest"
 	v1beta12 "sigs.k8s.io/cluster-api/api/v1beta1"
 
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
@@ -67,10 +67,12 @@ func initNewBkeClusterFun() {
 			ControlPlaneEndpoint: confv1beta1.APIEndpoint{Host: "127.0.0.1", Port: 6443},
 			ClusterConfig: &confv1beta1.BKEConfig{
 				Cluster: confv1beta1.Cluster{
-					ImageRepo: confv1beta1.Repo{Domain: "deploy.bocloud.k8s", Port: "40443", Prefix: "kubernetes"}, KubernetesVersion: "v1.29.2",
+					ImageRepo:         confv1beta1.Repo{Domain: "deploy.bocloud.k8s", Port: "40443", Prefix: "kubernetes"},
+					KubernetesVersion: "v1.29.2",
 				},
 				Nodes: []confv1beta1.Node{
-					{Hostname: "cluster", Port: "22", Role: []string{bkenode.MasterWorkerNodeRole, bkenode.EtcdNodeRole, bkenode.MasterNodeRole}},
+					{Hostname: "cluster", Port: "22", Role: []string{bkenode.MasterWorkerNodeRole, bkenode.EtcdNodeRole,
+						bkenode.MasterNodeRole}},
 				},
 				Addons: nil, CustomExtra: nil,
 			},

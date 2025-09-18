@@ -14,10 +14,10 @@
 package testutils
 
 import (
+	"fmt"
+	"net/http"
 	"net/http/httptest"
 	"time"
-	"net/http"
-	"fmt"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/json"

@@ -14,9 +14,9 @@
 package kube
 
 import (
-	"os"
 	"context"
 	"fmt"
+	"os"
 	"testing"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
