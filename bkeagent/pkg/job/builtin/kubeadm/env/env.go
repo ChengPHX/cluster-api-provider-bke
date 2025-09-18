@@ -116,6 +116,13 @@ var (
 		"registry01.com:5000",
 		"registry.com:5000",
 		"deploy.bocloud.k8s:40443",
+		"docker.io",
+		"registry.k8s.io",
+		"k8s.gcr.io",
+		"ghcr.io",
+		"quay.io",
+		"gcr.io",
+		"harbor.openfuyao.com",
 	}
 )
 
