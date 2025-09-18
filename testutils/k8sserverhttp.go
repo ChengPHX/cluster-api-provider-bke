@@ -14,48 +14,52 @@
 package testutils
 
 import (
-	"encoding/json"
-	"fmt"
-	"net/http"
 	"net/http/httptest"
 	"time"
+	"net/http"
+	"fmt"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/util/json"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
 	clientcmdapi "k8s.io/client-go/tools/clientcmd/api"
 )
 
-// TestGetK8sServerHttp for kubernetes.Clientset test
-func TestGetK8sServerHttp(mapObjs map[string]interface{}) (*rest.Config, *httptest.Server) {
-	handlerMap := map[string]interface{}{
-		"/":        &metav1.RootPaths{Paths: []string{"/api", "/apis"}},
-		"/version": &metav1.APIVersions{Versions: []string{"v1.29.9"}},
-		"/api":     &metav1.APIVersions{Versions: []string{"v1"}},
-		"/apis": &metav1.APIGroupList{
-			Groups: []metav1.APIGroup{
-				{
-					Name: "apps",
-					Versions: []metav1.GroupVersionForDiscovery{
-						{GroupVersion: "apps/v1", Version: "v1"},
-					},
-				},
-			},
-		},
-		"/api/v1": &metav1.APIResourceList{
-			GroupVersion: "v1",
-			APIResources: []metav1.APIResource{
-				{Name: "pods", Namespaced: true, Kind: "Pod"},
-				{Name: "nodes", Namespaced: false, Kind: "Node"},
-			},
-		},
-		"/apis/apps/v1": &metav1.APIResourceList{
-			GroupVersion: "apps/v1",
-			APIResources: []metav1.APIResource{
-				{Name: "deployments", Namespaced: true, Kind: "Deployment"},
-			},
+func getDefaultMap() map[string]interface{} {
+	rootReturn := &metav1.RootPaths{Paths: []string{"/api", "/apis"}}
+	versionReturn := &metav1.APIVersions{Versions: []string{"v1.29.9"}}
+	apiReturn := &metav1.APIVersions{Versions: []string{"v1"}}
+	apisReturn := &metav1.APIGroupList{
+		Groups: []metav1.APIGroup{{Name: "apps", Versions: []metav1.GroupVersionForDiscovery{
+			{GroupVersion: "apps/v1", Version: "v1"}}},
 		},
 	}
+	v1Return := &metav1.APIResourceList{
+		GroupVersion: "v1", APIResources: []metav1.APIResource{
+			{Name: "pods", Namespaced: true, Kind: "Pod"},
+			{Name: "nodes", Namespaced: false, Kind: "Node"},
+		},
+	}
+	appsV1Return := &metav1.APIResourceList{
+		GroupVersion: "apps/v1",
+		APIResources: []metav1.APIResource{{Name: "deployments", Namespaced: true, Kind: "Deployment"}},
+	}
+	handlerMap := map[string]interface{}{
+		"/":             rootReturn,
+		"/version":      versionReturn,
+		"/api":          apiReturn,
+		"/apis":         apisReturn,
+		"/api/v1":       v1Return,
+		"/apis/apps/v1": appsV1Return,
+	}
+
+	return handlerMap
+}
+
+// TestGetK8sServerHttp for kubernetes.Clientset test
+func TestGetK8sServerHttp(mapObjs map[string]interface{}) (*rest.Config, *httptest.Server) {
+	handlerMap := getDefaultMap()
 	if mapObjs != nil && len(mapObjs) > 0 {
 		for k, v := range mapObjs {
 			handlerMap[k] = v
@@ -84,16 +88,12 @@ func TestGetK8sServerHttp(mapObjs map[string]interface{}) (*rest.Config, *httpte
 		if _, err := w.Write(objBytes); err != nil {
 			fmt.Println(err)
 		}
-
 	})
 	ts := httptest.NewServer(httpHandlerFunc)
 	config := &rest.Config{
-		Host: ts.URL,
-		// 禁用 TLS 验证
-		TLSClientConfig: rest.TLSClientConfig{
-			Insecure: true,
-		},
-		Timeout: 1 * time.Minute,
+		Host:            ts.URL,
+		TLSClientConfig: rest.TLSClientConfig{Insecure: true},
+		Timeout:         1 * time.Minute, // 1分钟超时
 	}
 	return config, ts
 }

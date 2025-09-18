@@ -103,13 +103,21 @@ func waitForServer(addr string) {
 		case <-ctx.Done():
 			fmt.Println("SSH server failed to start")
 		default:
+			//conn, err := net.Dial("tcp", addr)
+			//if err == nil {
+			//	if err := conn.Close(); err != nil {
+			//	}
+			//	return
+			//}
+
 			conn, err := net.Dial("tcp", addr)
-			if err == nil {
-				if err := conn.Close(); err != nil {
-				}
-				return
+			if err != nil {
+				time.Sleep(100 * time.Millisecond) // 暂停100毫秒
 			}
-			time.Sleep(100 * time.Millisecond) // 暂停100毫秒
+			if err := conn.Close(); err != nil {
+				fmt.Println(err)
+			}
+			return
 		}
 	}
 }

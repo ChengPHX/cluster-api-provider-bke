@@ -51,7 +51,6 @@ func TestWait(t *testing.T) {
 		if _, err := checker.podsReadyForObject(context.Background(), bkecluster.GetNamespace(), bkecluster); err != nil {
 			t.Log(err)
 		}
-
 		if _, err := checker.podsforObject(context.Background(), bkecluster.GetNamespace(), bkecluster); err != nil {
 			t.Log(err)
 		}
@@ -59,22 +58,21 @@ func TestWait(t *testing.T) {
 		checker.isPodReady(&pod)
 
 		replicas := int32(0)
-		maxSurge := intstr.IntOrString{
-			Type:   1,
-			IntVal: 1,
-		}
-		checker.deploymentReady(&appsv1.ReplicaSet{
-			Spec: appsv1.ReplicaSetSpec{Replicas: &replicas},
-		}, &appsv1.Deployment{
+		maxSurge := intstr.IntOrString{Type: 1, IntVal: 1}
+		deployment := &appsv1.Deployment{
 			Spec: appsv1.DeploymentSpec{
 				Replicas: &replicas,
 				Strategy: appsv1.DeploymentStrategy{
-					RollingUpdate: &appsv1.RollingUpdateDeployment{
-						MaxSurge: &maxSurge, MaxUnavailable: &maxSurge},
+					RollingUpdate: &appsv1.RollingUpdateDeployment{MaxSurge: &maxSurge, MaxUnavailable: &maxSurge},
 				},
 			},
 			Status: appsv1.DeploymentStatus{AvailableReplicas: 0},
-		})
+		}
+		rs := &appsv1.ReplicaSet{
+			Spec: appsv1.ReplicaSetSpec{Replicas: &replicas},
+		}
+
+		checker.deploymentReady(rs, deployment)
 		checker.volumeReady(&corev1.PersistentVolumeClaim{})
 		checker.serviceReady(&corev1.Service{})
 		checker.daemonSetReady(&appsv1.DaemonSet{})
@@ -82,7 +80,6 @@ func TestWait(t *testing.T) {
 		checker.crdReady(apiextv1.CustomResourceDefinition{})
 		checker.statefulSetReady(&appsv1.StatefulSet{})
 		cck.setPoller(&Task{})
-
 		cck.setChecker(initClient)
 	})
 }

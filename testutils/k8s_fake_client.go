@@ -66,6 +66,7 @@ func TestGetRuntimeFakeClient(addToScheme []func(*runtime.Scheme) error,
 	return fakeClient, runtimeScheme
 }
 
+// TestGetClientGoFakeClient for http server
 func TestGetClientGoFakeClient(mapObjs map[string]interface{}) (*kubernetes.Clientset, *rest.Config, *httptest.Server) {
 	initRconfig, initTServer := TestGetK8sServerHttp(mapObjs)
 

@@ -268,13 +268,7 @@ func initListPodsFun(objMap map[string]interface{}) map[string]interface{} {
 	pod := &corev1.Pod{
 		ObjectMeta: v1.ObjectMeta{Name: "etcd-localhost", Namespace: "kube-system"},
 		Spec: corev1.PodSpec{
-			Containers: []corev1.Container{
-				{
-					Name:    "test",
-					Command: []string{},
-					Image:   "",
-				},
-			},
+			Containers: []corev1.Container{{Name: "test", Command: []string{}, Image: ""}},
 		},
 	}
 	testPod := pod.DeepCopy()
@@ -297,23 +291,17 @@ func initListPodsFun(objMap map[string]interface{}) map[string]interface{} {
 
 	testSa := corev1.ServiceAccountList{
 		Items: []corev1.ServiceAccount{
-			{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "bke-config",
-					Namespace: "kube-system",
-				},
-			},
+			{ObjectMeta: metav1.ObjectMeta{Name: "bke-config", Namespace: "kube-system"}},
 		},
 	}
 	clusterrolebindings := v12.ClusterRoleBindingList{
 		Items: []v12.ClusterRoleBinding{
-			{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "bke-config",
-					Namespace: "kube-system",
-				},
-			},
+			{ObjectMeta: metav1.ObjectMeta{Name: "bke-config", Namespace: "kube-system"}},
 		},
+	}
+	pods := corev1.PodList{
+		Items: []corev1.Pod{*pod, *testPod, *kubeApiserverNode1, *kubeControllerNode1,
+			*kubeschedulerNode1, *kubeControllerManagerLocalhostPod, *kubeApiserverLocalhostPod},
 	}
 	objMap["/api/v1/namespaces/kube-system/pods/test"] = testPod
 	objMap["/api/v1/namespaces/kube-system/pods/etcd-localhost"] = pod
@@ -322,15 +310,9 @@ func initListPodsFun(objMap map[string]interface{}) map[string]interface{} {
 	objMap["/api/v1/namespaces/kube-system/pods/kube-scheduler-node1"] = kubeschedulerNode1
 	objMap["/api/v1/namespaces/kube-system/pods/kube-controller-manager-localhost"] = kubeControllerManagerLocalhostPod
 	objMap["/api/v1/namespaces/kube-system/pods/kube-apiserver-localhost"] = kubeApiserverLocalhostPod
-
 	objMap["/api/v1/namespaces/kube-system/serviceaccounts"] = testSa
-
 	objMap["/apis/rbac.authorization.k8s.io/v1/clusterrolebindings"] = clusterrolebindings
-
-	objMap["/api/v1/namespaces/kube-system/pods"] = corev1.PodList{
-		Items: []corev1.Pod{*pod, *testPod, *kubeApiserverNode1, *kubeControllerNode1,
-			*kubeschedulerNode1, *kubeControllerManagerLocalhostPod, *kubeApiserverLocalhostPod},
-	}
+	objMap["/api/v1/namespaces/kube-system/pods"] = pods
 
 	return objMap
 }

@@ -71,6 +71,10 @@ func TestPatchutilPredicatesPatchutilDiff(t *testing.T) {
 				}
 			})
 		}
+	})
+}
+func TestPatchutilPredicatesPatchutilDiff1(t *testing.T) {
+	t.Run("predicatesPatchutilDiff1", func(t *testing.T) {
 		if _, err := Diff(nil, func() { fmt.Println("") }); err != nil {
 			t.Log(err)
 		}
