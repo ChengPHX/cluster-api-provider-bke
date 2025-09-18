@@ -33,7 +33,6 @@ import (
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/record"
-	"k8s.io/klog/v2"
 	"sigs.k8s.io/controller-runtime/pkg/cache"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
@@ -139,8 +138,7 @@ func (f *BocloudFakeManager) GetEventRecorderFor(name string) record.EventRecord
 	eventBroadcaster := record.NewBroadcaster()
 
 	// 3. 返回对应资源的事件记录器
-	return eventBroadcaster.NewRecorder(
-		f.scheme,
+	return eventBroadcaster.NewRecorder(f.scheme,
 		corev1.EventSource{Component: name},
 	)
 }
