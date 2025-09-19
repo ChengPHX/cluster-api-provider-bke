@@ -36,7 +36,7 @@ require (
 
 replace gopkg.openfuyao.cn/bkecommon => gitcode.com/youou1/bkecommon v0.0.0-20250905034054-bb3981fadbd1
 
-replace gopkg.openfuyao.cn/bkeagent => gitcode.com/youou1/bkeagent v0.0.0-20250917085934-794845070bd6
+replace gopkg.openfuyao.cn/bkeagent => gitcode.com/youou1/bkeagent v0.0.0-20250919100557-8cc70513dd1d
 
 replace (
 	// 更新 docker distribution
@@ -183,7 +183,7 @@ require (
 	k8s.io/component-base v0.34.0 // indirect
 	k8s.io/klog/v2 v2.130.1 // indirect
 	k8s.io/kube-openapi v0.0.0-20250710124328-f3f2b991d03b // indirect
-	k8s.io/kubernetes v1.23.12 // indirect
+	k8s.io/kubernetes v1.26.4 // indirect
 	sigs.k8s.io/json v0.0.0-20241014173422-cfa47c3a1cc8 // indirect
 	sigs.k8s.io/kustomize/api v0.20.1 // indirect
 	sigs.k8s.io/kustomize/kyaml v0.20.1 // indirect
