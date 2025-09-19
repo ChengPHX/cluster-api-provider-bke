@@ -122,7 +122,7 @@ var (
 		"ghcr.io",
 		"quay.io",
 		"gcr.io",
-		"harbor.openfuyao.com",
+		"cr.openfuyao.cn",
 	}
 )
 
