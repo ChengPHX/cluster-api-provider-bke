@@ -155,7 +155,6 @@ const (
 	MasterUpgradedReason       = "MasterUpgraded"
 	MasterUpgradeFailedReason  = "MasterUpgradeFailed"
 	MasterUpgradeSucceedReason = "MasterUpgradeSucceed"
-	MasterUpgradeDebug         = "MasterUpgradeDebug"
 
 	WorkerJoiningReason     = "WorkerJoining"
 	WorkerJoinedReason      = "WorkerJoined"
