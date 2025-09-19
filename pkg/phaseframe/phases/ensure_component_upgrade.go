@@ -13,6 +13,7 @@
 package phases
 
 import (
+	"context"
 	"fmt"
 	"go/version"
 	"strings"
@@ -21,6 +22,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/util/retry"
 	ctrl "sigs.k8s.io/controller-runtime"
 
@@ -77,7 +79,7 @@ func (e *EnsureComponentUpgrade) isComponentNeedUpgrade(old *bkev1beta1.BKEClust
 }
 
 // NeedExecute 这个阶段，只有在初始新建补丁版本时才需要执行，如何判断是初始新建补丁版本？old为空，new中openFuyao version带小版本
-func (e *EnsureComponentUpgrade) NeedExecute(old *bkev1beta1.BKECluster, new *bkev1beta1.BKECluster) (needExecute bool) {
+func (e *EnsureComponentUpgrade) NeedExecute(old *bkev1beta1.BKECluster, new *bkev1beta1.BKECluster) bool {
 	if !e.BasePhase.DefaultNeedExecute(old, new) {
 		return false
 	}
@@ -89,45 +91,89 @@ func (e *EnsureComponentUpgrade) NeedExecute(old *bkev1beta1.BKECluster, new *bk
 }
 
 func (e *EnsureComponentUpgrade) rolloutOpenfuyaoComponent() (ctrl.Result, error) {
-	ctx, _, bkeCluster, _, log := e.Ctx.Untie()
-	openFuyaoVersion := bkeCluster.Spec.ClusterConfig.Cluster.OpenfuyaoVersion
-	clientSet, _ := e.remoteClient.KubeClient()
-	config, err := phaseutil.GetRemoteBKEConfigCM(ctx, clientSet)
-	if err != nil {
-		log.Error(constant.InternalErrorReason, "failed to get BKECluster %q remote cluster bke-config cm, err: %v", utils.ClientObjNS(bkeCluster), err)
-		return ctrl.Result{}, err
-	}
-	log.Info(constant.ComponentUpgradingReason, "get patch config file: %v", config.Data[openFuyaoVersion])
-	patchCfg, err := phaseutil.GetPatchConfig(config.Data[openFuyaoVersion])
+	_, _, bkeCluster, _, log := e.Ctx.Untie()
+	patchCfg, err := e.getPatchConfig()
 	if err != nil {
 		return ctrl.Result{}, err
 	}
 
-	for _, repo := range patchCfg.Repos {
-		if repo.IsKubernetes {
-			continue // k8s组件在其他流程升级
-		}
-		for _, subImage := range repo.SubImages {
-			for _, image := range subImage.Images {
-				// 依次处理镜像，补丁升级操作确保只会有一个tag
-				tag := image.Tag[0]
-				updateInfo := &phaseutil.ImageUpdate{
-					ImageName: image.Name,
-					PodPrefix: image.PodName,
-					NewTag:    tag,
-				}
-				if err = e.updatePodImageTag(updateInfo); err != nil {
-					log.Error(constant.ComponentUpgradeFailed, "update image tag failed, err: %v", err)
-					return ctrl.Result{}, err
-				}
-			}
-		}
+	if err := e.processImageUpdates(patchCfg); err != nil {
+		return ctrl.Result{}, err
 	}
+
 	log.Info(constant.ComponentUpgradeSuccess, "upgrade all master success")
 	// master 始终是最后更新完的,这时候更改status的版本
 	bkeCluster.Status.KubernetesVersion = bkeCluster.Spec.ClusterConfig.Cluster.KubernetesVersion
 
 	return ctrl.Result{}, nil
+}
+
+func (e *EnsureComponentUpgrade) getPatchConfig() (*phaseutil.PatchConfig, error) {
+	ctx, _, bkeCluster, _, log := e.Ctx.Untie()
+	openFuyaoVersion := bkeCluster.Spec.ClusterConfig.Cluster.OpenfuyaoVersion
+	clientSet, _ := e.remoteClient.KubeClient()
+
+	config, err := phaseutil.GetRemoteBKEConfigCM(ctx, clientSet)
+	if err != nil {
+		log.Error(constant.InternalErrorReason, "failed to get BKECluster %q remote cluster bke-config cm, err: %v", utils.ClientObjNS(bkeCluster), err)
+		return nil, err
+	}
+
+	log.Info(constant.ComponentUpgradingReason, "get patch config file: %v", config.Data[openFuyaoVersion])
+	return phaseutil.GetPatchConfig(config.Data[openFuyaoVersion])
+}
+
+func (e *EnsureComponentUpgrade) processImageUpdates(patchCfg *phaseutil.PatchConfig) error {
+	for _, repo := range patchCfg.Repos {
+		if err := e.processRepoImages(repo); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (e *EnsureComponentUpgrade) processRepoImages(repo phaseutil.Repo) error {
+	if repo.IsKubernetes {
+		return nil // k8s组件在其他流程升级
+	}
+
+	for _, subImage := range repo.SubImages {
+		if err := e.processSubImage(subImage); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// processSubImage 处理子镜像
+func (e *EnsureComponentUpgrade) processSubImage(subImage phaseutil.SubImage) error {
+	for _, image := range subImage.Images {
+		if err := e.updateSingleImage(image); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (e *EnsureComponentUpgrade) updateSingleImage(image phaseutil.Image) error {
+	_, _, _, _, log := e.Ctx.Untie()
+	// 依次处理镜像，补丁升级操作确保只会有一个tag
+	if len(image.Tag) == 0 {
+		return fmt.Errorf("image %s has no tags", image.Name)
+	}
+
+	tag := image.Tag[0]
+	updateInfo := &phaseutil.ImageUpdate{
+		ImageName: image.Name,
+		PodPrefix: image.PodName,
+		NewTag:    tag,
+	}
+
+	if err := e.updatePodImageTag(updateInfo); err != nil {
+		log.Error(constant.ComponentUpgradeFailed, "update image %s tag failed, err: %v", image.Name, err)
+		return err
+	}
+	return nil
 }
 
 func (e *EnsureComponentUpgrade) updatePodImageTag(update *phaseutil.ImageUpdate) error {
@@ -191,52 +237,74 @@ func (e *EnsureComponentUpgrade) upgradePodImage(pod corev1.Pod, update *phaseut
 func (e *EnsureComponentUpgrade) getPodController(pod corev1.Pod) (metav1.Object, string, error) {
 	ctx, _, _, _, _ := e.Ctx.Untie()
 	clientSet, _ := e.remoteClient.KubeClient()
-	namespace := pod.Namespace
-	if namespace == "" {
-		namespace = metav1.NamespaceDefault
-	}
+	namespace := e.getNamespace(pod)
+
 	for _, ownerRef := range pod.OwnerReferences {
-		switch ownerRef.Kind {
-		case "ReplicaSet":
-			rs, err := clientSet.AppsV1().ReplicaSets(namespace).Get(ctx, ownerRef.Name, metav1.GetOptions{})
-			if err != nil {
-				return nil, "", err
-			}
-
-			for _, rsOwnerRef := range rs.OwnerReferences {
-				if rsOwnerRef.Kind == "Deployment" {
-					deployment, err := clientSet.AppsV1().Deployments(namespace).Get(
-						ctx, rsOwnerRef.Name, metav1.GetOptions{})
-					if err != nil {
-						return nil, "", err
-					}
-					return deployment, "Deployment", nil
-				}
-			}
-			return rs, "ReplicaSet", nil
-
-		case "StatefulSet":
-			statefulSet, err := clientSet.AppsV1().StatefulSets(namespace).Get(
-				ctx, ownerRef.Name, metav1.GetOptions{})
-			if err != nil {
-				return nil, "", err
-			}
-			return statefulSet, "StatefulSet", nil
-
-		case "DaemonSet":
-			daemonSet, err := clientSet.AppsV1().DaemonSets(namespace).Get(
-				ctx, ownerRef.Name, metav1.GetOptions{})
-			if err != nil {
-				return nil, "", err
-			}
-			return daemonSet, "DaemonSet", nil
-
-		default:
-			return &pod, "Pod", nil
+		controller, kind, err := e.handleOwnerReference(ctx, clientSet, namespace, ownerRef)
+		if err != nil {
+			return nil, "", err
+		}
+		if controller != nil {
+			return controller, kind, nil
 		}
 	}
 
 	return &pod, "Pod", nil
+}
+
+func (e *EnsureComponentUpgrade) getNamespace(pod corev1.Pod) string {
+	if pod.Namespace == "" {
+		return metav1.NamespaceDefault
+	}
+	return pod.Namespace
+}
+
+func (e *EnsureComponentUpgrade) handleOwnerReference(ctx context.Context, clientSet kubernetes.Interface, namespace string, ownerRef metav1.OwnerReference) (metav1.Object, string, error) {
+	switch ownerRef.Kind {
+	case "ReplicaSet":
+		return e.handleReplicaSet(ctx, clientSet, namespace, ownerRef)
+	case "StatefulSet":
+		return e.handleStatefulSet(ctx, clientSet, namespace, ownerRef)
+	case "DaemonSet":
+		return e.handleDaemonSet(ctx, clientSet, namespace, ownerRef)
+	default:
+		return nil, "", nil
+	}
+}
+
+func (e *EnsureComponentUpgrade) handleReplicaSet(ctx context.Context, clientSet kubernetes.Interface, namespace string, ownerRef metav1.OwnerReference) (metav1.Object, string, error) {
+	rs, err := clientSet.AppsV1().ReplicaSets(namespace).Get(ctx, ownerRef.Name, metav1.GetOptions{})
+	if err != nil {
+		return nil, "", err
+	}
+
+	for _, rsOwnerRef := range rs.OwnerReferences {
+		if rsOwnerRef.Kind == "Deployment" {
+			deployment, err := clientSet.AppsV1().Deployments(namespace).Get(ctx, rsOwnerRef.Name, metav1.GetOptions{})
+			if err != nil {
+				return nil, "", err
+			}
+			return deployment, "Deployment", nil
+		}
+	}
+
+	return rs, "ReplicaSet", nil
+}
+
+func (e *EnsureComponentUpgrade) handleStatefulSet(ctx context.Context, clientSet kubernetes.Interface, namespace string, ownerRef metav1.OwnerReference) (metav1.Object, string, error) {
+	statefulSet, err := clientSet.AppsV1().StatefulSets(namespace).Get(ctx, ownerRef.Name, metav1.GetOptions{})
+	if err != nil {
+		return nil, "", err
+	}
+	return statefulSet, "StatefulSet", nil
+}
+
+func (e *EnsureComponentUpgrade) handleDaemonSet(ctx context.Context, clientSet kubernetes.Interface, namespace string, ownerRef metav1.OwnerReference) (metav1.Object, string, error) {
+	daemonSet, err := clientSet.AppsV1().DaemonSets(namespace).Get(ctx, ownerRef.Name, metav1.GetOptions{})
+	if err != nil {
+		return nil, "", err
+	}
+	return daemonSet, "DaemonSet", nil
 }
 
 func (e *EnsureComponentUpgrade) isMatchingImage(currentImage, targetImageName string) bool {

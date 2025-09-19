@@ -41,7 +41,7 @@ func NewEnsureContainerdUpgrade(ctx *phaseframe.PhaseContext) phaseframe.Phase {
 }
 
 // Execute 执行具体的升级操作
-func (e *EnsureContainerdUpgrade) Execute() (_ ctrl.Result, err error) {
+func (e *EnsureContainerdUpgrade) Execute() (ctrl.Result, error) {
 	return e.rolloutContainerd()
 }
 
