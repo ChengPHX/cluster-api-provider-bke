@@ -69,8 +69,6 @@ func TestKubernetesAPIServerWithHTTPTest(t *testing.T) {
 		if _, err := clientset.ServerVersion(); err != nil {
 			t.Log(err)
 		}
-
-		clientset.AppsV1().Deployments("abcd").List(context.Background(), metav1.ListOptions{})
 	})
 
 	t.Run("Not Found", func(t *testing.T) {
