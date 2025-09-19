@@ -910,7 +910,7 @@ func (ep *EnvPlugin) configContainerRuntime(cgroupDriver, containerRuntime, lowL
 func (ep *EnvPlugin) initHttpRepo() error {
 	if ep.bkeConfig != nil {
 		cfg := bkeinit.BkeConfig(*ep.bkeConfig)
-		if cfg.Cluster.ImageRepo.Domain == "harbor.openfuyao.com" {
+		if cfg.Cluster.ImageRepo.Domain == "cr.openfuyao.cn" {
 			log.Errorf("online deploy, not need mod repo")
 			return nil
 		}
