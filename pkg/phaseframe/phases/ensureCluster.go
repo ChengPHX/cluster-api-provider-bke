@@ -321,6 +321,9 @@ func (e *EnsureCluster) ensureClusterReady() (err error) {
 		if bkeCluster.Status.OpenfuyaoVersion == "" {
 			bkeCluster.Status.OpenfuyaoVersion = bkeCluster.Spec.ClusterConfig.Cluster.OpenfuyaoVersion
 		}
+		if bkeCluster.Status.ContainerdVersion == "" {
+			bkeCluster.Status.ContainerdVersion = bkeCluster.Spec.ClusterConfig.Cluster.ContainerdVersion
+		}
 
 		bkeCluster.Status.ClusterStatus = bkev1beta1.ClusterReady
 		bkeCluster.Status.ClusterHealthState = bkev1beta1.Healthy
