@@ -61,7 +61,7 @@ func (e *ENV) NewConatinerdReset() error {
 			Command: []string{
 				"Reset",
 				bkeConfigStr,
-				"scope=containerRuntime",
+				"scope=containerd-cfg",
 				extra,
 			},
 			Type:          agentv1beta1.CommandBuiltIn,
