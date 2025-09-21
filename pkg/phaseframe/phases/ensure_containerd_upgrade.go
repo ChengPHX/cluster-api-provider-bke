@@ -47,6 +47,7 @@ func (e *EnsureContainerdUpgrade) Execute() (ctrl.Result, error) {
 
 func (e *EnsureContainerdUpgrade) getCommand() *command.ENV {
 	ctx, c, bkeCluster, scheme, log := e.Ctx.Untie()
+	log.Error(constant.ContainerdUpgradingReason, "cur bke cluster is : %v", bkeCluster)
 	exceptEnvNodes := phaseutil.GetNeedUpgradeNodes(bkeCluster)
 
 	var extra []string
