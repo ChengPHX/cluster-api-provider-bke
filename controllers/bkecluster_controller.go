@@ -94,8 +94,6 @@ func (r *BKEClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 	log := l.Named("Reconcile").With("bkeCluster", bkeCluster.Name, "namespace", bkeCluster.Namespace)
 	bkeLogger := bkev1beta1.NewBKELogger(log, r.Recorder, bkeCluster)
 
-	log.Errorf("11111test bkecluster is %v, old is %v", bkeCluster, oldBkeCluster)
-
 	if err = r.computeAgentStatus(bkeCluster); err != nil {
 		bkeLogger.Error(constant.InternalErrorReason, "failed set AgentStatus, err: %v", err)
 		return ctrl.Result{}, err
@@ -121,7 +119,6 @@ func (r *BKEClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 	if err != nil {
 		return ctrl.Result{}, err
 	}
-	log.Errorf("22222test bkecluster is %v, old is %v", bkeCluster, oldBkeCluster)
 
 	res, err := flow.Execute()
 	if err != nil {

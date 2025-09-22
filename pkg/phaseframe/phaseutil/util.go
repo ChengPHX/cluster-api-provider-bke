@@ -24,6 +24,10 @@ import (
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/clusterutil"
 )
 
+const (
+	DefaultRightVersionFields = 4
+)
+
 var (
 	OnceFunc sync.Once
 )
@@ -330,12 +334,12 @@ func NormalizeVersion(version string) (string, error) {
 	re := regexp.MustCompile(`(\d+)\.?(\d*)\.?(\d*)`)
 	matches := re.FindStringSubmatch(clean)
 
-	if len(matches) < 4 {
+	if len(matches) < DefaultRightVersionFields {
 		return "", fmt.Errorf("invalid version format: %s", version)
 	}
 
-	parts := make([]string, 3)
-	for i := 1; i < 4; i++ {
+	parts := make([]string, DefaultRightVersionFields-1)
+	for i := 1; i < DefaultRightVersionFields; i++ {
 		part := matches[i]
 		if part == "" {
 			part = "0"
@@ -355,11 +359,11 @@ func NormalizeVersion(version string) (string, error) {
 func GetNeedUpgradeNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes) {
 	newConfig := bkeCluster.Spec.ClusterConfig
 
-	if bkeCluster.Status.OpenfuyaoVersion == "" {
+	if bkeCluster.Status.OpenFuyaoVersion == "" {
 		return nil
 	}
 
-	oldVersion, err := NormalizeVersion(bkeCluster.Status.OpenfuyaoVersion)
+	oldVersion, err := NormalizeVersion(bkeCluster.Status.OpenFuyaoVersion)
 	if err != nil {
 		return nil
 	}
@@ -368,7 +372,7 @@ func GetNeedUpgradeNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes
 		return nil
 	}
 
-	newVersion, err := NormalizeVersion(newConfig.Cluster.OpenfuyaoVersion)
+	newVersion, err := NormalizeVersion(newConfig.Cluster.OpenFuyaoVersion)
 	if err != nil {
 		return nil
 	}
