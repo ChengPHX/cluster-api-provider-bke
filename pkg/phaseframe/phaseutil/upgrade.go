@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -75,8 +74,6 @@ type ImageUpdate struct {
 	NewTag    string // 新的镜像tag
 }
 
-const preDir = "/bke/mount/source_registry/files"
-
 type PatchConfig struct {
 	Registry          Registry       `json:"registry" yaml:"registry"`
 	OpenFuyaoVersion  string         `json:"openfuyaoVersion" yaml:"openfuyaoVersion"`
@@ -115,14 +112,13 @@ type FileDownload struct {
 }
 
 func GetPatchConfig(fileName string) (*PatchConfig, error) {
-	file := filepath.Join(preDir, fileName)
 	cfg := &PatchConfig{}
-	yamlFile, err := os.ReadFile(file)
+	yamlFile, err := os.ReadFile(fileName)
 	if err != nil {
-		return nil, errors.Errorf("failer to read %s, err %s", file, err)
+		return nil, errors.Errorf("failer to read %s, err %s", fileName, err)
 	}
 	if err = yaml.Unmarshal(yamlFile, cfg); err != nil {
-		return nil, errors.Errorf("Unable to serialize file %s, err %s", file, err)
+		return nil, errors.Errorf("Unable to serialize file %s, err %s", fileName, err)
 	}
 	return cfg, nil
 }

@@ -97,7 +97,7 @@ func (e *EnsureComponentUpgrade) rolloutOpenfuyaoComponent() (ctrl.Result, error
 		return ctrl.Result{}, err
 	}
 
-	if err := e.processImageUpdates(patchCfg); err != nil {
+	if err = e.processImageUpdates(patchCfg); err != nil {
 		return ctrl.Result{}, err
 	}
 
@@ -119,8 +119,14 @@ func (e *EnsureComponentUpgrade) getPatchConfig() (*phaseutil.PatchConfig, error
 		return nil, err
 	}
 
-	log.Info(constant.ComponentUpgradingReason, "get patch config file: %v", config.Data[openFuyaoVersion])
-	return phaseutil.GetPatchConfig(config.Data[openFuyaoVersion])
+	cmKey := fmt.Sprintf("patchFile.%s", openFuyaoVersion)
+
+	if _, ok := config.Data[cmKey]; !ok {
+		return nil, fmt.Errorf("patchFile %s not found in config", cmKey)
+	}
+
+	log.Info(constant.ComponentUpgradingReason, "get patch config file: %v", config.Data[cmKey])
+	return phaseutil.GetPatchConfig(config.Data[cmKey])
 }
 
 func (e *EnsureComponentUpgrade) processImageUpdates(patchCfg *phaseutil.PatchConfig) error {
