@@ -66,6 +66,9 @@ func (e *EnsureComponentUpgrade) getRemoteClient() error {
 		return err
 	}
 	e.remoteClient, _ = targetClusterClient.KubeClient()
+	if e.remoteClient == nil {
+		return fmt.Errorf("failed to get remote client")
+	}
 	return nil
 }
 
@@ -125,14 +128,14 @@ func (e *EnsureComponentUpgrade) rolloutOpenfuyaoComponent() (ctrl.Result, error
 }
 
 func (e *EnsureComponentUpgrade) getPatchConfig() (*phaseutil.PatchConfig, error) {
-	ctx, c, bkeCluster, _, log := e.Ctx.Untie()
+	ctx, _, bkeCluster, _, log := e.Ctx.Untie()
 	openFuyaoVersion := bkeCluster.Spec.ClusterConfig.Cluster.OpenFuyaoVersion
 	log.Info(constant.ComponentUpgradingReason, "openFuyaoVersion: %v", openFuyaoVersion)
-	clientSet, _, _ := kube.GetTargetClusterClient(ctx, c, bkeCluster)
-	config, err := phaseutil.GetRemoteBKEConfigCM(ctx, clientSet)
+
+	config, err := phaseutil.GetRemoteBKEConfigCM(ctx, e.remoteClient)
 	if err != nil || config == nil || config.Data == nil {
 		log.Error(constant.InternalErrorReason, "failed to get BKECluster %q remote cluster bke-config cm, err: %v", utils.ClientObjNS(bkeCluster), err)
-		return nil, err
+		return nil, fmt.Errorf("get cm failed %v", err)
 	}
 
 	cmKey := fmt.Sprintf("patchFile.%s", openFuyaoVersion)
