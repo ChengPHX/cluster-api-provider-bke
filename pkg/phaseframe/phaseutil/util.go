@@ -446,7 +446,10 @@ func GetBKEConfigCMData(ctx context.Context, c client.Client) (map[string]string
 }
 
 func GetRemoteBKEConfigCM(ctx context.Context, clientSet *kubernetes.Clientset) (*corev1.ConfigMap, error) {
+	configList, err := clientSet.CoreV1().ConfigMaps(clusterutil.BKEConfigCmKey().Namespace).List(ctx, metav1.ListOptions{})
+	fmt.Println("all config maps: %v", configList)
 	config, err := clientSet.CoreV1().ConfigMaps(clusterutil.BKEConfigCmKey().Namespace).Get(ctx, clusterutil.BKEConfigCmKey().Name, metav1.GetOptions{})
+
 	if err != nil {
 		if apierrors.IsNotFound(err) {
 			return nil, nil

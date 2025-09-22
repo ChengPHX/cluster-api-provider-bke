@@ -40,7 +40,7 @@ const (
 
 type EnsureComponentUpgrade struct {
 	phaseframe.BasePhase
-	remoteClient kube.RemoteKubeClient
+	remoteClient *kubernetes.Clientset
 }
 
 func NewEnsureComponentUpgrade(ctx *phaseframe.PhaseContext) phaseframe.Phase {
@@ -59,12 +59,12 @@ func (e *EnsureComponentUpgrade) Execute() (ctrl.Result, error) {
 // getRemoteClient get remote cluster client
 func (e *EnsureComponentUpgrade) getRemoteClient() error {
 	ctx, c, bkeCluster, _, log := e.Ctx.Untie()
-	remoteClient, err := kube.NewRemoteClientByBKECluster(ctx, c, bkeCluster)
+	targetClusterClient, err := kube.NewRemoteClientByBKECluster(ctx, c, bkeCluster)
 	if err != nil {
 		log.Error(constant.InternalErrorReason, "failed to get BKECluster %q remote cluster client", utils.ClientObjNS(bkeCluster))
 		return err
 	}
-	e.remoteClient = remoteClient
+	e.remoteClient, _ = targetClusterClient.KubeClient()
 	return nil
 }
 
@@ -126,9 +126,8 @@ func (e *EnsureComponentUpgrade) rolloutOpenfuyaoComponent() (ctrl.Result, error
 func (e *EnsureComponentUpgrade) getPatchConfig() (*phaseutil.PatchConfig, error) {
 	ctx, _, bkeCluster, _, log := e.Ctx.Untie()
 	openFuyaoVersion := bkeCluster.Spec.ClusterConfig.Cluster.OpenFuyaoVersion
-	clientSet, _ := e.remoteClient.KubeClient()
 
-	config, err := phaseutil.GetRemoteBKEConfigCM(ctx, clientSet)
+	config, err := phaseutil.GetRemoteBKEConfigCM(ctx, e.remoteClient)
 	if err != nil || config == nil || config.Data == nil {
 		log.Error(constant.InternalErrorReason, "failed to get BKECluster %q remote cluster bke-config cm, err: %v", utils.ClientObjNS(bkeCluster), err)
 		return nil, err
@@ -218,8 +217,7 @@ func (e *EnsureComponentUpgrade) updatePodImageTag(update *phaseutil.ImageUpdate
 
 func (e *EnsureComponentUpgrade) findMatchingPods(podPrefix string) ([]corev1.Pod, error) {
 	ctx, _, _, _, _ := e.Ctx.Untie()
-	clientSet, _ := e.remoteClient.KubeClient()
-	pods, err := clientSet.CoreV1().Pods(metav1.NamespaceAll).List(ctx, metav1.ListOptions{})
+	pods, err := e.remoteClient.CoreV1().Pods(metav1.NamespaceAll).List(ctx, metav1.ListOptions{})
 	if err != nil {
 		return nil, err
 	}
@@ -257,11 +255,10 @@ func (e *EnsureComponentUpgrade) upgradePodImage(pod corev1.Pod, update *phaseut
 
 func (e *EnsureComponentUpgrade) getPodController(pod corev1.Pod) (metav1.Object, string, error) {
 	ctx, _, _, _, _ := e.Ctx.Untie()
-	clientSet, _ := e.remoteClient.KubeClient()
 	namespace := e.getNamespace(pod)
 
 	for _, ownerRef := range pod.OwnerReferences {
-		controller, kind, err := e.handleOwnerReference(ctx, clientSet, namespace, ownerRef)
+		controller, kind, err := e.handleOwnerReference(ctx, e.remoteClient, namespace, ownerRef)
 		if err != nil {
 			return nil, "", err
 		}
@@ -340,13 +337,12 @@ func (e *EnsureComponentUpgrade) buildNewImage(currentImage, newTag string) stri
 
 func (e *EnsureComponentUpgrade) upgradeDeploymentImage(deployment *appsv1.Deployment, update *phaseutil.ImageUpdate) error {
 	ctx, _, _, _, log := e.Ctx.Untie()
-	clientSet, _ := e.remoteClient.KubeClient()
 	namespace := deployment.Namespace
 	if namespace == "" {
 		namespace = metav1.NamespaceDefault
 	}
 	return retry.RetryOnConflict(retry.DefaultRetry, func() error {
-		deploymentCfg, err := clientSet.AppsV1().Deployments(namespace).Get(ctx, deployment.Name, metav1.GetOptions{})
+		deploymentCfg, err := e.remoteClient.AppsV1().Deployments(namespace).Get(ctx, deployment.Name, metav1.GetOptions{})
 		if err != nil {
 			return fmt.Errorf("get deployment err: %s", err)
 		}
@@ -364,7 +360,7 @@ func (e *EnsureComponentUpgrade) upgradeDeploymentImage(deployment *appsv1.Deplo
 		}
 
 		if needUpdated {
-			_, err = clientSet.AppsV1().Deployments(namespace).Update(ctx, deploymentCfg, metav1.UpdateOptions{})
+			_, err = e.remoteClient.AppsV1().Deployments(namespace).Update(ctx, deploymentCfg, metav1.UpdateOptions{})
 			return err
 		}
 		log.Error(constant.ComponentUpgradingReason, "No containers with image '%s' found in Deployment %s", update.ImageName, deployment.Name)
@@ -374,13 +370,12 @@ func (e *EnsureComponentUpgrade) upgradeDeploymentImage(deployment *appsv1.Deplo
 
 func (e *EnsureComponentUpgrade) upgradeStatefulSetImage(statefulSet *appsv1.StatefulSet, update *phaseutil.ImageUpdate) error {
 	ctx, _, _, _, log := e.Ctx.Untie()
-	clientSet, _ := e.remoteClient.KubeClient()
 	namespace := statefulSet.Namespace
 	if namespace == "" {
 		namespace = metav1.NamespaceDefault
 	}
 	return retry.RetryOnConflict(retry.DefaultRetry, func() error {
-		stsCfg, err := clientSet.AppsV1().StatefulSets(namespace).Get(ctx, statefulSet.Name, metav1.GetOptions{})
+		stsCfg, err := e.remoteClient.AppsV1().StatefulSets(namespace).Get(ctx, statefulSet.Name, metav1.GetOptions{})
 		if err != nil {
 			return err
 		}
@@ -398,7 +393,7 @@ func (e *EnsureComponentUpgrade) upgradeStatefulSetImage(statefulSet *appsv1.Sta
 		}
 
 		if needUpdated {
-			_, err = clientSet.AppsV1().StatefulSets(namespace).Update(ctx, stsCfg, metav1.UpdateOptions{})
+			_, err = e.remoteClient.AppsV1().StatefulSets(namespace).Update(ctx, stsCfg, metav1.UpdateOptions{})
 			return err
 		}
 
@@ -409,13 +404,12 @@ func (e *EnsureComponentUpgrade) upgradeStatefulSetImage(statefulSet *appsv1.Sta
 
 func (e *EnsureComponentUpgrade) upgradeDaemonSetImage(daemonSet *appsv1.DaemonSet, update *phaseutil.ImageUpdate) error {
 	ctx, _, _, _, log := e.Ctx.Untie()
-	clientSet, _ := e.remoteClient.KubeClient()
 	namespace := daemonSet.Namespace
 	if namespace == "" {
 		namespace = metav1.NamespaceDefault
 	}
 	return retry.RetryOnConflict(retry.DefaultRetry, func() error {
-		dsCfg, err := clientSet.AppsV1().DaemonSets(namespace).Get(ctx, daemonSet.Name, metav1.GetOptions{})
+		dsCfg, err := e.remoteClient.AppsV1().DaemonSets(namespace).Get(ctx, daemonSet.Name, metav1.GetOptions{})
 		if err != nil {
 			return err
 		}
@@ -433,7 +427,7 @@ func (e *EnsureComponentUpgrade) upgradeDaemonSetImage(daemonSet *appsv1.DaemonS
 		}
 
 		if dsUpdated {
-			_, err = clientSet.AppsV1().DaemonSets(namespace).Update(ctx, dsCfg, metav1.UpdateOptions{})
+			_, err = e.remoteClient.AppsV1().DaemonSets(namespace).Update(ctx, dsCfg, metav1.UpdateOptions{})
 			return err
 		}
 
@@ -444,13 +438,12 @@ func (e *EnsureComponentUpgrade) upgradeDaemonSetImage(daemonSet *appsv1.DaemonS
 
 func (e *EnsureComponentUpgrade) upgradeReplicaSetImage(replicaSet *appsv1.ReplicaSet, update *phaseutil.ImageUpdate) error {
 	ctx, _, _, _, log := e.Ctx.Untie()
-	clientSet, _ := e.remoteClient.KubeClient()
 	namespace := replicaSet.Namespace
 	if namespace == "" {
 		namespace = metav1.NamespaceDefault
 	}
 	return retry.RetryOnConflict(retry.DefaultRetry, func() error {
-		rsCfg, err := clientSet.AppsV1().ReplicaSets(namespace).Get(ctx, replicaSet.Name, metav1.GetOptions{})
+		rsCfg, err := e.remoteClient.AppsV1().ReplicaSets(namespace).Get(ctx, replicaSet.Name, metav1.GetOptions{})
 		if err != nil {
 			return err
 		}
@@ -468,7 +461,7 @@ func (e *EnsureComponentUpgrade) upgradeReplicaSetImage(replicaSet *appsv1.Repli
 		}
 
 		if rsUpdated {
-			_, err = clientSet.AppsV1().ReplicaSets(namespace).Update(ctx, rsCfg, metav1.UpdateOptions{})
+			_, err = e.remoteClient.AppsV1().ReplicaSets(namespace).Update(ctx, rsCfg, metav1.UpdateOptions{})
 			return err
 		}
 		log.Error(constant.ComponentUpgradingReason, "No containers with image '%s' found in ReplicaSet %s", update.ImageName, replicaSet.Name)
