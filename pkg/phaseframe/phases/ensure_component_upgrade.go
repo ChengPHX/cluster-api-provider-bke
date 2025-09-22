@@ -50,7 +50,22 @@ func NewEnsureComponentUpgrade(ctx *phaseframe.PhaseContext) phaseframe.Phase {
 
 // Execute 执行具体的升级操作
 func (e *EnsureComponentUpgrade) Execute() (ctrl.Result, error) {
+	if err := e.getRemoteClient(); err != nil {
+		return ctrl.Result{}, err
+	}
 	return e.rolloutOpenfuyaoComponent()
+}
+
+// getRemoteClient get remote cluster client
+func (e *EnsureComponentUpgrade) getRemoteClient() error {
+	ctx, c, bkeCluster, _, log := e.Ctx.Untie()
+	remoteClient, err := kube.NewRemoteClientByBKECluster(ctx, c, bkeCluster)
+	if err != nil {
+		log.Error(constant.InternalErrorReason, "failed to get BKECluster %q remote cluster client", utils.ClientObjNS(bkeCluster))
+		return err
+	}
+	e.remoteClient = remoteClient
+	return nil
 }
 
 func (e *EnsureComponentUpgrade) isComponentNeedUpgrade(old *bkev1beta1.BKECluster, new *bkev1beta1.BKECluster) bool {

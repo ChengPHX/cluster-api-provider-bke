@@ -61,8 +61,10 @@ var (
 		EnsureAgentSwitchName,
 	}
 	ClusterUpgradePhaseNames = []confv1beta1.BKEClusterPhase{
+		EnsureContainerdUpgradeName,
 		EnsureMasterUpgradeName,
 		EnsureWorkerUpgradeName,
+		EnsureComponentUpgradeName,
 	}
 	ClusterScaleMasterDownPhaseNames = []confv1beta1.BKEClusterPhase{
 		EnsureMasterDeleteName,
