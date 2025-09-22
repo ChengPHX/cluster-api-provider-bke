@@ -331,25 +331,25 @@ func (e *EnsureComponentUpgrade) upgradeDeploymentImage(deployment *appsv1.Deplo
 		namespace = metav1.NamespaceDefault
 	}
 	return retry.RetryOnConflict(retry.DefaultRetry, func() error {
-		current, err := clientSet.AppsV1().Deployments(namespace).Get(ctx, deployment.Name, metav1.GetOptions{})
+		deploymentCfg, err := clientSet.AppsV1().Deployments(namespace).Get(ctx, deployment.Name, metav1.GetOptions{})
 		if err != nil {
-			return err
+			return fmt.Errorf("get deployment err: %s", err)
 		}
 
-		updated := false
-		for i, container := range current.Spec.Template.Spec.Containers {
+		needUpdated := false
+		for i, container := range deploymentCfg.Spec.Template.Spec.Containers {
 			if e.isMatchingImage(container.Image, update.ImageName) {
 				newImage := e.buildNewImage(container.Image, update.NewTag)
 				if container.Image != newImage {
-					current.Spec.Template.Spec.Containers[i].Image = newImage
-					updated = true
+					deploymentCfg.Spec.Template.Spec.Containers[i].Image = newImage
+					needUpdated = true
 					log.Error(constant.ComponentUpgradingReason, "Updating Deployment %s: %s -> %s", deployment.Name, container.Image, newImage)
 				}
 			}
 		}
 
-		if updated {
-			_, err = clientSet.AppsV1().Deployments(namespace).Update(ctx, current, metav1.UpdateOptions{})
+		if needUpdated {
+			_, err = clientSet.AppsV1().Deployments(namespace).Update(ctx, deploymentCfg, metav1.UpdateOptions{})
 			return err
 		}
 		log.Error(constant.ComponentUpgradingReason, "No containers with image '%s' found in Deployment %s", update.ImageName, deployment.Name)
@@ -365,25 +365,25 @@ func (e *EnsureComponentUpgrade) upgradeStatefulSetImage(statefulSet *appsv1.Sta
 		namespace = metav1.NamespaceDefault
 	}
 	return retry.RetryOnConflict(retry.DefaultRetry, func() error {
-		current, err := clientSet.AppsV1().StatefulSets(namespace).Get(ctx, statefulSet.Name, metav1.GetOptions{})
+		stsCfg, err := clientSet.AppsV1().StatefulSets(namespace).Get(ctx, statefulSet.Name, metav1.GetOptions{})
 		if err != nil {
 			return err
 		}
 
-		updated := false
-		for i, container := range current.Spec.Template.Spec.Containers {
+		needUpdated := false
+		for i, container := range stsCfg.Spec.Template.Spec.Containers {
 			if e.isMatchingImage(container.Image, update.ImageName) {
 				newImage := e.buildNewImage(container.Image, update.NewTag)
 				if container.Image != newImage {
-					current.Spec.Template.Spec.Containers[i].Image = newImage
-					updated = true
+					stsCfg.Spec.Template.Spec.Containers[i].Image = newImage
+					needUpdated = true
 					log.Error(constant.ComponentUpgradingReason, "Updating StatefulSet %s: %s -> %s", statefulSet.Name, container.Image, newImage)
 				}
 			}
 		}
 
-		if updated {
-			_, err = clientSet.AppsV1().StatefulSets(namespace).Update(ctx, current, metav1.UpdateOptions{})
+		if needUpdated {
+			_, err = clientSet.AppsV1().StatefulSets(namespace).Update(ctx, stsCfg, metav1.UpdateOptions{})
 			return err
 		}
 
@@ -400,25 +400,25 @@ func (e *EnsureComponentUpgrade) upgradeDaemonSetImage(daemonSet *appsv1.DaemonS
 		namespace = metav1.NamespaceDefault
 	}
 	return retry.RetryOnConflict(retry.DefaultRetry, func() error {
-		current, err := clientSet.AppsV1().DaemonSets(namespace).Get(ctx, daemonSet.Name, metav1.GetOptions{})
+		dsCfg, err := clientSet.AppsV1().DaemonSets(namespace).Get(ctx, daemonSet.Name, metav1.GetOptions{})
 		if err != nil {
 			return err
 		}
 
-		updated := false
-		for i, container := range current.Spec.Template.Spec.Containers {
+		dsUpdated := false
+		for i, container := range dsCfg.Spec.Template.Spec.Containers {
 			if e.isMatchingImage(container.Image, update.ImageName) {
 				newImage := e.buildNewImage(container.Image, update.NewTag)
 				if container.Image != newImage {
-					current.Spec.Template.Spec.Containers[i].Image = newImage
-					updated = true
+					dsCfg.Spec.Template.Spec.Containers[i].Image = newImage
+					dsUpdated = true
 					log.Error(constant.ComponentUpgradingReason, "Updating DaemonSet %s: %s -> %s", daemonSet.Name, container.Image, newImage)
 				}
 			}
 		}
 
-		if updated {
-			_, err = clientSet.AppsV1().DaemonSets(namespace).Update(ctx, current, metav1.UpdateOptions{})
+		if dsUpdated {
+			_, err = clientSet.AppsV1().DaemonSets(namespace).Update(ctx, dsCfg, metav1.UpdateOptions{})
 			return err
 		}
 
@@ -435,25 +435,25 @@ func (e *EnsureComponentUpgrade) upgradeReplicaSetImage(replicaSet *appsv1.Repli
 		namespace = metav1.NamespaceDefault
 	}
 	return retry.RetryOnConflict(retry.DefaultRetry, func() error {
-		current, err := clientSet.AppsV1().ReplicaSets(namespace).Get(ctx, replicaSet.Name, metav1.GetOptions{})
+		rsCfg, err := clientSet.AppsV1().ReplicaSets(namespace).Get(ctx, replicaSet.Name, metav1.GetOptions{})
 		if err != nil {
 			return err
 		}
 
-		updated := false
-		for i, container := range current.Spec.Template.Spec.Containers {
+		rsUpdated := false
+		for i, container := range rsCfg.Spec.Template.Spec.Containers {
 			if e.isMatchingImage(container.Image, update.ImageName) {
 				newImage := e.buildNewImage(container.Image, update.NewTag)
 				if container.Image != newImage {
-					current.Spec.Template.Spec.Containers[i].Image = newImage
-					updated = true
+					rsCfg.Spec.Template.Spec.Containers[i].Image = newImage
+					rsUpdated = true
 					log.Error(constant.ComponentUpgradingReason, "Updating ReplicaSet %s: %s -> %s", replicaSet.Name, container.Image, newImage)
 				}
 			}
 		}
 
-		if updated {
-			_, err = clientSet.AppsV1().ReplicaSets(namespace).Update(ctx, current, metav1.UpdateOptions{})
+		if rsUpdated {
+			_, err = clientSet.AppsV1().ReplicaSets(namespace).Update(ctx, rsCfg, metav1.UpdateOptions{})
 			return err
 		}
 		log.Error(constant.ComponentUpgradingReason, "No containers with image '%s' found in ReplicaSet %s", update.ImageName, replicaSet.Name)
