@@ -126,7 +126,7 @@ func (e *EnsureComponentUpgrade) rolloutOpenfuyaoComponent() (ctrl.Result, error
 func (e *EnsureComponentUpgrade) getPatchConfig() (*phaseutil.PatchConfig, error) {
 	ctx, _, bkeCluster, _, log := e.Ctx.Untie()
 	openFuyaoVersion := bkeCluster.Spec.ClusterConfig.Cluster.OpenFuyaoVersion
-
+	log.Info(constant.ComponentUpgradingReason, "openFuyaoVersion: %v", openFuyaoVersion)
 	config, err := phaseutil.GetRemoteBKEConfigCM(ctx, e.remoteClient)
 	if err != nil || config == nil || config.Data == nil {
 		log.Error(constant.InternalErrorReason, "failed to get BKECluster %q remote cluster bke-config cm, err: %v", utils.ClientObjNS(bkeCluster), err)
