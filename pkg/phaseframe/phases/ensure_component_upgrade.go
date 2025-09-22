@@ -55,8 +55,8 @@ func (e *EnsureComponentUpgrade) Execute() (ctrl.Result, error) {
 
 func (e *EnsureComponentUpgrade) isComponentNeedUpgrade(old *bkev1beta1.BKECluster, new *bkev1beta1.BKECluster) bool {
 	// 初次安装，如果安装的是补丁版本，那么就需要进行openFuyao核心组件的升级处理
-	if new.Status.OpenfuyaoVersion == "" {
-		openFuyaoVersion := new.Spec.ClusterConfig.Cluster.OpenfuyaoVersion
+	if new.Status.OpenFuyaoVersion == "" {
+		openFuyaoVersion := new.Spec.ClusterConfig.Cluster.OpenFuyaoVersion
 		if len(openFuyaoVersion) > 0 && openFuyaoVersion[0] == 'v' {
 			openFuyaoVersion = openFuyaoVersion[1:]
 		}
