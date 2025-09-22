@@ -129,7 +129,7 @@ func (e *EnsureComponentUpgrade) getPatchConfig() (*phaseutil.PatchConfig, error
 	clientSet, _ := e.remoteClient.KubeClient()
 
 	config, err := phaseutil.GetRemoteBKEConfigCM(ctx, clientSet)
-	if err != nil {
+	if err != nil || config == nil {
 		log.Error(constant.InternalErrorReason, "failed to get BKECluster %q remote cluster bke-config cm, err: %v", utils.ClientObjNS(bkeCluster), err)
 		return nil, err
 	}
