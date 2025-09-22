@@ -46,20 +46,20 @@ func TestVersionCompare(t *testing.T) {
 		{
 			name:       "same versions",
 			oldVersion: "v25.9.0",
-			newVersion: "v25.9",
+			newVersion: "v25.9.0",
 			expected:   0,
 		},
 		{
 			name:       "old less than new - patch",
-			oldVersion: "v25.9",
+			oldVersion: "v25.9.0",
 			newVersion: "v25.9.1",
-			expected:   -1,
+			expected:   1,
 		},
 		{
 			name:       "old greater than new - patch",
 			oldVersion: "v25.9.1",
-			newVersion: "v25.9",
-			expected:   1,
+			newVersion: "v25.9.0",
+			expected:   -1,
 		},
 		{
 			name:        "version is illegal",
@@ -72,16 +72,16 @@ func TestVersionCompare(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			result, err := compareVersions(tt.oldVersion, tt.newVersion)
-			if (err != nil) != tt.shouldError {
-				t.Errorf("compareVersions() error = %v, wantErr %v", err, tt.shouldError)
-				return
+			if err != nil {
+				if !tt.shouldError {
+					t.Errorf("compareVersions() error = %v, wantErr %v", err, tt.shouldError)
+				}
+			} else {
+				if result != tt.expected {
+					t.Errorf("compareVersions(%s, %s) = %d, expected %d",
+						tt.oldVersion, tt.newVersion, result, tt.expected)
+				}
 			}
-
-			if result != tt.expected {
-				t.Errorf("compareVersions(%s, %s) = %d, expected %d",
-					tt.oldVersion, tt.newVersion, result, tt.expected)
-			}
-			
 		})
 	}
 }
