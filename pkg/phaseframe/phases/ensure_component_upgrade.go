@@ -233,7 +233,6 @@ func (e *EnsureComponentUpgrade) updatePodImageTag(update *phaseutil.ImageUpdate
 	if len(pods) == 0 {
 		return fmt.Errorf("no pods found in %s with prefix %s", update.NameSpace, update.PodPrefix)
 	}
-	fmt.Printf("pod is %+v\n", pods[0])
 	return e.upgradePodImage(pods[0], update)
 }
 
@@ -281,7 +280,6 @@ func (e *EnsureComponentUpgrade) getPodController(pod corev1.Pod) (metav1.Object
 
 	for _, ownerRef := range pod.OwnerReferences {
 		controller, kind, err := e.handleOwnerReference(ctx, e.remoteClient, namespace, ownerRef)
-		fmt.Printf("controller is %+v\n", controller)
 		if err != nil {
 			return nil, "", err
 		}
@@ -322,7 +320,6 @@ func (e *EnsureComponentUpgrade) handleReplicaSet(ctx context.Context, clientSet
 	for _, rsOwnerRef := range rs.OwnerReferences {
 		if rsOwnerRef.Kind == "Deployment" {
 			deployment, err := clientSet.AppsV1().Deployments(namespace).Get(ctx, rsOwnerRef.Name, metav1.GetOptions{})
-			fmt.Printf("deployment is %+v\n", deployment)
 			if err != nil {
 				return nil, "", err
 			}
@@ -351,7 +348,7 @@ func (e *EnsureComponentUpgrade) handleDaemonSet(ctx context.Context, clientSet 
 
 func (e *EnsureComponentUpgrade) isMatchingImage(currentImage, targetImageName string) bool {
 	imageNameWithoutTag := strings.Split(currentImage, ":")[0]
-	return strings.HasPrefix(imageNameWithoutTag, targetImageName)
+	return strings.HasSuffix(imageNameWithoutTag, targetImageName)
 }
 
 func (e *EnsureComponentUpgrade) buildNewImage(currentImage, newTag string) string {
