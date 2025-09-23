@@ -1,6 +1,7 @@
 package constant
 
 import (
+	"gopkg.openfuyao.cn/bkecommon"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -31,6 +32,14 @@ func GetLocalKubeConfigObjectKey() client.ObjectKey {
 	return client.ObjectKey{
 		Namespace: metav1.NamespaceSystem,
 		Name:      LocalKubeConfigName,
+	}
+}
+
+// GetLocalConfigMapObjectKey returns the client.ObjectKey of cluster-system/bke-cluster config map.
+func GetLocalConfigMapObjectKey() client.ObjectKey {
+	return client.ObjectKey{
+		Namespace: "cluster-system",
+		Name:      bkecommon.BKEClusterConfigFileName,
 	}
 }
 

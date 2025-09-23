@@ -21,6 +21,7 @@ import (
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/util/retry"
@@ -40,7 +41,8 @@ const (
 
 type EnsureComponentUpgrade struct {
 	phaseframe.BasePhase
-	remoteClient *kubernetes.Clientset
+	localKubeConfig []byte
+	remoteClient    *kubernetes.Clientset
 }
 
 func NewEnsureComponentUpgrade(ctx *phaseframe.PhaseContext) phaseframe.Phase {
@@ -53,7 +55,25 @@ func (e *EnsureComponentUpgrade) Execute() (ctrl.Result, error) {
 	if err := e.getRemoteClient(); err != nil {
 		return ctrl.Result{}, err
 	}
+	if err := e.loadLocalKubeConfig(); err != nil {
+		return ctrl.Result{}, err
+	}
 	return e.rolloutOpenfuyaoComponent()
+}
+
+func (e *EnsureComponentUpgrade) loadLocalKubeConfig() error {
+	ctx, c, _, _, log := e.Ctx.Untie()
+	localKubeConfig, err := phaseutil.GetLocalKubeConfig(ctx, c)
+	if err != nil {
+		if apierrors.IsNotFound(err) {
+			log.Error(constant.ComponentUpgradeFailed, "Local kubeconfig secret not found")
+			return fmt.Errorf("local kubeconfig secret not found")
+		}
+		log.Error(constant.ComponentUpgradeFailed, "Failed to get local kubeconfig secret, err：%v", err)
+		return fmt.Errorf("failed to get local kubeconfig secret, err：%v", err)
+	}
+	e.localKubeConfig = localKubeConfig
+	return nil
 }
 
 // getRemoteClient get remote cluster client
@@ -128,24 +148,25 @@ func (e *EnsureComponentUpgrade) rolloutOpenfuyaoComponent() (ctrl.Result, error
 }
 
 func (e *EnsureComponentUpgrade) getPatchConfig() (*phaseutil.PatchConfig, error) {
-	ctx, _, bkeCluster, _, log := e.Ctx.Untie()
+	ctx, c, bkeCluster, _, log := e.Ctx.Untie()
 	openFuyaoVersion := bkeCluster.Spec.ClusterConfig.Cluster.OpenFuyaoVersion
 	log.Info(constant.ComponentUpgradingReason, "openFuyaoVersion: %v", openFuyaoVersion)
 
-	config, err := phaseutil.GetRemoteBKEConfigCM(ctx, e.remoteClient)
-	if err != nil || config == nil || config.Data == nil {
-		log.Error(constant.InternalErrorReason, "failed to get BKECluster %q remote cluster bke-config cm, err: %v", utils.ClientObjNS(bkeCluster), err)
+	localConfigMap := &corev1.ConfigMap{}
+	if err := c.Get(ctx, constant.GetLocalConfigMapObjectKey(), localConfigMap); err != nil {
+		log.Error(constant.InternalErrorReason, "failed to get local cluster bke-config cm, err: %v", err)
 		return nil, fmt.Errorf("get cm failed %v", err)
 	}
 
 	cmKey := fmt.Sprintf("patchFile.%s", openFuyaoVersion)
+	log.Info(constant.ComponentUpgradingReason, "local cluster config map: %+v", localConfigMap)
 
-	if _, ok := config.Data[cmKey]; !ok {
+	if _, ok := localConfigMap.Data[cmKey]; !ok {
 		return nil, fmt.Errorf("patchFile %s not found in config", cmKey)
 	}
 
-	log.Info(constant.ComponentUpgradingReason, "get patch config file: %v", config.Data[cmKey])
-	return phaseutil.GetPatchConfig(config.Data[cmKey])
+	log.Info(constant.ComponentUpgradingReason, "get patch config file: %v", localConfigMap.Data[cmKey])
+	return phaseutil.GetPatchConfig(localConfigMap.Data[cmKey])
 }
 
 func (e *EnsureComponentUpgrade) processImageUpdates(patchCfg *phaseutil.PatchConfig) error {
