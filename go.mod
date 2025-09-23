@@ -36,7 +36,7 @@ require (
 
 replace gopkg.openfuyao.cn/bkecommon => gitcode.com/youou1/bkecommon v0.0.0-20250905034054-bb3981fadbd1
 
-replace gopkg.openfuyao.cn/bkeagent => gitcode.com/youou1/bkeagent v0.0.0-20250919100557-8cc70513dd1d
+replace gopkg.openfuyao.cn/bkeagent => gitcode.com/youou1/bkeagent v0.0.0-20250919104001-0449ae32c803
 
 replace (
 	// 更新 docker distribution

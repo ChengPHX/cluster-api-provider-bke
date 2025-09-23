@@ -13,8 +13,8 @@ cloud.google.com/go/storage v1.0.0/go.mod h1:IhtSnM/ZTZV8YYJWCY8RULGVqBDmpoyjwiy
 dario.cat/mergo v1.0.1 h1:Ra4+bf83h2ztPIQYNP99R6m+Y7KfnARDfID+a+vLl4s=
 dario.cat/mergo v1.0.1/go.mod h1:uNxQE+84aUszobStD9th8a29P2fMDhsBdgRYvZOxGmk=
 dmitri.shuralyov.com/gpu/mtl v0.0.0-20190408044501-666a987793e9/go.mod h1:H6x//7gZCb22OMCxBHrMx7a5I7Hp++hsVxbQ4BYO7hU=
-gitcode.com/youou1/bkeagent v0.0.0-20250919100557-8cc70513dd1d h1:xu7YUhCPjyEcC3zuWhLDFYHtnbcZQjR9BS1glCuDMYs=
-gitcode.com/youou1/bkeagent v0.0.0-20250919100557-8cc70513dd1d/go.mod h1:FF0bjBmmAk29BpSPAWnAkBdzo+d4B2B+e5VQjOniyr4=
+gitcode.com/youou1/bkeagent v0.0.0-20250919104001-0449ae32c803 h1:EyaU34ga81ydUOXl/QvgHCZ4rQzD4pRMMVWhaY8woec=
+gitcode.com/youou1/bkeagent v0.0.0-20250919104001-0449ae32c803/go.mod h1:FF0bjBmmAk29BpSPAWnAkBdzo+d4B2B+e5VQjOniyr4=
 gitcode.com/youou1/bkecommon v0.0.0-20250905034054-bb3981fadbd1 h1:qxHv4zPFWiMoKndhb//4FB1HCc7ubnR7Y2ktvS8cKNc=
 gitcode.com/youou1/bkecommon v0.0.0-20250905034054-bb3981fadbd1/go.mod h1:K9WeRDdSHLJsqhzOTnZVhRSumyR+D2Fb/4V+GPc9DzI=
 github.com/360EntSecGroup-Skylar/excelize/v2 v2.3.2/go.mod h1:xc0ybJZXcn084ZaIvQv+LfCDQjMWfxkBa2K9nLXYJtI=
