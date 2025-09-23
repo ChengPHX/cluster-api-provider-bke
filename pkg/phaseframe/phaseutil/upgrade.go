@@ -115,7 +115,7 @@ func GetPatchConfig(fileName string) (*PatchConfig, error) {
 	cfg := &PatchConfig{}
 	yamlFile, err := os.ReadFile(fileName)
 	if err != nil {
-		return nil, errors.Errorf("failer to read %s, err %s", fileName, err)
+		return nil, errors.Errorf("failed to read %s, err %s", fileName, err)
 	}
 	if err = yaml.Unmarshal(yamlFile, cfg); err != nil {
 		return nil, errors.Errorf("Unable to serialize file %s, err %s", fileName, err)

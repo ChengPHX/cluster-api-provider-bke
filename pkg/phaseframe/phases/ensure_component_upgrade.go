@@ -140,9 +140,8 @@ func (e *EnsureComponentUpgrade) rolloutOpenfuyaoComponent() (ctrl.Result, error
 		return ctrl.Result{}, err
 	}
 
-	log.Info(constant.ComponentUpgradeSuccess, "upgrade all master success")
-	// master 始终是最后更新完的,这时候更改status的版本
-	bkeCluster.Status.KubernetesVersion = bkeCluster.Spec.ClusterConfig.Cluster.KubernetesVersion
+	log.Info(constant.ComponentUpgradeSuccess, "upgrade all component success")
+	bkeCluster.Status.OpenFuyaoVersion = bkeCluster.Spec.ClusterConfig.Cluster.OpenFuyaoVersion
 
 	return ctrl.Result{}, nil
 }
