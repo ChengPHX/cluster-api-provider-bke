@@ -14,8 +14,10 @@ package phaseutil
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
+	"github.com/coreos/go-semver/semver"
 	"sigs.k8s.io/cluster-api/util/version"
 )
 
@@ -81,6 +83,59 @@ func TestVersionCompare(t *testing.T) {
 					t.Errorf("compareVersions(%s, %s) = %d, expected %d",
 						tt.oldVersion, tt.newVersion, result, tt.expected)
 				}
+			}
+		})
+	}
+}
+
+func isPatchVersion(version string) bool {
+	cleanVersion := strings.TrimPrefix(version, "v")
+
+	v, err := semver.NewVersion(cleanVersion)
+	if err != nil {
+		return false
+	}
+
+	return v.Patch > 0 && v.PreRelease == ""
+}
+
+func TestPatchVersion(t *testing.T) {
+	tests := []struct {
+		name    string
+		version string
+		isPatch bool
+	}{
+		{
+			name:    "not patch case 1",
+			version: "v25.09.0",
+			isPatch: false,
+		},
+		{
+			name:    "not patch case 2",
+			version: "v25.9",
+			isPatch: false,
+		},
+		{
+			name:    "not patch case 3",
+			version: "v25.09.1.rc",
+			isPatch: false,
+		},
+		{
+			name:    "patch case 1",
+			version: "v25.09.1",
+			isPatch: true,
+		},
+		{
+			name:    "patch case 2",
+			version: "v25.9.2",
+			isPatch: true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			isPatch := isPatchVersion(tt.version)
+			if isPatch != tt.isPatch {
+				t.Errorf("version %v should %v but %v", tt.version, tt.isPatch, isPatch)
 			}
 		})
 	}

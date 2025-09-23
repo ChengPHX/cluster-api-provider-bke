@@ -15,9 +15,9 @@ package phases
 import (
 	"context"
 	"fmt"
-	"go/version"
 	"strings"
 
+	"github.com/coreos/go-semver/semver"
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -92,21 +92,21 @@ func (e *EnsureComponentUpgrade) getRemoteClient() error {
 	return nil
 }
 
+func (e *EnsureComponentUpgrade) isPatchVersion(version string) bool {
+	cleanVersion := strings.TrimPrefix(version, "v")
+
+	v, err := semver.NewVersion(cleanVersion)
+	if err != nil {
+		return false
+	}
+
+	return v.Patch > 0 && v.PreRelease == ""
+}
+
 func (e *EnsureComponentUpgrade) isComponentNeedUpgrade(old *bkev1beta1.BKECluster, new *bkev1beta1.BKECluster) bool {
 	// 初次安装，如果安装的是补丁版本，那么就需要进行openFuyao核心组件的升级处理
 	if new.Status.OpenFuyaoVersion == "" {
-		openFuyaoVersion := new.Spec.ClusterConfig.Cluster.OpenFuyaoVersion
-		if len(openFuyaoVersion) > 0 && openFuyaoVersion[0] == 'v' {
-			openFuyaoVersion = openFuyaoVersion[1:]
-		}
-
-		if version.IsValid(openFuyaoVersion) {
-			parts := strings.Split(openFuyaoVersion, ".")
-			if len(parts) == 3 { // 直接安装的补丁版本
-				return true
-			}
-		}
-		return false
+		return e.isPatchVersion(new.Spec.ClusterConfig.Cluster.OpenFuyaoVersion)
 	}
 	// 非初次安装，需要根据status和spec中的openFuyao版本判断是否需要进行核心组件的升级处理
 	nodes := phaseutil.GetNeedUpgradeNodes(new)
