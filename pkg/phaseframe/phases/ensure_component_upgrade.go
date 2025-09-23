@@ -190,7 +190,6 @@ func (e *EnsureComponentUpgrade) processRepoImages(repo phaseutil.Repo) error {
 	return nil
 }
 
-// processSubImage 处理子镜像
 func (e *EnsureComponentUpgrade) processSubImage(subImage phaseutil.SubImage) error {
 	for _, image := range subImage.Images {
 		if err := e.updateSingleImage(image); err != nil {
@@ -215,7 +214,7 @@ func (e *EnsureComponentUpgrade) updateSingleImage(image phaseutil.Image) error 
 			NameSpace: podInfo.NameSpace,
 			NewTag:    tag,
 		}
-
+		log.Error(constant.ComponentUpgradeFailed, "update info is %+v", updateInfo)
 		if err := e.updatePodImageTag(updateInfo); err != nil {
 			log.Error(constant.ComponentUpgradeFailed, "update image %s tag failed, err: %v", image.Name, err)
 			return err
@@ -234,6 +233,7 @@ func (e *EnsureComponentUpgrade) updatePodImageTag(update *phaseutil.ImageUpdate
 	if len(pods) == 0 {
 		return fmt.Errorf("no pods found in %s with prefix %s", update.NameSpace, update.PodPrefix)
 	}
+	fmt.Printf("pod is %+v\n", pods[0])
 	return e.upgradePodImage(pods[0], update)
 }
 
@@ -281,6 +281,7 @@ func (e *EnsureComponentUpgrade) getPodController(pod corev1.Pod) (metav1.Object
 
 	for _, ownerRef := range pod.OwnerReferences {
 		controller, kind, err := e.handleOwnerReference(ctx, e.remoteClient, namespace, ownerRef)
+		fmt.Printf("controller is %+v\n", controller)
 		if err != nil {
 			return nil, "", err
 		}
@@ -321,6 +322,7 @@ func (e *EnsureComponentUpgrade) handleReplicaSet(ctx context.Context, clientSet
 	for _, rsOwnerRef := range rs.OwnerReferences {
 		if rsOwnerRef.Kind == "Deployment" {
 			deployment, err := clientSet.AppsV1().Deployments(namespace).Get(ctx, rsOwnerRef.Name, metav1.GetOptions{})
+			fmt.Printf("deployment is %+v\n", deployment)
 			if err != nil {
 				return nil, "", err
 			}
@@ -371,6 +373,7 @@ func (e *EnsureComponentUpgrade) upgradeDeploymentImage(deployment *appsv1.Deplo
 
 		needUpdated := false
 		for i, container := range deploymentCfg.Spec.Template.Spec.Containers {
+			log.Error(constant.ComponentUpgradingReason, "Updating Deployment image info %s: %s -> %s", container.Image, update.ImageName, update.NewTag)
 			if e.isMatchingImage(container.Image, update.ImageName) {
 				newImage := e.buildNewImage(container.Image, update.NewTag)
 				if container.Image != newImage {
