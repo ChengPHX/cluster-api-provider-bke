@@ -208,41 +208,38 @@ func (e *EnsureComponentUpgrade) updateSingleImage(image phaseutil.Image) error 
 	}
 
 	tag := image.Tag[0]
-	updateInfo := &phaseutil.ImageUpdate{
-		ImageName: image.Name,
-		PodPrefix: image.PodName,
-		NewTag:    tag,
-	}
+	for _, podInfo := range image.UsedPodInfo {
+		updateInfo := &phaseutil.ImageUpdate{
+			ImageName: image.Name,
+			PodPrefix: podInfo.PodPrefix,
+			NameSpace: podInfo.NameSpace,
+			NewTag:    tag,
+		}
 
-	if err := e.updatePodImageTag(updateInfo); err != nil {
-		log.Error(constant.ComponentUpgradeFailed, "update image %s tag failed, err: %v", image.Name, err)
-		return err
-	}
-	return nil
-}
-
-func (e *EnsureComponentUpgrade) updatePodImageTag(update *phaseutil.ImageUpdate) error {
-	pods, err := e.findMatchingPods(update.PodPrefix)
-	if err != nil {
-		return fmt.Errorf("failed to find matching %v pods: %v", update.PodPrefix, err)
-	}
-
-	if len(pods) == 0 {
-		return fmt.Errorf("no pods found with prefix '%s'", update.PodPrefix)
-	}
-
-	for _, pod := range pods {
-		if err = e.upgradePodImage(pod, update); err != nil {
-			continue
+		if err := e.updatePodImageTag(updateInfo); err != nil {
+			log.Error(constant.ComponentUpgradeFailed, "update image %s tag failed, err: %v", image.Name, err)
+			return err
 		}
 	}
 
 	return nil
 }
 
-func (e *EnsureComponentUpgrade) findMatchingPods(podPrefix string) ([]corev1.Pod, error) {
+func (e *EnsureComponentUpgrade) updatePodImageTag(update *phaseutil.ImageUpdate) error {
+	pods, err := e.findMatchingPods(update.NameSpace, update.PodPrefix)
+	if err != nil {
+		return fmt.Errorf("failed to find matching %s/%s pods: %v", update.NameSpace, update.PodPrefix, err)
+	}
+
+	if len(pods) == 0 {
+		return fmt.Errorf("no pods found in %s with prefix %s", update.NameSpace, update.PodPrefix)
+	}
+	return e.upgradePodImage(pods[0], update)
+}
+
+func (e *EnsureComponentUpgrade) findMatchingPods(namespace, podPrefix string) ([]corev1.Pod, error) {
 	ctx, _, _, _, _ := e.Ctx.Untie()
-	pods, err := e.remoteClient.CoreV1().Pods(metav1.NamespaceAll).List(ctx, metav1.ListOptions{})
+	pods, err := e.remoteClient.CoreV1().Pods(namespace).List(ctx, metav1.ListOptions{})
 	if err != nil {
 		return nil, err
 	}

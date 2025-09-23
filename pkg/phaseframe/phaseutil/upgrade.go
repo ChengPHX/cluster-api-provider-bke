@@ -71,6 +71,7 @@ func NewDrainer(ctx context.Context, cs kubernetes.Interface, dynamicClient dyna
 type ImageUpdate struct {
 	ImageName string // 镜像名称（不带tag）
 	PodPrefix string // Pod名称前缀
+	NameSpace string // Pod归属命名空间
 	NewTag    string // 新的镜像tag
 }
 
@@ -101,9 +102,14 @@ type SubImage struct {
 }
 
 type Image struct {
-	Name    string   `json:"name" yaml:"name"`
-	PodName string   `json:"podName" yaml:"podName"`
-	Tag     []string `json:"tag" yaml:"tag"`
+	Name        string    `json:"name" yaml:"name"`
+	UsedPodInfo []PodInfo `json:"usedPodInfo" yaml:"usedPodInfo"`
+	Tag         []string  `json:"tag" yaml:"tag"`
+}
+
+type PodInfo struct {
+	PodPrefix string `json:"podPrefix" yaml:"podPrefix"`
+	NameSpace string `json:"namespace" yaml:"namespace"`
 }
 
 type FileDownload struct {
