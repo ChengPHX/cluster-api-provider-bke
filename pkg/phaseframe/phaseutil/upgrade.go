@@ -25,6 +25,7 @@ type UpgradeStrategy string
 const (
 	UpgradePolicyRolling UpgradeStrategy = "rolling"
 	UpgradePolicyDrain   UpgradeStrategy = "proportion"
+	DrainTime                            = 20
 )
 
 // writer struct implements io.Writer interface as a pass-through for klog.
@@ -53,7 +54,7 @@ func NewDrainer(ctx context.Context, cs kubernetes.Interface, dynamicClient dyna
 		DeleteEmptyDirData:  true,
 		GracePeriodSeconds:  -1,
 		DryRunStrategy:      dryRunStrategy,
-		Timeout:             20 * time.Second,
+		Timeout:             DrainTime * time.Second,
 		OnPodDeletedOrEvicted: func(pod *corev1.Pod, isEvicted bool) {
 			vStr := "Deleted"
 			if isEvicted {
