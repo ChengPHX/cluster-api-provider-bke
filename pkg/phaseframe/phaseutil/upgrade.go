@@ -27,12 +27,12 @@ const (
 	UpgradePolicyDrain   UpgradeStrategy = "proportion"
 )
 
-// writer implements io.Writer interface as a pass-through for klog.
+// writer struct implements io.Writer interface as a pass-through for klog.
 type writer struct {
 	logFunc func(reason, msg string, args ...interface{})
 }
 
-// Write passes string(p) into writer's logFunc and always returns len(p).
+// Write trans string(p) into writer's logFunc and returns len(p).
 func (w writer) Write(p []byte) (n int, err error) {
 	msg := string(p)
 	msg = strings.TrimSuffix(msg, "\n")
@@ -53,15 +53,13 @@ func NewDrainer(ctx context.Context, cs kubernetes.Interface, dynamicClient dyna
 		DeleteEmptyDirData:  true,
 		GracePeriodSeconds:  -1,
 		DryRunStrategy:      dryRunStrategy,
-		// If a pod is not evicted in 20 seconds, retry the eviction next time the
-		// machine gets reconciled again (to allow other machines to be reconciled).
-		Timeout: 20 * time.Second,
-		OnPodDeletedOrEvicted: func(pod *corev1.Pod, usingEviction bool) {
-			verbStr := "Deleted"
-			if usingEviction {
-				verbStr = "Evicted"
+		Timeout:             20 * time.Second,
+		OnPodDeletedOrEvicted: func(pod *corev1.Pod, isEvicted bool) {
+			vStr := "Deleted"
+			if isEvicted {
+				vStr = "Evicted"
 			}
-			log.Info(constant.DrainNodeReason, fmt.Sprintf("%s pod %q from Node", verbStr, utils.ClientObjNS(pod)))
+			log.Info(constant.DrainNodeReason, fmt.Sprintf("%s pod %q from Node", vStr, utils.ClientObjNS(pod)))
 		},
 		Out:    writer{log.Info},
 		ErrOut: writer{log.Error},
