@@ -19,7 +19,7 @@ require (
 	google.golang.org/grpc v1.61.0
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1
 	gopkg.openfuyao.cn/bkeagent v0.0.3
-	gopkg.openfuyao.cn/bkecommon v0.0.15
+	gopkg.openfuyao.cn/bkecommon v0.0.16
 	gotest.tools/v3 v3.4.0
 	k8s.io/api v0.28.4
 	k8s.io/apiextensions-apiserver v0.28.4
@@ -31,8 +31,6 @@ require (
 	sigs.k8s.io/cluster-api v1.5.0
 	sigs.k8s.io/controller-runtime v0.15.0
 )
-
-replace gopkg.openfuyao.cn/bkecommon => ../bkecommon
 
 require (
 	github.com/Azure/go-ansiterm v0.0.0-20210617225240-d185dfc1b5a1 // indirect
