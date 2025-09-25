@@ -348,6 +348,7 @@ func (e *EnsureComponentUpgrade) handleDaemonSet(ctx context.Context, clientSet 
 
 func (e *EnsureComponentUpgrade) isMatchingImage(currentImage, targetImageName string) bool {
 	imageNameWithoutTag := strings.Split(currentImage, ":")[0]
+	fmt.Println("str1: %s, str2: %s", imageNameWithoutTag, targetImageName)
 	return strings.HasSuffix(imageNameWithoutTag, targetImageName)
 }
 
@@ -404,6 +405,7 @@ func (e *EnsureComponentUpgrade) upgradeStatefulSetImage(statefulSet *appsv1.Sta
 
 		needUpdated := false
 		for i, container := range stsCfg.Spec.Template.Spec.Containers {
+			log.Error(constant.ComponentUpgradingReason, "Updating Deployment image info %s: %s -> %s", container.Image, update.ImageName, update.NewTag)
 			if e.isMatchingImage(container.Image, update.ImageName) {
 				newImage := e.buildNewImage(container.Image, update.NewTag)
 				if container.Image != newImage {
@@ -438,6 +440,7 @@ func (e *EnsureComponentUpgrade) upgradeDaemonSetImage(daemonSet *appsv1.DaemonS
 
 		dsUpdated := false
 		for i, container := range dsCfg.Spec.Template.Spec.Containers {
+			log.Error(constant.ComponentUpgradingReason, "Updating Deployment image info %s: %s -> %s", container.Image, update.ImageName, update.NewTag)
 			if e.isMatchingImage(container.Image, update.ImageName) {
 				newImage := e.buildNewImage(container.Image, update.NewTag)
 				if container.Image != newImage {
