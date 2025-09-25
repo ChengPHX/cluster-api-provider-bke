@@ -347,14 +347,33 @@ func (e *EnsureComponentUpgrade) handleDaemonSet(ctx context.Context, clientSet 
 }
 
 func (e *EnsureComponentUpgrade) isMatchingImage(currentImage, targetImageName string) bool {
-	imageNameWithoutTag := strings.Split(currentImage, ":")[0]
-	fmt.Println("str1: %s, str2: %s", imageNameWithoutTag, targetImageName)
+	var imageNameWithoutTag string
+
+	lastColonIndex := strings.LastIndex(currentImage, ":")
+	if lastColonIndex != -1 {
+		slashIndex := strings.LastIndex(currentImage, "/")
+		if slashIndex == -1 || lastColonIndex > slashIndex {
+			imageNameWithoutTag = currentImage[:lastColonIndex]
+		} else {
+			imageNameWithoutTag = currentImage
+		}
+	} else {
+		imageNameWithoutTag = currentImage
+	}
+
+	fmt.Printf("str1: %s, str2: %s\n", imageNameWithoutTag, targetImageName)
 	return strings.HasSuffix(imageNameWithoutTag, targetImageName)
 }
 
 func (e *EnsureComponentUpgrade) buildNewImage(currentImage, newTag string) string {
-	imageWithoutTag := strings.Split(currentImage, ":")[0]
-	return fmt.Sprintf("%s:%s", imageWithoutTag, newTag)
+	lastColonIndex := strings.LastIndex(currentImage, ":")
+	if lastColonIndex != -1 {
+		slashIndex := strings.LastIndex(currentImage, "/")
+		if slashIndex == -1 || lastColonIndex > slashIndex {
+			return fmt.Sprintf("%s:%s", currentImage[:lastColonIndex], newTag)
+		}
+	}
+	return fmt.Sprintf("%s:%s", currentImage, newTag)
 }
 
 func (e *EnsureComponentUpgrade) upgradeDeploymentImage(deployment *appsv1.Deployment, update *phaseutil.ImageUpdate) error {
