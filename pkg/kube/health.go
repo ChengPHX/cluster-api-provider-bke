@@ -182,7 +182,6 @@ func (c *Client) CheckAllComponentsHealth(cluster *bkev1beta1.BKECluster, log *z
 	}
 
 	addons := cluster.Spec.ClusterConfig.Addons
-	log.Debugf("[663241]cluster addons %v", addons)
 
 	for _, addon := range addons {
 		if checkItemContains(addon.Name, neededAddons) {
