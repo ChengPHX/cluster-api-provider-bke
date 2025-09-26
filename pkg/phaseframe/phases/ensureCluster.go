@@ -318,6 +318,13 @@ func (e *EnsureCluster) ensureClusterReady() (err error) {
 		if bkeCluster.Status.KubernetesVersion == "" {
 			bkeCluster.Status.KubernetesVersion = bkeCluster.Spec.ClusterConfig.Cluster.KubernetesVersion
 		}
+		if bkeCluster.Status.OpenFuyaoVersion == "" {
+			bkeCluster.Status.OpenFuyaoVersion = bkeCluster.Spec.ClusterConfig.Cluster.OpenFuyaoVersion
+		}
+		if bkeCluster.Status.ContainerdVersion == "" {
+			bkeCluster.Status.ContainerdVersion = bkeCluster.Spec.ClusterConfig.Cluster.ContainerdVersion
+		}
+
 		bkeCluster.Status.ClusterStatus = bkev1beta1.ClusterReady
 		bkeCluster.Status.ClusterHealthState = bkev1beta1.Healthy
 
