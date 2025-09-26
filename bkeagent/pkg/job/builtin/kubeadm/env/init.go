@@ -815,7 +815,7 @@ func (ep *EnvPlugin) downloadContainerd(lowLevelRuntime string, insecureRegistri
 		sandboxImage := fmt.Sprintf("%s/kubernetes/pause:%s", strings.TrimRight(repo, "/"),
 			bkeinit.DefaultPauseImageTag)
 
-		gzName := cfg.CustomExtra["containerd"]
+		gzName := fmt.Sprintf("containerd-%s-linux-%s.tar.gz", cfg.Cluster.ContainerdVersion, goruntime.GOARCH)
 		gzName = strings.ReplaceAll(gzName, "{.arch}", goruntime.GOARCH)
 		url := fmt.Sprintf("%s/%s", baseUrl, gzName)
 
