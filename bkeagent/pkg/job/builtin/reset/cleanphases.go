@@ -177,6 +177,7 @@ type CleanPhases []CleanPhase
 func DefaultCleanPhases() CleanPhases {
 	return CleanPhases{
 		CleanKubeletPhase(),
+		CleanContainerdCfgPhase(),
 		CleanContainerPhase(),
 		CleanContainerRuntimePhase(),
 		CleanCertPhase(),
@@ -212,6 +213,14 @@ func CleanManifestsPhase() CleanPhase {
 				mfutil.GetAuditPolicyFilePath(),
 			},
 		},
+	}
+}
+
+// CleanContainerdCfgPhase is the function to clean old containerd cfg
+func CleanContainerdCfgPhase() CleanPhase {
+	return CleanPhase{
+		Name:      "containerd-cfg",
+		CleanFunc: ContainerdCfgClean,
 	}
 }
 
