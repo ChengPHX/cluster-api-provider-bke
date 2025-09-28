@@ -77,6 +77,7 @@ func (k *BKEKubernetesCertGenerator) ConfigKubeConfig(endpoint string) {
 
 // LookUpOrGenerate generate kubernetes certs,exclude sa cert and kubeconfig
 func (k *BKEKubernetesCertGenerator) LookUpOrGenerate() error {
+
 	if err := k.prepareBkeCerts(false); err != nil {
 		return err
 	}
@@ -100,10 +101,12 @@ func (k *BKEKubernetesCertGenerator) LookUpOrGenerate() error {
 			}
 			continue
 		}
+		// 要确保生成CA证书是第一步，原本写死所以第一个循环一定在这执行
 		if err := k.generateCACertAndKey(cert); err != nil {
 			return err
 		}
 	}
+
 	// 生成sa证书
 	saCert := pkiutil.BKECertServiceAccount()
 	exit, err := k.lookup(saCert)
@@ -141,13 +144,28 @@ func (k *BKEKubernetesCertGenerator) NeedGenerate() (bool, error) {
 
 // prepareBkeCerts appends alternative names and IPs to the API server and etcd server certificates.
 func (k *BKEKubernetesCertGenerator) prepareBkeCerts(isVerify bool) error {
+	var useUserCustom bool
+	var err error
 
-	// Get the list of certificates without the CA certificate if isVerify is true,
-	// otherwise get the default certificate list.
-	if isVerify {
-		k.bkeCerts = pkiutil.GetCertsWithoutCA()
-	} else {
+	if !isVerify {
+		useUserCustom, err = k.DetectUserCustomCerts()
+		if err != nil {
+			return err
+		}
+	}
+
+	if useUserCustom {
+		// 在pkiutil定义新的生成证书的函数
 		k.bkeCerts = pkiutil.GetDefaultCertList()
+
+	} else {
+		// Get the list of certificates without the CA certificate if isVerify is true,
+		// otherwise get the default certificate list.
+		if isVerify {
+			k.bkeCerts = pkiutil.GetCertsWithoutCA()
+		} else {
+			k.bkeCerts = pkiutil.GetDefaultCertList()
+		}
 	}
 
 	// Append the BKE admin kubeconfig certificate if needed.
@@ -163,7 +181,6 @@ func (k *BKEKubernetesCertGenerator) prepareBkeCerts(isVerify bool) error {
 	bkeConfig := k.bkeCluster.Spec.ClusterConfig
 	extraAltNames := k.getExtraAltNames()
 
-	var err error
 	for _, cert := range k.bkeCerts {
 		switch cert.BaseName {
 		case pkiutil.APIServerCertAndKeyBaseName:
@@ -524,4 +541,39 @@ func IsHACluster(bkeCluster *bkev1beta1.BKECluster) bool {
 		}
 	}
 	return false
+}
+
+func (k *BKEKubernetesCertGenerator) DetectUserCustomCerts() (bool, error) {
+	//ctx := context.TODO()
+
+	// 1. 检查用户是否有自定义 CSR CRD
+	//customCSRs := &v1beta1.CustomCSRList{}
+	//if err := k.client.List(ctx, customCSRs, &client.ListOptions{
+	//	Namespace: k.certNamespace,
+	//}); err != nil {
+	//	if !apierrors.IsNotFound(err) {
+	//		return false, err
+	//	}
+	//}
+
+	//if len(customCSRs.Items) > 0 {
+	//	return true, nil
+	//}
+
+	// 2. 检查 CA Secret 是否存在
+	//caSecret := &corev1.Secret{}
+	//err := k.client.Get(ctx, types.NamespacedName{
+	//	Namespace: k.certNamespace,
+	//	Name:      k.caSecretName,
+	//}, caSecret)
+	//if err == nil {
+	//	return true, nil
+	//} else if !apierrors.IsNotFound(err) {
+	//	return false, err
+	//}
+	if true {
+		return true, nil
+	}
+
+	return false, nil
 }
