@@ -181,17 +181,15 @@ func GetKubeConfigs() Certificates {
 	}
 }
 
-func GetUserCustomCerts() Certificates {
+func GetUserCustomCerts(certList *bkev1beta1.BKECertList) Certificates {
 
 	var certs Certificates
-	n := 10 // 获取组件证书数量
 
-	for i := 0; i < n; i++ {
+	for _, item := range certList.Items {
 		// 从 mock 函数中获取 CSR 配置和签发策略
-		csr := GetCSRSpec()
-		signPolicy := GetSigningPolicy()
+		csr := item.Spec.CSR
+		signPolicy := item.Spec.SigningPolicy
 
-		// 组装 BKECert
 		cert := &BKECert{
 			Name:     csr.CN,
 			CAName:   "cluster-ca", // 可能需要修改
@@ -201,16 +199,16 @@ func GetUserCustomCerts() Certificates {
 			Config: CertConfig{
 				Config: certutil.Config{
 					CommonName:   csr.CN,
-					Organization: extractField(csr.Names, "O"),
+					Organization: extractField(csr.Organization, "O"),
 					Usages:       []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
 				},
 				Validity:           parseDuration(signPolicy.Expiry),
 				PublicKeyAlgorithm: x509.RSA, // mock 使用 RSA
 				KeySize:            csr.Key.Size,
-				Country:            extractField(csr.Names, "C"),
-				Province:           extractField(csr.Names, "ST"),
-				Locality:           extractField(csr.Names, "L"),
-				OrganizationalUnit: extractField(csr.Names, "OU"),
+				Country:            extractField(csr.Country, "C"),
+				Province:           extractField(csr.Province, "ST"),
+				Locality:           extractField(csr.Locality, "L"),
+				OrganizationalUnit: extractField(csr.OrganizationalUnit, "OU"),
 			},
 		}
 
