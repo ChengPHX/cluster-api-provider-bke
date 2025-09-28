@@ -31,7 +31,6 @@ require (
 	k8s.io/cri-api v0.28.3
 	k8s.io/klog/v2 v2.110.1
 	sigs.k8s.io/controller-runtime v0.15.0
-
 )
 
 replace github.com/opencontainers/runtime-spec => github.com/opencontainers/runtime-spec v1.1.0-rc.2

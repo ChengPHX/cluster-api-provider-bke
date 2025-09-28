@@ -26,6 +26,12 @@ type CertConfig struct {
 	certutil.Config
 	Validity           time.Duration
 	PublicKeyAlgorithm x509.PublicKeyAlgorithm
+
+	KeySize            int
+	Country            []string // C
+	Province           []string // ST
+	Locality           []string // L
+	OrganizationalUnit []string // OU
 }
 
 type Certificates []*BKECert
@@ -173,6 +179,46 @@ func GetKubeConfigs() Certificates {
 		BKEControllerKubeConfig(),
 		BKESchedulerKubeConfig(),
 	}
+}
+
+func GetUserCustomCerts() Certificates {
+
+	var certs Certificates
+	n := 10 // 获取组件证书数量
+
+	for i := 0; i < n; i++ {
+		// 从 mock 函数中获取 CSR 配置和签发策略
+		csr := GetCSRSpec()
+		signPolicy := GetSigningPolicy()
+
+		// 组装 BKECert
+		cert := &BKECert{
+			Name:     csr.CN,
+			CAName:   "cluster-ca", // 可能需要修改
+			LongName: "",
+			BaseName: "",
+			PkiPath:  KubernetesDir, // 可能需要改
+			Config: CertConfig{
+				Config: certutil.Config{
+					CommonName:   csr.CN,
+					Organization: extractField(csr.Names, "O"),
+					Usages:       []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
+				},
+				Validity:           parseDuration(signPolicy.Expiry),
+				PublicKeyAlgorithm: x509.RSA, // mock 使用 RSA
+				KeySize:            csr.Key.Size,
+				Country:            extractField(csr.Names, "C"),
+				Province:           extractField(csr.Names, "ST"),
+				Locality:           extractField(csr.Names, "L"),
+				OrganizationalUnit: extractField(csr.Names, "OU"),
+			},
+		}
+
+		certs = append(certs, cert)
+	}
+
+	return certs
+
 }
 
 func BKEAdminKubeConfig() *BKECert {
@@ -439,4 +485,41 @@ func BKECertEtcdAPIClient() *BKECert {
 			},
 		},
 	}
+}
+
+func parseDuration(d string) time.Duration {
+	dur, err := time.ParseDuration(d)
+	if err != nil {
+		return 365 * 24 * time.Hour
+	}
+	return dur
+}
+
+func extractField(names []NameSpec, field string) []string {
+	vals := []string{}
+	for _, n := range names {
+		switch field {
+		case "C":
+			if n.C != "" {
+				vals = append(vals, n.C)
+			}
+		case "ST":
+			if n.ST != "" {
+				vals = append(vals, n.ST)
+			}
+		case "L":
+			if n.L != "" {
+				vals = append(vals, n.L)
+			}
+		case "OU":
+			if n.OU != "" {
+				vals = append(vals, n.OU)
+			}
+		case "O":
+			if n.O != "" {
+				vals = append(vals, n.OU)
+			}
+		}
+	}
+	return vals
 }
