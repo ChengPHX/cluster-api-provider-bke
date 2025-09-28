@@ -245,6 +245,12 @@ func (e *EnsureAddonDeploy) addonBeforeCreateCustomOperate(addon *confv1beta1.Pr
 			e.Ctx.Log.Warn("DeployAddonError", "create cluster-api bke config configmap failed: %s", err.Error())
 			return err
 		}
+		if err := e.migrateBkeCert(); err != nil {
+			e.Ctx.Log.Warn("DeployAddonError", "migrate cluster-api bke cert cr failed: %s", err.Error())
+			return err
+		}
+
+
 	case constant.OpenFuyaoSystemController:
 		if err := e.addControlPlaneLabels(); err != nil {
 			e.Ctx.Log.Warn("AddLabelsError", "add control plane labels failed: %s", err.Error())
@@ -817,5 +823,22 @@ func (e *EnsureAddonDeploy) saveAddonManifestsPostHook(_ phaseframe.Phase, _ err
 		}
 	}
 
+	return nil
+}
+// 将引导集群中的BkeCert存放到管理集群
+func (e *EnsureAddonDeploy) migrateBkeCert() error {
+	ctx, c, bkeCluster, _, log := e.Ctx.Untie()
+	bkeCertList, err := phaseutil.GetRemoteBKECertList(ctx, e.remoteDynamicClient)
+	if err != nil {
+		log.Error(constant.InternalErrorReason, "failed to get BKECluster %q remote cluster bkecert cr, err: %v", utils.ClientObjNS(bkeCluster), err)
+		return err
+	}
+	if bkeCertList == nil {
+		if err = phaseutil.MigrateBKECertList(ctx, c, e.remoteClient, e.remoteDynamicClient); err != nil {
+			log.Error(constant.InternalErrorReason, "failed to migrate BKECluster %q bkecert cr remote cluster, err：%v", utils.ClientObjNS(bkeCluster), err)
+			return err
+		}
+	}
+	log.Info("BeforeCreateCustomOperate", "create cluster-api bkecert cr for cluster-api success")
 	return nil
 }

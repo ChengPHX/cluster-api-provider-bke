@@ -3,7 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    controller-gen.kubebuilder.io/version: v0.16.5
+    controller-gen.kubebuilder.io/version: v0.17.3
   labels:
     cluster.x-k8s.io/provider: infrastructure-bke
     cluster.x-k8s.io/v1beta1: v1beta1
@@ -147,13 +147,12 @@ spec:
                               type: object
                             type: array
                           host:
-                            description: AdvertiseAddress sets the IP address for
-                              the API server to advertise.
+                            description: Host sets the Host for the API server to
+                              advertise.
                             type: string
                           port:
-                            description: |-
-                              BindPort sets the secure port for the API Server to bind to.
-                              Defaults to 6443.
+                            description: Port sets the secure port for the API Server
+                              to bind to. Defaults to 6443.
                             format: int32
                             type: integer
                         type: object
@@ -166,7 +165,7 @@ spec:
                           of the target cluster
                         properties:
                           cri:
-                            description: Name defines the name of the runtime
+                            description: CRI defines the name of the runtime
                             enum:
                             - docker
                             - containerd
@@ -177,7 +176,7 @@ spec:
                             description: Param defines the param of the runtime
                             type: object
                           runtime:
-                            description: RunTime defines the lower runtime of the
+                            description: Runtime defines the lower runtime of the
                               runtime
                             enum:
                             - runc
@@ -185,6 +184,8 @@ spec:
                             - kata
                             type: string
                         type: object
+                      containerdVersion:
+                        type: string
                       controllerManager:
                         description: ControllerManager contains extra settings for
                           the controller manager control plane component
@@ -370,6 +371,8 @@ spec:
                       labels:
                         description: Global node labels
                         items:
+                          description: Label represents a key-value pair used for
+                            setting labels on Kubernetes nodes
                           properties:
                             key:
                               type: string
@@ -396,6 +399,8 @@ spec:
                       ntpServer:
                         description: NTPServer defines the ntp server information
                           used for time synchronization
+                        type: string
+                      openFuyaoVersion:
                         type: string
                       scheduler:
                         description: Scheduler contains extra settings for the scheduler
@@ -497,13 +502,12 @@ spec:
                                 type: object
                               type: array
                             host:
-                              description: AdvertiseAddress sets the IP address for
-                                the API server to advertise.
+                              description: Host sets the Host for the API server to
+                                advertise.
                               type: string
                             port:
-                              description: |-
-                                BindPort sets the secure port for the API Server to bind to.
-                                Defaults to 6443.
+                              description: Port sets the secure port for the API Server
+                                to bind to. Defaults to 6443.
                               format: int32
                               type: integer
                           type: object
@@ -658,6 +662,8 @@ spec:
                         labels:
                           description: Node Labels
                           items:
+                            description: Label represents a key-value pair used for
+                              setting labels on Kubernetes nodes
                             properties:
                               key:
                                 type: string
@@ -730,13 +736,11 @@ spec:
                   communicate with the control plane.
                 properties:
                   host:
-                    description: AdvertiseAddress sets the IP address for the API
-                      server to advertise.
+                    description: Host sets the Host for the API server to advertise.
                     type: string
                   port:
-                    description: |-
-                      BindPort sets the secure port for the API Server to bind to.
-                      Defaults to 6443.
+                    description: Port sets the secure port for the API Server to bind
+                      to. Defaults to 6443.
                     format: int32
                     type: integer
                 type: object
@@ -832,6 +836,8 @@ spec:
                   - type
                   type: object
                 type: array
+              containerdVersion:
+                type: string
               kubernetesVersion:
                 type: string
               nodesStatus:
@@ -889,13 +895,12 @@ spec:
                                 type: object
                               type: array
                             host:
-                              description: AdvertiseAddress sets the IP address for
-                                the API server to advertise.
+                              description: Host sets the Host for the API server to
+                                advertise.
                               type: string
                             port:
-                              description: |-
-                                BindPort sets the secure port for the API Server to bind to.
-                                Defaults to 6443.
+                              description: Port sets the secure port for the API Server
+                                to bind to. Defaults to 6443.
                               format: int32
                               type: integer
                           type: object
@@ -1050,6 +1055,8 @@ spec:
                         labels:
                           description: Node Labels
                           items:
+                            description: Label represents a key-value pair used for
+                              setting labels on Kubernetes nodes
                             properties:
                               key:
                                 type: string
@@ -1120,6 +1127,8 @@ spec:
                       type: integer
                   type: object
                 type: array
+              openFuyaoVersion:
+                type: string
               phase:
                 description: Phase is the current phase of the cluster.
                 type: string

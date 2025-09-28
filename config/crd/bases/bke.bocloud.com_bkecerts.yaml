@@ -1,0 +1,123 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.17.3
+  name: bkecerts.bke.bocloud.com
+spec:
+  group: bke.bocloud.com
+  names:
+    kind: BKECert
+    listKind: BKECertList
+    plural: bkecerts
+    singular: bkecert
+  scope: Namespaced
+  versions:
+  - name: v1beta1
+    schema:
+      openAPIV3Schema:
+        description: BKECert is the Schema for the bkecerts API
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: BKECertSpec defines the desired state of BKECert
+            properties:
+              ca:
+                description: |-
+                  ca证书两种使用方式,
+                  1.以字符串形式存储到cr中
+                  2.存储到secert中,cr中引用secert
+                type: string
+              caSecret:
+                description: SecretReference represents a reference to a secret that
+                  contains certificate data
+                properties:
+                  name:
+                    description: Name of the secret
+                    type: string
+                  namespace:
+                    description: Namespace of the secret
+                    type: string
+                required:
+                - name
+                type: object
+              commonName:
+                type: string
+              duration:
+                description: |-
+                  A Duration represents the elapsed time between two instants
+                  as an int64 nanosecond count. The representation limits the
+                  largest representable duration to approximately 290 years.
+                format: int64
+                type: integer
+              hosts:
+                items:
+                  type: string
+                type: array
+              isCA:
+                type: boolean
+              key:
+                type: string
+              keyConfig:
+                properties:
+                  algo:
+                    type: string
+                  size:
+                    type: integer
+                type: object
+              keySecret:
+                description: SecretReference represents a reference to a secret that
+                  contains certificate data
+                properties:
+                  name:
+                    description: Name of the secret
+                    type: string
+                  namespace:
+                    description: Namespace of the secret
+                    type: string
+                required:
+                - name
+                type: object
+              names:
+                properties:
+                  country:
+                    type: string
+                  locality:
+                    type: string
+                  organization:
+                    type: string
+                  organizational_unit:
+                    type: string
+                  province:
+                    type: string
+                type: object
+              usages:
+                items:
+                  type: string
+                type: array
+            type: object
+          status:
+            description: BKECertStatus defines the observed state of BKECert
+            type: object
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

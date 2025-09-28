@@ -124,6 +124,56 @@ func (k *BKEKubernetesCertGenerator) LookUpOrGenerate() error {
 	return nil
 }
 
+func (k *BKEKubernetesCertGenerator) LookUpOrGenerateCustome(iscustome bool, caCert pkiutil.Certificates) error {
+	if err := k.prepareBkeCerts(iscustome); err != nil {
+		return err
+	}
+	k.bkeCerts = append(k.bkeCerts, caCert...)
+
+	var needCreateSecret = false
+	// 生成ca证书，以及其他证书
+	for _, cert := range k.bkeCerts {
+
+		exit, err := k.lookup(cert)
+		if err != nil {
+			return err
+		}
+		if exit {
+			continue
+		}
+
+		k.log.Infof("generate cert %q, and save to secret %s/%s ", cert.Name, k.certNamespace, NewCertSecretName(k.certClusterName, cert.Name))
+		needCreateSecret = true
+		if cert.CAName != "" {
+			if err := k.generateCertAndKeyWithCA(cert); err != nil {
+				return err
+			}
+			continue
+		}
+		if err := k.generateCACertAndKey(cert); err != nil {
+			return err
+		}
+	}
+	// 生成sa证书
+	saCert := pkiutil.BKECertServiceAccount()
+	exit, err := k.lookup(saCert)
+	if err != nil {
+		return err
+	}
+	if !exit {
+		needCreateSecret = true
+		if err := k.generateSAKeyAndPublicKey(pkiutil.BKECertServiceAccount()); err != nil {
+			return err
+		}
+	}
+
+	// 创建secret
+	if needCreateSecret {
+		return k.createCertificateSecrets()
+	}
+	return nil
+}
+
 func (k *BKEKubernetesCertGenerator) NeedGenerate() (bool, error) {
 	bkeCerts := pkiutil.GetDefaultCertList()
 	bkeCerts = append(bkeCerts, pkiutil.BKEAdminKubeConfig())

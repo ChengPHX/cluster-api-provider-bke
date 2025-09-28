@@ -1,0 +1,27 @@
+# permissions for end users to view bkecerts.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  labels:
+    app.kubernetes.io/name: clusterrole
+    app.kubernetes.io/instance: bkecert-viewer-role
+    app.kubernetes.io/component: rbac
+    app.kubernetes.io/created-by: cluster-api-provider-bke
+    app.kubernetes.io/part-of: cluster-api-provider-bke
+    app.kubernetes.io/managed-by: kustomize
+  name: bkecert-viewer-role
+rules:
+- apiGroups:
+  - bke.bocloud.com.bocloud.com
+  resources:
+  - bkecerts
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - bke.bocloud.com.bocloud.com
+  resources:
+  - bkecerts/status
+  verbs:
+  - get

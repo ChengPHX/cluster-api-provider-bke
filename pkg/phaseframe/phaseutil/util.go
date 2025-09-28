@@ -14,6 +14,10 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
 	"sigs.k8s.io/cluster-api/util/version"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -492,6 +496,106 @@ func MigrateBKEConfigCM(ctx context.Context, c client.Client, clientSet *kuberne
 		}
 		return errors.Errorf("create remote bke config cm failed: %v", err)
 	}
+	return nil
+}
+
+// ----------bkecert--------------------
+// GetRemoteBKECertList retrieves a list of BKECert resources from a remote cluster
+func GetRemoteBKECertList(ctx context.Context, dynamicClient dynamic.Interface) (*bkev1beta1.BKECertList, error) {
+	// Using the dynamic client to list the BKECert resources
+	gvr := schema.GroupVersionResource{
+		Group:    bkev1beta1.GroupVersion.Group,
+		Version:  bkev1beta1.GroupVersion.Version,
+		Resource: "bkecerts",
+	}
+
+	remoteResource := dynamicClient.Resource(gvr).Namespace(clusterutil.BKEConfigCmKey().Namespace)
+	unstructuredList, err := remoteResource.List(ctx, metav1.ListOptions{})
+	if err != nil {
+		if apierrors.IsNotFound(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+
+	// Convert the unstructured list back to a BKECertList object
+	bkeCertList := &bkev1beta1.BKECertList{}
+	for _, unstructuredObj := range unstructuredList.Items {
+		bkeCert := &bkev1beta1.BKECert{}
+		err = runtime.DefaultUnstructuredConverter.FromUnstructured(unstructuredObj.Object, bkeCert)
+		if err != nil {
+			return nil, errors.Errorf("failed to convert unstructured to BKECert: %v", err)
+		}
+		bkeCertList.Items = append(bkeCertList.Items, *bkeCert)
+	}
+
+	return bkeCertList, nil
+}
+
+// MigrateBKECertList migrates BKECert resources to a remote cluster using dynamic client
+func MigrateBKECertList(ctx context.Context, c client.Client, clientSet *kubernetes.Clientset, dynamicClient dynamic.Interface) error {
+	// Get the list of BKECert resources from the current cluster
+	bkeCertList := &bkev1beta1.BKECertList{}
+	namespace := clusterutil.BKEConfigCmKey().Namespace
+	err := c.List(ctx, bkeCertList, &client.ListOptions{Namespace: namespace})
+	if err != nil {
+		return errors.Errorf("failed to list BKECert resources in namespace %s: %v", namespace, err)
+	}
+
+	// Create namespace in the remote cluster if it doesn't exist
+	ns := &corev1.Namespace{
+		ObjectMeta: metav1.ObjectMeta{
+			Name: namespace,
+		},
+	}
+
+	_, err = clientSet.CoreV1().Namespaces().Create(ctx, ns, metav1.CreateOptions{})
+	if err != nil {
+		if !apierrors.IsAlreadyExists(err) {
+			return errors.Errorf("create remote bke cert ns %q failed: %v", err, namespace)
+		}
+	}
+
+	// Use the GroupVersionResource for BKECert
+	gvr := schema.GroupVersionResource{
+		Group:    bkev1beta1.GroupVersion.Group,
+		Version:  bkev1beta1.GroupVersion.Version,
+		Resource: "bkecerts",
+	}
+
+	// Process each BKECert in the list for migration to remote cluster
+	for _, bkeCert := range bkeCertList.Items {
+		// Make a copy to avoid modifying the original
+		currentCert := bkeCert
+		currentCert.TypeMeta = metav1.TypeMeta{
+			Kind:       "BKECert",
+			APIVersion: bkev1beta1.GroupVersion.String(),
+		}
+
+		// Convert to unstructured format for dynamic client
+		unstructuredObj, err := runtime.DefaultUnstructuredConverter.ToUnstructured(&currentCert)
+		if err != nil {
+			return errors.Errorf("failed to convert BKECert to unstructured: %v", err)
+		}
+
+		// Create/update the BKECert resource in the remote cluster using dynamic client
+		remoteResource := dynamicClient.Resource(gvr).Namespace(namespace)
+		remoteObj := &unstructured.Unstructured{Object: unstructuredObj}
+
+		_, err = remoteResource.Create(ctx, remoteObj, metav1.CreateOptions{})
+		if err != nil {
+			if apierrors.IsAlreadyExists(err) {
+				// If it already exists, try to update it
+				_, updateErr := remoteResource.Update(ctx, remoteObj, metav1.UpdateOptions{})
+				if updateErr != nil {
+					return errors.Errorf("failed to update remote BKECert %s/%s: %v", currentCert.Namespace, currentCert.Name, updateErr)
+				}
+				continue
+			}
+			return errors.Errorf("failed to create remote BKECert %s/%s: %v", currentCert.Namespace, currentCert.Name, err)
+		}
+	}
+
 	return nil
 }
 

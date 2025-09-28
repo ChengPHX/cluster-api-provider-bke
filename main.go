@@ -23,17 +23,20 @@ import (
 
 	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
 	commonutils "gopkg.openfuyao.cn/bkecommon/utils"
+
 	// cluster-api
 	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
 	bootstrapv1 "sigs.k8s.io/cluster-api/bootstrap/kubeadm/api/v1beta1"
 	controlv1beta1 "sigs.k8s.io/cluster-api/controlplane/kubeadm/api/v1beta1"
 	clusterexpv1 "sigs.k8s.io/cluster-api/exp/api/v1beta1"
+
 	// k8s
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	"k8s.io/client-go/util/workqueue"
+
 	// Import all Kubernetes client auth plugins (e.g. Azure, GCP, OIDC, etc.)
 	// to ensure that exec-entrypoint and run can make use of them.
 	_ "k8s.io/client-go/plugin/pkg/client/auth"
@@ -42,6 +45,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller"
 	"sigs.k8s.io/controller-runtime/pkg/healthz"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
+
+	bkebocloudcomv1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+
 	//+kubebuilder:scaffold:imports
 
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
@@ -76,6 +82,7 @@ func init() {
 	utilruntime.Must(bootstrapv1.AddToScheme(scheme))
 
 	utilruntime.Must(bkev1beta1.AddToScheme(scheme))
+	utilruntime.Must(bkebocloudcomv1beta1.AddToScheme(scheme))
 	//+kubebuilder:scaffold:scheme
 }
 
@@ -167,7 +174,6 @@ func main() {
 		setupLog.Error(err, "unable to create webhook", "webhook", "BKECluster")
 		os.Exit(1)
 	}
-	//+kubebuilder:scaffold:builder
 
 	if err := mgr.AddHealthzCheck("healthz", healthz.Ping); err != nil {
 		setupLog.Error(err, "unable to set up health check")

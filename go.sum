@@ -11,6 +11,10 @@ cloud.google.com/go/firestore v1.1.0/go.mod h1:ulACoGHTpvq5r8rxGJ4ddJZBZqakUQqCl
 cloud.google.com/go/pubsub v1.0.1/go.mod h1:R0Gpsv3s54REJCy4fxDixWD93lHJMoZTyQ2kNxGRt3I=
 cloud.google.com/go/storage v1.0.0/go.mod h1:IhtSnM/ZTZV8YYJWCY8RULGVqBDmpoyjwiyrjsg+URw=
 dmitri.shuralyov.com/gpu/mtl v0.0.0-20190408044501-666a987793e9/go.mod h1:H6x//7gZCb22OMCxBHrMx7a5I7Hp++hsVxbQ4BYO7hU=
+gitcode.com/openFuyao/bkeagent v0.0.3 h1:vDtl0LRZCVAQDH1zlY2DUtjRkorT9AmgJKnSfjygDS4=
+gitcode.com/openFuyao/bkeagent v0.0.3/go.mod h1:dZHG7BUEHsQpqVXURpCCWUzrgIeuh4abZYTteIw/y1U=
+gitcode.com/openFuyao/bkecommon v0.0.16 h1:O5a/vZepGnk46EYmBMBtHESLZA99jjL7o80cEOCnYMs=
+gitcode.com/openFuyao/bkecommon v0.0.16/go.mod h1:r/x1gM26fBDgU4RXQnBAxwVCVG/wu+Wp9ylr5CxXtjE=
 github.com/Azure/go-ansiterm v0.0.0-20210617225240-d185dfc1b5a1 h1:UQHMgLO+TxOElx5B5HZ4hJQsoJ/PvUvKRhJHDQXO8P8=
 github.com/Azure/go-ansiterm v0.0.0-20210617225240-d185dfc1b5a1/go.mod h1:xomTg63KZ2rFqZQzSB4Vz2SUXa1BpHTVz9L5PTmPC4E=
 github.com/BurntSushi/toml v0.3.1/go.mod h1:xHWCNGjB5oqiDr8zfno3MHue2Ht5sIBksp03qcyfWMU=
@@ -639,10 +643,6 @@ gopkg.in/yaml.v3 v3.0.0-20200313102051-9f266ea9e77c/go.mod h1:K4uyk7z7BCEPqu6E+C
 gopkg.in/yaml.v3 v3.0.0/go.mod h1:K4uyk7z7BCEPqu6E+C64Yfv1cQ7kz7rIZviUmN+EgEM=
 gopkg.in/yaml.v3 v3.0.1 h1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=
 gopkg.in/yaml.v3 v3.0.1/go.mod h1:K4uyk7z7BCEPqu6E+C64Yfv1cQ7kz7rIZviUmN+EgEM=
-gopkg.openfuyao.cn/bkeagent v0.0.3 h1:7xB+K2AaxAeT9bP0l1yFxSGROOCSSQC8Mi+OrhAq8wM=
-gopkg.openfuyao.cn/bkeagent v0.0.3/go.mod h1:dZHG7BUEHsQpqVXURpCCWUzrgIeuh4abZYTteIw/y1U=
-gopkg.openfuyao.cn/bkecommon v0.0.16 h1:2i5t59NrzJKBBgNxWGsdyEu1HGxM2Ac3fun0eR0hxFk=
-gopkg.openfuyao.cn/bkecommon v0.0.16/go.mod h1:r/x1gM26fBDgU4RXQnBAxwVCVG/wu+Wp9ylr5CxXtjE=
 gotest.tools/v3 v3.4.0 h1:ZazjZUfuVeZGLAmlKKuyv3IKP5orXcwtOwDQH6YVr6o=
 gotest.tools/v3 v3.4.0/go.mod h1:CtbdzLSsqVhDgMtKsx03ird5YTGB3ar27v0u/yKBW5g=
 honnef.co/go/tools v0.0.0-20190102054323-c2f93a96b099/go.mod h1:rf3lG4BRIbNafJWhAfAdb/ePZxsR/4RtNHQocxwk9r4=

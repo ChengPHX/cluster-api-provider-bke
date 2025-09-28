@@ -3,7 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    controller-gen.kubebuilder.io/version: v0.16.5
+    controller-gen.kubebuilder.io/version: v0.17.3
   labels:
     cluster.x-k8s.io/provider: infrastructure-bke
     cluster.x-k8s.io/v1beta1: v1beta1
@@ -183,13 +183,11 @@ spec:
                           type: object
                         type: array
                       host:
-                        description: AdvertiseAddress sets the IP address for the
-                          API server to advertise.
+                        description: Host sets the Host for the API server to advertise.
                         type: string
                       port:
-                        description: |-
-                          BindPort sets the secure port for the API Server to bind to.
-                          Defaults to 6443.
+                        description: Port sets the secure port for the API Server
+                          to bind to. Defaults to 6443.
                         format: int32
                         type: integer
                     type: object
@@ -338,6 +336,8 @@ spec:
                   labels:
                     description: Node Labels
                     items:
+                      description: Label represents a key-value pair used for setting
+                        labels on Kubernetes nodes
                       properties:
                         key:
                           type: string
