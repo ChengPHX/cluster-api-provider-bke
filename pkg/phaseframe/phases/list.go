@@ -37,7 +37,7 @@ var (
 		NewEnsureMasterUpgrade,
 		NewEnsureWorkerDelete,
 		NewEnsureMasterDelete,
-		NewEnsureCluster,
+		NewEnsureCluster, //
 	}
 
 	// DeletePhases delete phases

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/x509"
 	"fmt"
+	"k8s.io/client-go/dynamic"
 	"reflect"
 	"strings"
 	"time"
@@ -146,9 +147,9 @@ func (k *BKEKubernetesCertGenerator) NeedGenerate() (bool, error) {
 func (k *BKEKubernetesCertGenerator) prepareBkeCerts(isVerify bool) error {
 	var useUserCustom bool
 	var err error
-
+	var certList *bkev1beta1.BKECertList
 	if !isVerify {
-		useUserCustom, err = k.DetectUserCustomCerts()
+		useUserCustom, certList, err = k.DetectUserCustomCerts()
 		if err != nil {
 			return err
 		}
@@ -156,8 +157,11 @@ func (k *BKEKubernetesCertGenerator) prepareBkeCerts(isVerify bool) error {
 
 	if useUserCustom {
 		// 在pkiutil定义新的生成证书的函数
-		k.bkeCerts = pkiutil.GetDefaultCertList()
+		childCA := pkiutil.GetUserCustomCA(certList)
 
+		componentsCerts := pkiutil.GetUserCustomCerts(certList)
+		k.bkeCerts = append(k.bkeCerts, childCAs)
+		k.bkeCerts = append(k.bkeCerts, componentsCerts)
 	} else {
 		// Get the list of certificates without the CA certificate if isVerify is true,
 		// otherwise get the default certificate list.
@@ -543,37 +547,15 @@ func IsHACluster(bkeCluster *bkev1beta1.BKECluster) bool {
 	return false
 }
 
-func (k *BKEKubernetesCertGenerator) DetectUserCustomCerts() (bool, error) {
-	//ctx := context.TODO()
-
-	// 1. 检查用户是否有自定义 CSR CRD
-	//customCSRs := &v1beta1.CustomCSRList{}
-	//if err := k.client.List(ctx, customCSRs, &client.ListOptions{
-	//	Namespace: k.certNamespace,
-	//}); err != nil {
-	//	if !apierrors.IsNotFound(err) {
-	//		return false, err
-	//	}
-	//}
-
-	//if len(customCSRs.Items) > 0 {
-	//	return true, nil
-	//}
-
-	// 2. 检查 CA Secret 是否存在
-	//caSecret := &corev1.Secret{}
-	//err := k.client.Get(ctx, types.NamespacedName{
-	//	Namespace: k.certNamespace,
-	//	Name:      k.caSecretName,
-	//}, caSecret)
-	//if err == nil {
-	//	return true, nil
-	//} else if !apierrors.IsNotFound(err) {
-	//	return false, err
-	//}
-	if true {
-		return true, nil
+func (k *BKEKubernetesCertGenerator) DetectUserCustomCerts() (bool, *bkev1beta1.BKECertList, error) {
+	certList, err := GetRemoteBKECertList(k.ctx, dynamic.DynamicClient{})
+	if err != nil {
+		return false, nil, err
 	}
 
-	return false, nil
+	if certList != nil && len(certList.Items) > 0 {
+		return true, certList, nil
+	}
+
+	return false, nil, nil
 }
