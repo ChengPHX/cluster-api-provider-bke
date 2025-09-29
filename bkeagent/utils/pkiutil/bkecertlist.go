@@ -16,6 +16,7 @@ type BKECert struct {
 	BaseName string
 	CAName   string
 	PkiPath  string
+	IsCA     bool
 	// Some attributes will depend on the InitConfiguration, only known at runtime.
 	// These functions will be run in series, passed both the InitConfiguration and a cert Config.
 	Config CertConfig
@@ -24,6 +25,7 @@ type BKECert struct {
 // CertConfig is a wrapper around certutil.Config extending it with PublicKeyAlgorithm.
 type CertConfig struct {
 	certutil.Config
+	Usages             []x509.KeyUsage
 	Validity           time.Duration
 	PublicKeyAlgorithm x509.PublicKeyAlgorithm
 
@@ -388,6 +390,7 @@ func BKECertEtcdCA() *BKECert {
 		Name:     "etcd",
 		LongName: "self-signed CA to provision identities for etcd",
 		BaseName: EtcdCACertAndKeyBaseName,
+		CAName:   "root-ca",
 		Config: CertConfig{
 			Validity: CertificateValidity,
 			Config: certutil.Config{
