@@ -28,6 +28,10 @@ import (
 	v "gopkg.openfuyao.cn/cluster-api-provider-bke/version"
 )
 
+const (
+	keyValueSeparatorCount = 2 // for parseNodeSelector key=value splitting
+)
+
 type Task struct {
 	Name     string
 	FilePath string
@@ -110,70 +114,105 @@ func (t *Task) RegisAddonRecorder(recorder *AddonRecorder) *Task {
 }
 
 func (c *Client) InstallAddon(bkeCluster *bkev1beta1.BKECluster, addonT *bkeaddon.AddonTransfer, addonRecorder *AddonRecorder) (err error) {
-
 	defer metricrecord.AddonInstallRecord(bkeCluster, addonT.Addon.Name, addonT.Addon.Version, err)()
 
-	// deep copy addon from addonT
 	addon := addonT.Addon.DeepCopy()
-
 	bkeConfig := bkeCluster.Spec.ClusterConfig
 	cfg := bkeinit.BkeConfig(*bkeConfig)
 	repo := cfg.ImageRepo()
-	// step 1: get addon dir
-	addonDir := filepath.Join(constant.K8sManifestsDir, addon.Name, addon.Version)
-	if _, err := os.Stat(addonDir); os.IsNotExist(err) {
-		return errors.Errorf("addon dir %q not exist,err: %v", addonDir, err)
-	}
-	// step 2: Traverse addon dir
-	var files []string
-	err = filepath.Walk(addonDir, func(path string, info os.FileInfo, err error) error {
-		// skip dir
-		if info.IsDir() {
-			return nil
-		}
-		// only yaml file
-		if strings.HasSuffix(path, ".yaml") {
-			files = append(files, path)
-		}
-		return nil
-	})
+
+	files, err := c.getAddonYamlFiles(addon)
 	if err != nil {
-		return errors.Wrapf(err, "failed to traverse addon dir %q", addonDir)
+		return err
 	}
-	if len(files) == 0 {
-		return errors.Errorf("no yaml file found in dir %q", addonDir)
-	}
-	// step 3: sort files by name prefix
+
 	if addonT.Operate == bkeaddon.RemoveAddon {
 		sort.Sort(sort.Reverse(sort.StringSlice(files)))
 	} else {
 		sort.Strings(files)
 	}
 
-	commonParam, err := getCommonParamFromBKECluster(bkeCluster)
+	param, err := c.prepareAddonParameters(bkeCluster, addon, files, repo)
 	if err != nil {
 		return err
 	}
 
+	return c.applyAddonFiles(addon, addonT, files, param, repo, addonRecorder)
+}
+
+func (c *Client) getAddonYamlFiles(addon *confv1beta1.Product) ([]string, error) {
+	addonDir := filepath.Join(constant.K8sManifestsDir, addon.Name, addon.Version)
+	if _, err := os.Stat(addonDir); os.IsNotExist(err) {
+		return nil, errors.Errorf("addon dir %q not exist,err: %v", addonDir, err)
+	}
+
+	var files []string
+	err := filepath.Walk(addonDir, func(path string, info os.FileInfo, err error) error {
+		if info.IsDir() {
+			return nil
+		}
+		if strings.HasSuffix(path, ".yaml") {
+			files = append(files, path)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, errors.Wrapf(err, "failed to traverse addon dir %q", addonDir)
+	}
+	if len(files) == 0 {
+		return nil, errors.Errorf("no yaml file found in dir %q", addonDir)
+	}
+	return files, nil
+}
+
+func (c *Client) prepareAddonParameters(bkeCluster *bkev1beta1.BKECluster, addon *confv1beta1.Product, files []string, repo string) (map[string]map[string]interface{}, error) {
+	commonParam, err := getCommonParamFromBKECluster(bkeCluster)
+	if err != nil {
+		return nil, err
+	}
+
+	commonParam, err = c.enhanceCommonParamForSpecialAddons(bkeCluster, addon, commonParam)
+	if err != nil {
+		return nil, err
+	}
+
+	filesBaseNames := make([]string, len(files))
+	for i, file := range files {
+		filesBaseNames[i] = strings.Split(filepath.Base(file), ".")[0]
+	}
+
+	param := prepareAddonParam(addon.Param, filesBaseNames, repo)
+	if err := normalizeNodeSelector(param); err != nil {
+		return nil, err
+	}
+
+	for i := range files {
+		fileName := filesBaseNames[i]
+		param[fileName] = mergeParam(commonParam, param[fileName])
+	}
+
+	return param, nil
+}
+
+func (c *Client) enhanceCommonParamForSpecialAddons(bkeCluster *bkev1beta1.BKECluster, addon *confv1beta1.Product, commonParam map[string]interface{}) (map[string]interface{}, error) {
 	if addon.Name == "bocoperator" {
 		bocParam, err := getBocDefaultParam(bkeCluster, addon)
 		if err != nil {
-			return err
+			return nil, err
 		}
 
 		portalClusterToken, err := c.getPortalK8sToken()
 		if err != nil {
-			return err
+			return nil, err
 		}
 		bocParam["portalClusterToken"] = portalClusterToken
-
 		commonParam = mergeParam(commonParam, bocParam)
 	}
 
 	if addon.Name == "cluster-api" && addon.Param["manage"] == "true" {
 		portalClusterToken, err := c.getPortalK8sToken()
 		if err != nil {
-			return err
+			return nil, err
 		}
 		commonParam["clusterToken"] = portalClusterToken
 	}
@@ -181,26 +220,22 @@ func (c *Client) InstallAddon(bkeCluster *bkev1beta1.BKECluster, addonT *bkeaddo
 	if addon.Name == "fabric" {
 		fabricParam, err := parseFabricParam(addon)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		addon.Param = fabricParam
 	}
 
-	// step 4: get template param
+	return commonParam, nil
+}
+
+func (c *Client) applyAddonFiles(addon *confv1beta1.Product, addonT *bkeaddon.AddonTransfer, files []string, param map[string]map[string]interface{}, repo string, addonRecorder *AddonRecorder) error {
 	filesBaseNames := make([]string, len(files))
 	for i, file := range files {
 		filesBaseNames[i] = strings.Split(filepath.Base(file), ".")[0]
 	}
-	param := prepareAddonParam(addon.Param, filesBaseNames, repo)
-	if err := normalizeNodeSelector(param); err != nil {
-		return err
-	}
 
-	// step 5: apply yaml
 	for i, file := range files {
 		fileName := filesBaseNames[i]
-
-		param[fileName] = mergeParam(commonParam, param[fileName])
 		task := NewTask(addon.Name, file, param[fileName]).
 			AddRepo(repo).
 			SetWaiter(addon.Block, bkeinit.DefaultAddonTimeout, bkeinit.DefaultAddonInterval).
@@ -211,22 +246,25 @@ func (c *Client) InstallAddon(bkeCluster *bkev1beta1.BKECluster, addonT *bkeaddo
 			task.SetWaiter(addon.Block, 30*time.Minute, 30*time.Second)
 		}
 
-		if err = c.ApplyYaml(task); err != nil {
-			if task.Operate == bkeaddon.RemoveAddon {
-				c.Log.Warnf("(ignore)failed to remove addon %s/%s, err: %v", addon.Name, addon.Version, err)
-				return nil
-			}
-
-			if apierrors2.IsNoMatchError(err) {
-				c.Log.Errorf("The addon %s/%s yaml file contains resources that are not supported in the target cluster，err: %v", addon.Name, addon.Version, err)
-			} else {
-				c.Log.Warnf("failed to apply yaml %q, err: %v", file, err)
-			}
-			return err
+		if err := c.ApplyYaml(task); err != nil {
+			return c.handleApplyError(err, addon, file, addonT.Operate)
 		}
 	}
-
 	return nil
+}
+
+func (c *Client) handleApplyError(err error, addon *confv1beta1.Product, file string, operate bkeaddon.AddonOperate) error {
+	if operate == bkeaddon.RemoveAddon {
+		c.Log.Warnf("(ignore)failed to remove addon %s/%s, err: %v", addon.Name, addon.Version, err)
+		return nil
+	}
+
+	if apierrors2.IsNoMatchError(err) {
+		c.Log.Errorf("The addon %s/%s yaml file contains resources that are not supported in the target cluster，err: %v", addon.Name, addon.Version, err)
+	} else {
+		c.Log.Warnf("failed to apply yaml %q, err: %v", file, err)
+	}
+	return err
 }
 
 func (c *Client) getPortalK8sToken() (string, error) {
@@ -452,13 +490,13 @@ func parseNodeSelector(raw string) (map[string]string, error) {
 		if pair == "" {
 			continue
 		}
-		kv := strings.SplitN(pair, "=", 2)
+		kv := strings.SplitN(pair, "=", keyValueSeparatorCount)
 		key := strings.TrimSpace(kv[0])
 		if key == "" {
 			return nil, errors.Errorf("invalid nodeSelector entry %q", pair)
 		}
 		val := ""
-		if len(kv) == 2 {
+		if len(kv) == keyValueSeparatorCount {
 			val = strings.TrimSpace(kv[1])
 		}
 		out[key] = val
