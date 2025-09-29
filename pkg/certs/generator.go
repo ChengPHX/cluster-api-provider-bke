@@ -52,6 +52,7 @@ type BKEKubernetesCertGenerator struct {
 
 	kubeConfigEndpoint   string
 	needCreateKubeConfig bool
+	isUserCustomCA       bool
 }
 
 func NewKubernetesCertGenerator(ctx context.Context, client client.Client, bkeCluster *bkev1beta1.BKECluster) *BKEKubernetesCertGenerator {
@@ -97,7 +98,7 @@ func (k *BKEKubernetesCertGenerator) LookUpOrGenerate() error {
 		k.log.Infof("generate cert %q, and save to secret %s/%s ", cert.Name, k.certNamespace, NewCertSecretName(k.certClusterName, cert.Name))
 		needCreateSecret = true
 		if cert.CAName != "" {
-			if err := k.generateCertAndKeyWithCA(cert); err != nil {
+			if err := k.generateCertAndKeyWithCA(cert, cert.IsCA); err != nil {
 				return err
 			}
 			continue
@@ -160,7 +161,7 @@ func (k *BKEKubernetesCertGenerator) prepareBkeCerts(isVerify bool) error {
 		childCA := pkiutil.GetUserCustomCA(certList)
 
 		componentsCerts := pkiutil.GetUserCustomCerts(certList)
-		k.bkeCerts = append(k.bkeCerts, childCAs)
+		k.bkeCerts = append(k.bkeCerts, childCA)
 		k.bkeCerts = append(k.bkeCerts, componentsCerts)
 	} else {
 		// Get the list of certificates without the CA certificate if isVerify is true,
@@ -358,7 +359,7 @@ func (k *BKEKubernetesCertGenerator) generateSAKeyAndPublicKey(saCert *pkiutil.B
 }
 
 // generateCertAndKeyWithCA generates a certificate and key signed by the given CA.
-func (k *BKEKubernetesCertGenerator) generateCertAndKeyWithCA(cert *pkiutil.BKECert) error {
+func (k *BKEKubernetesCertGenerator) generateCertAndKeyWithCA(cert *pkiutil.BKECert, isCA bool) error {
 	if k.caCertificatesContent == nil || len(k.caCertificatesContent) == 0 {
 		if err := k.loadCaCertContent(); err != nil {
 			return err
@@ -404,7 +405,7 @@ func (k *BKEKubernetesCertGenerator) generateCertAndKeyWithCA(cert *pkiutil.BKEC
 
 	}
 
-	k.fillInCertificateContent(pkiutil.EncodeCertToPEM(crt), pkiutil.EncodeKeyToPEM(key), cert.Name, false)
+	k.fillInCertificateContent(pkiutil.EncodeCertToPEM(crt), pkiutil.EncodeKeyToPEM(key), cert.Name, isCA)
 	return nil
 }
 
@@ -554,6 +555,7 @@ func (k *BKEKubernetesCertGenerator) DetectUserCustomCerts() (bool, *bkev1beta1.
 	}
 
 	if certList != nil && len(certList.Items) > 0 {
+		k.isUserCustomCA = true
 		return true, certList, nil
 	}
 
