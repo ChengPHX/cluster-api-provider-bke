@@ -192,6 +192,9 @@ func (c *Client) InstallAddon(bkeCluster *bkev1beta1.BKECluster, addonT *bkeaddo
 		filesBaseNames[i] = strings.Split(filepath.Base(file), ".")[0]
 	}
 	param := prepareAddonParam(addon.Param, filesBaseNames, repo)
+	if err := normalizeNodeSelector(param); err != nil {
+		return err
+	}
 
 	// step 5: apply yaml
 	for i, file := range files {
@@ -406,6 +409,61 @@ func getCommonParamFromBKECluster(bkeCluster *bkev1beta1.BKECluster) (map[string
 	}
 
 	return param, nil
+}
+
+// normalizeNodeSelector normalize nodeSelector param from string to map[string]string
+func normalizeNodeSelector(param map[string]map[string]interface{}) error {
+	for file, kv := range param {
+		raw, ok := kv["nodeSelector"]
+		if !ok || raw == nil {
+			continue
+		}
+		switch v := raw.(type) {
+		case map[string]string, map[string]interface{}:
+			continue
+		case string:
+			selector, err := parseNodeSelector(v)
+			if err != nil {
+				return errors.Wrapf(err, "%s.nodeSelector", file)
+			}
+			kv["nodeSelector"] = selector
+		default:
+			return errors.Errorf("%s.nodeSelector unsupported type %T", file, v)
+		}
+	}
+	return nil
+}
+
+// parseNodeSelector parse nodeSelector param from string to map[string]string
+func parseNodeSelector(raw string) (map[string]string, error) {
+	out := make(map[string]string)
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return out, nil
+	}
+	if strings.HasPrefix(raw, "{") {
+		if err := json.Unmarshal([]byte(raw), &out); err != nil {
+			return nil, err
+		}
+		return out, nil
+	}
+	for _, pair := range strings.Split(raw, ",") {
+		pair = strings.TrimSpace(pair)
+		if pair == "" {
+			continue
+		}
+		kv := strings.SplitN(pair, "=", 2)
+		key := strings.TrimSpace(kv[0])
+		if key == "" {
+			return nil, errors.Errorf("invalid nodeSelector entry %q", pair)
+		}
+		val := ""
+		if len(kv) == 2 {
+			val = strings.TrimSpace(kv[1])
+		}
+		out[key] = val
+	}
+	return out, nil
 }
 
 // parseFabricParam parse fabric param excludeIps
