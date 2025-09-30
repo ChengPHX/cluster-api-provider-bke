@@ -183,43 +183,43 @@ func GetKubeConfigs() Certificates {
 	}
 }
 
-func GetUserCustomCerts(certList *bkev1beta1.BKECertList) Certificates {
-
-	var certs Certificates
-
-	for _, item := range certList.Items {
-		// 从 mock 函数中获取 CSR 配置和签发策略
-		csr := item.Spec.CSR
-		signPolicy := item.Spec.SigningPolicy
-
-		cert := &BKECert{
-			Name:     csr.CN,
-			CAName:   "cluster-ca", // 可能需要修改
-			LongName: "",
-			BaseName: "",
-			PkiPath:  KubernetesDir, // 可能需要改
-			Config: CertConfig{
-				Config: certutil.Config{
-					CommonName:   csr.CN,
-					Organization: extractField(csr.Organization, "O"),
-					Usages:       []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
-				},
-				Validity:           parseDuration(signPolicy.Expiry),
-				PublicKeyAlgorithm: x509.RSA, // mock 使用 RSA
-				KeySize:            csr.Key.Size,
-				Country:            extractField(csr.Country, "C"),
-				Province:           extractField(csr.Province, "ST"),
-				Locality:           extractField(csr.Locality, "L"),
-				OrganizationalUnit: extractField(csr.OrganizationalUnit, "OU"),
-			},
-		}
-
-		certs = append(certs, cert)
-	}
-
-	return certs
-
-}
+//func GetUserCustomCerts(certList *bkev1beta1.BKECertList) Certificates {
+//
+//	var certs Certificates
+//
+//	for _, item := range certList.Items {
+//		// 从 mock 函数中获取 CSR 配置和签发策略
+//		csr := item.Spec.CSR
+//		signPolicy := item.Spec.SigningPolicy
+//
+//		cert := &BKECert{
+//			Name:     csr.CN,
+//			CAName:   "cluster-ca", // 可能需要修改
+//			LongName: "",
+//			BaseName: "",
+//			PkiPath:  KubernetesDir, // 可能需要改
+//			Config: CertConfig{
+//				Config: certutil.Config{
+//					CommonName:   csr.CN,
+//					Organization: extractField(csr.Organization, "O"),
+//					Usages:       []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
+//				},
+//				Validity:           parseDuration(signPolicy.Expiry),
+//				PublicKeyAlgorithm: x509.RSA, // mock 使用 RSA
+//				KeySize:            csr.Key.Size,
+//				Country:            extractField(csr.Country, "C"),
+//				Province:           extractField(csr.Province, "ST"),
+//				Locality:           extractField(csr.Locality, "L"),
+//				OrganizationalUnit: extractField(csr.OrganizationalUnit, "OU"),
+//			},
+//		}
+//
+//		certs = append(certs, cert)
+//	}
+//
+//	return certs
+//
+//}
 
 func BKEAdminKubeConfig() *BKECert {
 	return &BKECert{
