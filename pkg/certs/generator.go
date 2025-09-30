@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/x509"
 	"fmt"
-	"k8s.io/client-go/dynamic"
 	"reflect"
 	"strings"
 	"time"
@@ -34,7 +33,9 @@ const (
 	TLSKeyDataName = "tls.key"
 
 	// TLSCrtDataName is the key used to store a TLS certificate in the secret's data field.
-	TLSCrtDataName = "tls.crt"
+	TLSCrtDataName     = "tls.crt"
+	GlobalCANamespace  = "cluster-system"
+	GlobalCASecretName = "global-ca"
 )
 
 type BKEKubernetesCertGenerator struct {
@@ -79,6 +80,12 @@ func (k *BKEKubernetesCertGenerator) ConfigKubeConfig(endpoint string) {
 
 // LookUpOrGenerate generate kubernetes certs,exclude sa cert and kubeconfig
 func (k *BKEKubernetesCertGenerator) LookUpOrGenerate() error {
+
+	if globalCASecret, err := k.LoadGlobalCA(); err != nil {
+		return err
+	} else {
+		k.fillInCertificateContent(globalCASecret[TLSCrtDataName], globalCASecret[TLSKeyDataName], GlobalCASecretName, true)
+	}
 
 	if err := k.prepareBkeCerts(false); err != nil {
 		return err
@@ -146,23 +153,11 @@ func (k *BKEKubernetesCertGenerator) NeedGenerate() (bool, error) {
 
 // prepareBkeCerts appends alternative names and IPs to the API server and etcd server certificates.
 func (k *BKEKubernetesCertGenerator) prepareBkeCerts(isVerify bool) error {
-	var useUserCustom bool
-	var err error
-	var certList *bkev1beta1.BKECertList
-	if !isVerify {
-		useUserCustom, certList, err = k.DetectUserCustomCerts()
-		if err != nil {
-			return err
-		}
-	}
 
-	if useUserCustom {
+	if k.isUserCustomCA {
 		// 在pkiutil定义新的生成证书的函数
-		childCA := pkiutil.GetUserCustomCA(certList)
+		k.bkeCerts = pkiutil.GetDefaultCertList()
 
-		componentsCerts := pkiutil.GetUserCustomCerts(certList)
-		k.bkeCerts = append(k.bkeCerts, childCA)
-		k.bkeCerts = append(k.bkeCerts, componentsCerts)
 	} else {
 		// Get the list of certificates without the CA certificate if isVerify is true,
 		// otherwise get the default certificate list.
@@ -185,7 +180,7 @@ func (k *BKEKubernetesCertGenerator) prepareBkeCerts(isVerify bool) error {
 
 	bkeConfig := k.bkeCluster.Spec.ClusterConfig
 	extraAltNames := k.getExtraAltNames()
-
+	var err error
 	for _, cert := range k.bkeCerts {
 		switch cert.BaseName {
 		case pkiutil.APIServerCertAndKeyBaseName:
@@ -548,16 +543,12 @@ func IsHACluster(bkeCluster *bkev1beta1.BKECluster) bool {
 	return false
 }
 
-func (k *BKEKubernetesCertGenerator) DetectUserCustomCerts() (bool, *bkev1beta1.BKECertList, error) {
-	certList, err := GetRemoteBKECertList(k.ctx, dynamic.DynamicClient{})
+func (k *BKEKubernetesCertGenerator) LoadGlobalCA() (map[string][]byte, error) {
+	secret := &corev1.Secret{}
+	err := k.client.Get(k.ctx, client.ObjectKey{Namespace: k.certNamespace, Name: GlobalCASecretName}, secret)
 	if err != nil {
-		return false, nil, err
+		return nil, errors.Errorf("failed to find global CA secret")
 	}
-
-	if certList != nil && len(certList.Items) > 0 {
-		k.isUserCustomCA = true
-		return true, certList, nil
-	}
-
-	return false, nil, nil
+	k.isUserCustomCA = true
+	return secret.Data, nil
 }
