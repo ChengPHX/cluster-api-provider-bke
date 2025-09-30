@@ -29,7 +29,9 @@ import (
 )
 
 const (
-	keyValueSeparatorCount = 2 // for parseNodeSelector key=value splitting
+	keyValueSeparatorCount     = 2  // for parseNodeSelector key=value splitting
+	bocOperatorTimeoutMinutes  = 30 // timeout for bocoperator addon in minutes
+	bocOperatorIntervalSeconds = 30 // interval for bocoperator addon in seconds
 )
 
 type Task struct {
@@ -113,7 +115,8 @@ func (t *Task) RegisAddonRecorder(recorder *AddonRecorder) *Task {
 	return t
 }
 
-func (c *Client) InstallAddon(bkeCluster *bkev1beta1.BKECluster, addonT *bkeaddon.AddonTransfer, addonRecorder *AddonRecorder) (err error) {
+func (c *Client) InstallAddon(bkeCluster *bkev1beta1.BKECluster, addonT *bkeaddon.AddonTransfer, addonRecorder *AddonRecorder) error {
+	var err error
 	defer metricrecord.AddonInstallRecord(bkeCluster, addonT.Addon.Name, addonT.Addon.Version, err)()
 
 	addon := addonT.Addon.DeepCopy()
@@ -137,7 +140,16 @@ func (c *Client) InstallAddon(bkeCluster *bkev1beta1.BKECluster, addonT *bkeaddo
 		return err
 	}
 
-	return c.applyAddonFiles(addon, addonT, files, param, repo, addonRecorder)
+	applyConfig := &addonApplyConfig{
+		addon:         addon,
+		addonT:        addonT,
+		files:         files,
+		param:         param,
+		repo:          repo,
+		addonRecorder: addonRecorder,
+	}
+
+	return c.applyAddonFiles(applyConfig)
 }
 
 func (c *Client) getAddonYamlFiles(addon *confv1beta1.Product) ([]string, error) {
@@ -195,6 +207,10 @@ func (c *Client) prepareAddonParameters(bkeCluster *bkev1beta1.BKECluster, addon
 }
 
 func (c *Client) enhanceCommonParamForSpecialAddons(bkeCluster *bkev1beta1.BKECluster, addon *confv1beta1.Product, commonParam map[string]interface{}) (map[string]interface{}, error) {
+	if commonParam == nil {
+		commonParam = make(map[string]interface{})
+	}
+
 	if addon.Name == "bocoperator" {
 		bocParam, err := getBocDefaultParam(bkeCluster, addon)
 		if err != nil {
@@ -228,29 +244,49 @@ func (c *Client) enhanceCommonParamForSpecialAddons(bkeCluster *bkev1beta1.BKECl
 	return commonParam, nil
 }
 
-func (c *Client) applyAddonFiles(addon *confv1beta1.Product, addonT *bkeaddon.AddonTransfer, files []string, param map[string]map[string]interface{}, repo string, addonRecorder *AddonRecorder) error {
+type addonApplyConfig struct {
+	addon         *confv1beta1.Product
+	addonT        *bkeaddon.AddonTransfer
+	files         []string
+	param         map[string]map[string]interface{}
+	repo          string
+	addonRecorder *AddonRecorder
+}
+
+func (c *Client) applyAddonFiles(config *addonApplyConfig) error {
+	filesBaseNames := c.extractFileBaseNames(config.files)
+
+	for i, file := range config.files {
+		fileName := filesBaseNames[i]
+		task := c.createAddonTask(config, fileName, file)
+
+		if err := c.ApplyYaml(task); err != nil {
+			return c.handleApplyError(err, config.addon, file, config.addonT.Operate)
+		}
+	}
+	return nil
+}
+
+func (c *Client) extractFileBaseNames(files []string) []string {
 	filesBaseNames := make([]string, len(files))
 	for i, file := range files {
 		filesBaseNames[i] = strings.Split(filepath.Base(file), ".")[0]
 	}
+	return filesBaseNames
+}
 
-	for i, file := range files {
-		fileName := filesBaseNames[i]
-		task := NewTask(addon.Name, file, param[fileName]).
-			AddRepo(repo).
-			SetWaiter(addon.Block, bkeinit.DefaultAddonTimeout, bkeinit.DefaultAddonInterval).
-			SetOperate(addonT.Operate).
-			RegisAddonRecorder(addonRecorder)
+func (c *Client) createAddonTask(config *addonApplyConfig, fileName, file string) *Task {
+	task := NewTask(config.addon.Name, file, config.param[fileName]).
+		AddRepo(config.repo).
+		SetWaiter(config.addon.Block, bkeinit.DefaultAddonTimeout, bkeinit.DefaultAddonInterval).
+		SetOperate(config.addonT.Operate).
+		RegisAddonRecorder(config.addonRecorder)
 
-		if addonT.Operate == bkeaddon.CreateAddon && addon.Name == "bocoperator" {
-			task.SetWaiter(addon.Block, 30*time.Minute, 30*time.Second)
-		}
-
-		if err := c.ApplyYaml(task); err != nil {
-			return c.handleApplyError(err, addon, file, addonT.Operate)
-		}
+	if config.addonT.Operate == bkeaddon.CreateAddon && config.addon.Name == "bocoperator" {
+		task.SetWaiter(config.addon.Block, bocOperatorTimeoutMinutes*time.Minute, bocOperatorIntervalSeconds*time.Second)
 	}
-	return nil
+
+	return task
 }
 
 func (c *Client) handleApplyError(err error, addon *confv1beta1.Product, file string, operate bkeaddon.AddonOperate) error {
