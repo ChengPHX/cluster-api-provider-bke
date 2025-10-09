@@ -33,6 +33,20 @@ const (
 	// CAKeyName defines certificate name
 	CAKeyName = "ca.key"
 
+	// ClusterCACertAndKeyBaseName defines cluster certificate authority base name
+	ClusterCACertAndKeyBaseName = "cluster-ca"
+	// CACertName defines certificate name
+	ClusterCACertName = "cluster-ca.crt"
+	// CAKeyName defines certificate name
+	ClusterCAKeyName = "cluster-ca.key"
+
+	// GlobalCACertAndKeyBaseName defines cluster certificate authority base name
+	GlobalCACertAndKeyBaseName = "global-ca"
+	// GlobalCACertName defines certificate name
+	GlobalCACertName = "global-ca.crt"
+	// GlobalCAKeyName defines certificate name
+	GlobalCAKeyName = "global-ca.key"
+
 	// APIServerCertAndKeyBaseName defines API's server certificate and key base name
 	APIServerCertAndKeyBaseName = "apiserver"
 	// APIServerCertName defines API's server certificate name

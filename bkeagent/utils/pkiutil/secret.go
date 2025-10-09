@@ -69,7 +69,7 @@ func StoreClusterAPICert(secret *corev1.Secret, pkiPath string) error {
 		if err != nil {
 			return err
 		}
-		if err := writeCertAndKey(bkeCert, certs[0], key); err != nil {
+		if err := WriteCertAndKey(bkeCert, certs[0], key); err != nil {
 			return err
 		}
 	}
