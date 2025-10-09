@@ -10,10 +10,8 @@ import (
 	"time"
 
 	"github.com/pkg/errors"
-	bkeinit "gopkg.openfuyao.cn/bkecommon/cluster/initialize"
-	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
-	bkevalidte "gopkg.openfuyao.cn/bkecommon/cluster/validation"
-	bkesource "gopkg.openfuyao.cn/bkecommon/source"
+	"k8s.io/client-go/tools/clientcmd"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	backupPlugin "gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/backup"
 	containerdPlugin "gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/containerruntime/containerd"
@@ -22,12 +20,17 @@ import (
 	envPlugin "gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/kubeadm/env"
 	kubeletPlugin "gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/kubeadm/kubelet"
 	manifestsPlugin "gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/kubeadm/manifests"
+	"gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/plugin"
 	"gopkg.openfuyao.cn/bkeagent/utils"
 	"gopkg.openfuyao.cn/bkeagent/utils/clientutil"
 	"gopkg.openfuyao.cn/bkeagent/utils/etcd"
 	"gopkg.openfuyao.cn/bkeagent/utils/log"
 	"gopkg.openfuyao.cn/bkeagent/utils/mfutil"
 	"gopkg.openfuyao.cn/bkeagent/utils/pkiutil"
+	bkeinit "gopkg.openfuyao.cn/bkecommon/cluster/initialize"
+	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
+	bkevalidte "gopkg.openfuyao.cn/bkecommon/cluster/validation"
+	bkesource "gopkg.openfuyao.cn/bkecommon/source"
 )
 
 const (
@@ -156,7 +159,7 @@ func (k *KubeadmPlugin) initControlPlaneCertCommand() error {
 		"loadTargetClusterCert=true",
 		"loadAdminKubeconfig=false",
 		"uploadCerts=false",
-		fmt.Sprintf("loadGlobalCA=%s", k.needLoadGlobalCA()),
+		fmt.Sprintf("loadGlobalCACert=%s", k.needLoadGlobalCACert()),
 	}
 
 	cp := certPlugin.New(k.k8sClient, k.exec, k.boot.BkeConfig)
@@ -622,24 +625,66 @@ func generateProviderID(clusterName, hostIP string) string {
 	return fmt.Sprintf("bke://%s/%s", clusterName, utils.B64Encode(hostIP))
 }
 
-// loadGlobalCA 判断是否为管理集群来决定是否获取global CA
-func (k *KubeadmPlugin) needLoadGlobalCA() string {
-	// 通过 BKECluster 的 annotation 来判断是否为管理集群
-	// 这里需要从 BKECluster 资源中获取 annotation
-	// 由于当前没有直接访问 BKECluster 的方式，我们通过其他方式判断
-
-	// 方案1：通过集群名称模式判断（简单但不够灵活）
-	// 如果集群名称包含 "management" 或 "mgmt" 关键字，认为是管理集群
-	if strings.Contains(strings.ToLower(k.clusterName), "management") ||
-		strings.Contains(strings.ToLower(k.clusterName), "mgmt") {
-		return "true"
+// needLoadGlobalCACert 判断是否为管理集群来决定是否获取global CA
+func (k *KubeadmPlugin) needLoadGlobalCACert() string {
+	// 通过检查 Status.AddonStatus 中是否有 cluster-api 来判断是否为管理集群
+	// 需要先获取 BKECluster 对象来访问 Status 字段
+	bkeConfigNS := fmt.Sprintf("%s:%s", k.GableNameSpace, k.clusterName)
+	bkeCluster, err := plugin.GetBKECluster(bkeConfigNS)
+	if err != nil {
+		log.Warnf("failed to get BKECluster %s: %v, using default false", bkeConfigNS, err)
+		return "false"
 	}
 
-	// 方案2：通过环境变量判断
-	if os.Getenv("BKE_MANAGEMENT_CLUSTER") == "true" {
-		return "true"
+	// 检查 Status.AddonStatus 中是否有 cluster-api
+	if bkeCluster.Status.AddonStatus != nil {
+		for _, addon := range bkeCluster.Status.AddonStatus {
+			if addon.Name == "cluster-api" {
+				return "true"
+			}
+		}
 	}
 
 	// 默认认为是业务集群
 	return "false"
+}
+
+// 加载本地存储的Global CA 保存到Secret中
+func (k *KubeadmPlugin) creatSecretForGlobalCA() error {
+
+	kubeconfigPath := pkiutil.GetDefaultKubeConfigPath()
+	config, err := clientcmd.LoadFromFile(kubeconfigPath)
+	if err != nil {
+		return errors.Wrap(err, "failed to load admin kubeconfig")
+	}
+	overrides := clientcmd.ConfigOverrides{Timeout: "10s"}
+	restConfig, err := clientcmd.NewDefaultClientConfig(*config, &overrides).ClientConfig()
+	if err != nil {
+		return errors.Wrap(err, "failed to get rest config")
+	}
+
+	currentClusterClient, err := client.New(restConfig, client.Options{})
+	if err != nil {
+		return errors.Wrap(err, "failed to create controller-runtime client for current cluster")
+	}
+
+	globalCACert := &pkiutil.BKECert{
+		Name:     "global-ca",
+		BaseName: pkiutil.GlobalCACertAndKeyBaseName,
+		IsCA:     true,
+		Config:   pkiutil.CertConfig{},
+	}
+
+	// 检查本地全局 CA 证书文件是否存在
+	if err := pkiutil.CertExists(globalCACert); err != nil {
+		return errors.Wrap(err, "global CA certificate not found in local filesystem")
+	}
+
+	// 加载本地全局 CA 到 Secret
+	if err := pkiutil.SaveGlobalCAToSecret(currentClusterClient, globalCACert); err != nil {
+		return errors.Wrap(err, "failed to upload global CA to cluster secret")
+	}
+
+	log.Infof("Successfully uploaded global CA to cluster secret %s/%s", utils.GlobalCANamespace, utils.GlobalCASecretName)
+	return nil
 }

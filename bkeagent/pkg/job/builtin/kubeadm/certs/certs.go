@@ -149,8 +149,8 @@ func (cp *CertPlugin) Param() map[string]plugin.PluginParam {
 			Default:     "",
 			Description: "bke cluster namespace,which is used to load cert secret",
 		},
-		"loadGlobalCA": {
-			Key:         "loadGlobalCA",
+		"loadGlobalCACert": {
+			Key:         "loadGlobalCACert",
 			Value:       "true,false",
 			Required:    false,
 			Default:     "false",
@@ -228,9 +228,9 @@ func (cp *CertPlugin) Execute(commands []string) ([]string, error) {
 	}
 
 	// 如果是管理集群，需要从上级集群获取全局 CA 并保存到本地文件系统
-	if certParamMap["loadGlobalCA"] == "true" {
+	if certParamMap["loadGlobalCACert"] == "true" {
 		log.Infof("detected management cluster, loading global CA from parent cluster")
-		if err := cp.loadGlobalCA(); err != nil {
+		if err := cp.loadGlobalCACert(); err != nil {
 			// 这里不返回错误，如果用户不传入global-ca，走自签证书逻辑，则不需要这一步
 			log.Warnf("failed to load global CA from parent cluster: %v", err)
 		}
@@ -446,26 +446,25 @@ func splitNameSpaceName(nn string) (string, []string, error) {
 	return ns[0], strings.Split(ns[1], ","), nil
 }
 
-// loadGlobalCA 从上级集群加载全局 CA 并保存到本地文件系统
-func (cp *CertPlugin) loadGlobalCA() error {
+// loadGlobalCACert 从上级集群加载全局 CA 并保存到本地文件系统
+func (cp *CertPlugin) loadGlobalCACert() error {
 	// 从上级集群获取全局 CA
 	globalCASecret := &corev1.Secret{}
-	globalCASecretName := fmt.Sprintf("%s-%s", cp.clusterName, pkiutil.GlobalCACertAndKeyBaseName)
 
-	log.Debugf("loading global CA from parent cluster secret %s/%s", cp.namespace, globalCASecretName)
+	log.Debugf("loading global CA from parent cluster secret %s/%s", utils.GlobalCANamespace, utils.GlobalCASecretName)
 
-	err := cp.k8sClient.Get(context.Background(), client.ObjectKey{Namespace: cp.namespace, Name: globalCASecretName}, globalCASecret)
+	err := cp.k8sClient.Get(context.Background(), client.ObjectKey{Namespace: utils.GlobalCANamespace, Name: utils.GlobalCASecretName}, globalCASecret)
 	if err != nil {
 		if apierrors.IsNotFound(err) {
-			log.Infof("global CA secret %s/%s not found in parent cluster, skipping", cp.namespace, globalCASecretName)
+			log.Infof("global CA secret %s/%s not found in parent cluster, skipping", utils.GlobalCANamespace, utils.GlobalCASecretName)
 			return nil
 		}
-		return errors.Wrapf(err, "failed to get global CA secret %s/%s from parent cluster", cp.namespace, globalCASecretName)
+		return errors.Wrapf(err, "failed to get global CA secret %s/%s from parent cluster", utils.GlobalCANamespace, utils.GlobalCASecretName)
 	}
 
 	// 验证 Secret 数据
 	if globalCASecret.Data == nil {
-		log.Warnf("global CA secret %s/%s has no data", cp.namespace, globalCASecretName)
+		log.Warnf("global CA secret %s/%s has no data", utils.GlobalCANamespace, utils.GlobalCASecretName)
 		return nil
 	}
 
@@ -473,12 +472,12 @@ func (cp *CertPlugin) loadGlobalCA() error {
 	keyBytes, hasKey := globalCASecret.Data[pkiutil.TLSKeyDataName]
 
 	if !hasCert || !hasKey {
-		log.Warnf("global CA secret %s/%s missing certificate or key data", cp.namespace, globalCASecretName)
+		log.Warnf("global CA secret %s/%s missing certificate or key data", utils.GlobalCANamespace, utils.GlobalCASecretName)
 		return nil
 	}
 
 	if len(crtBytes) == 0 || len(keyBytes) == 0 {
-		log.Warnf("global CA secret %s/%s has empty certificate or key data", cp.namespace, globalCASecretName)
+		log.Warnf("global CA secret %s/%s has empty certificate or key data", utils.GlobalCANamespace, utils.GlobalCASecretName)
 		return nil
 	}
 

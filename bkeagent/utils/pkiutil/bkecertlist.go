@@ -368,7 +368,7 @@ func BKECertKubeletClient() *BKECert {
 func BKECertFrontProxyCA() *BKECert {
 	return &BKECert{
 		Name:     "proxy",
-		LongName: "self-signed CA to provision identities for front proxy",
+		LongName: "FrontProxy CA to provision identities for front proxy",
 		BaseName: FrontProxyCACertAndKeyBaseName,
 		Config: CertConfig{
 			Validity: CertificateValidity,
@@ -399,9 +399,8 @@ func BKECertFrontProxyClient() *BKECert {
 func BKECertEtcdCA() *BKECert {
 	return &BKECert{
 		Name:     "etcd",
-		LongName: "self-signed CA to provision identities for etcd",
+		LongName: "Etcd CA to provision identities for etcd",
 		BaseName: EtcdCACertAndKeyBaseName,
-		CAName:   "root-ca",
 		Config: CertConfig{
 			Validity: CertificateValidity,
 			Config: certutil.Config{
@@ -512,9 +511,11 @@ func GetUserCustomCerts() Certificates {
 		BKECertRootCA(),
 		BKECertAPIServer(),
 		BKECertKubeletClient(),
+
 		// Front Proxy certs
 		BKECertFrontProxyCA(),
 		BKECertFrontProxyClient(),
+
 		// etcd certs
 		BKECertEtcdCA(),
 		BKECertEtcdServer(),
