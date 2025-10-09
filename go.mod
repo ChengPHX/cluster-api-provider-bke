@@ -4,6 +4,7 @@ go 1.24
 
 require (
 	github.com/blang/semver v3.5.1+incompatible
+	github.com/coreos/go-semver v0.3.1
 	github.com/evanphx/json-patch v5.9.0+incompatible
 	github.com/google/uuid v1.4.0
 	github.com/onsi/ginkgo/v2 v2.11.0
@@ -18,6 +19,7 @@ require (
 	gomodules.xyz/jsonpatch/v2 v2.3.0
 	google.golang.org/grpc v1.61.0
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1
+	gopkg.in/yaml.v3 v3.0.1
 	gopkg.openfuyao.cn/bkeagent v0.0.3
 	gopkg.openfuyao.cn/bkecommon v0.0.16
 	gotest.tools/v3 v3.4.0
@@ -41,7 +43,6 @@ require (
 	github.com/chai2010/gettext-go v1.0.2 // indirect
 	github.com/coredns/caddy v1.1.0 // indirect
 	github.com/coredns/corefile-migration v1.0.20 // indirect
-	github.com/coreos/go-semver v0.3.1 // indirect
 	github.com/coreos/go-systemd/v22 v22.5.0 // indirect
 	github.com/davecgh/go-spew v1.1.1 // indirect
 	github.com/docker/distribution v2.8.2+incompatible // indirect
@@ -118,7 +119,6 @@ require (
 	google.golang.org/protobuf v1.33.0 // indirect
 	gopkg.in/inf.v0 v0.9.1 // indirect
 	gopkg.in/yaml.v2 v2.4.0 // indirect
-	gopkg.in/yaml.v3 v3.0.1 // indirect
 	k8s.io/cli-runtime v0.28.4 // indirect
 	k8s.io/cluster-bootstrap v0.27.2 // indirect
 	k8s.io/component-base v0.28.4 // indirect
