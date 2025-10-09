@@ -156,6 +156,7 @@ func (k *KubeadmPlugin) initControlPlaneCertCommand() error {
 		"loadTargetClusterCert=true",
 		"loadAdminKubeconfig=false",
 		"uploadCerts=false",
+		fmt.Sprintf("loadGlobalCA=%s", k.needLoadGlobalCA()),
 	}
 
 	cp := certPlugin.New(k.k8sClient, k.exec, k.boot.BkeConfig)
@@ -619,4 +620,26 @@ func getKubeletCgroupDriver(boot *mfutil.BootScope) string {
 
 func generateProviderID(clusterName, hostIP string) string {
 	return fmt.Sprintf("bke://%s/%s", clusterName, utils.B64Encode(hostIP))
+}
+
+// loadGlobalCA 判断是否为管理集群来决定是否获取global CA
+func (k *KubeadmPlugin) needLoadGlobalCA() string {
+	// 通过 BKECluster 的 annotation 来判断是否为管理集群
+	// 这里需要从 BKECluster 资源中获取 annotation
+	// 由于当前没有直接访问 BKECluster 的方式，我们通过其他方式判断
+
+	// 方案1：通过集群名称模式判断（简单但不够灵活）
+	// 如果集群名称包含 "management" 或 "mgmt" 关键字，认为是管理集群
+	if strings.Contains(strings.ToLower(k.clusterName), "management") ||
+		strings.Contains(strings.ToLower(k.clusterName), "mgmt") {
+		return "true"
+	}
+
+	// 方案2：通过环境变量判断
+	if os.Getenv("BKE_MANAGEMENT_CLUSTER") == "true" {
+		return "true"
+	}
+
+	// 默认认为是业务集群
+	return "false"
 }
