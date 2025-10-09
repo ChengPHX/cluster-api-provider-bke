@@ -512,6 +512,10 @@ func GetUserCustomCerts() Certificates {
 		BKECertAPIServer(),
 		BKECertKubeletClient(),
 
+		BKECertAggregator(),
+		BKECertKubeControllerManager(),
+		BKECertKubeScheduler(),
+
 		// Front Proxy certs
 		BKECertFrontProxyCA(),
 		BKECertFrontProxyClient(),
@@ -522,303 +526,59 @@ func GetUserCustomCerts() Certificates {
 		BKECertEtcdPeer(),
 		BKECertEtcdHealthcheck(),
 		BKECertEtcdAPIClient(),
-
-		//BKECustomCertClusterCA(),
-		//
-		//BKECustomCertAPIServer(),
-		//BKECustomCertKubeAdmin(),
-		//BKECustomCertKubeletClient(),
-		//BKECustomCertKubeScheduler(),
-		//BKECustomCertKubeControllerManager(),
-		//
-		//// Front Proxy certs
-		//BKECustomCertFrontProxyCA(),
-		//BKECustomCertFrontProxyClient(),
-		//// etcd certs
-		//BKECustomCertEtcdCA(),
-		//BKECustomCertEtcdServer(),
-		//BKECustomCertEtcdPeer(),
-		//BKECustomCertEtcdHealthcheck(),
-		//BKECustomCertEtcdAPIClient(),
 	}
 }
 
-func extractField(names []NameSpec, field string) []string {
-	vals := []string{}
-	for _, n := range names {
-		switch field {
-		case "C":
-			if n.C != "" {
-				vals = append(vals, n.C)
-			}
-		case "ST":
-			if n.ST != "" {
-				vals = append(vals, n.ST)
-			}
-		case "L":
-			if n.L != "" {
-				vals = append(vals, n.L)
-			}
-		case "OU":
-			if n.OU != "" {
-				vals = append(vals, n.OU)
-			}
-		case "O":
-			if n.O != "" {
-				vals = append(vals, n.OU)
-			}
-		}
-	}
-	return vals
-}
-
-func BKECustomCertClusterCA() *BKECert {
+func BKECertKubeScheduler() *BKECert {
 	return &BKECert{
-		Name:     "cluster-ca",
-		LongName: "Root Certificate Authority For Cluster",
-		CAName:   "global-ca",
-		BaseName: ClusterCACertAndKeyBaseName,
-		IsCA:     true,
-		Config: CertConfig{
-			Validity: CertificateValidity,
-			Config: certutil.Config{
-				CommonName: CACertCommonName,
-			},
-		},
-	}
-}
-
-func BKECustomCertAPIServer() *BKECert {
-	return &BKECert{
-		Name:     "APIServer",
-		LongName: "certificate for serving the Kubernetes API",
-		BaseName: APIServerCertAndKeyBaseName,
-		CAName:   "ClusterCA",
+		Name:     "scheduler",
+		LongName: "certificate for the API server to connect to kubelet",
+		BaseName: SchedulerCertAndKeyBaseName,
+		CAName:   "ca",
 		Config: CertConfig{
 			Config: certutil.Config{
-				CommonName: APIServerCertCommonName,
-				Usages:     []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
-				AltNames: certutil.AltNames{
-					DNSNames: []string{
-						"kubernetes",
-						"kubernetes.default",
-						"kubernetes.default.svc",
-						"kubernetes.default.svc.cluster",
-						"kubernetes.default.svc.cluster.local",
-					},
-					IPs: []net.IP{
-						net.IPv4(127, 0, 0, 1),
-					},
+				CommonName: SchedulerUser,
+				Usages: []x509.ExtKeyUsage{
+					x509.ExtKeyUsageServerAuth,
+					x509.ExtKeyUsageClientAuth,
 				},
 			},
 		},
 	}
 }
 
-// kubeconfig
-func BKECustomCertKubeletClient() *BKECert {
-	return &BKECert{
-		Name:     "apiserver-kubelet-client",
-		LongName: "certificate for the API server to connect to kubelet",
-		BaseName: APIServerKubeletClientCertAndKeyBaseName,
-		CAName:   "Cluster-CA",
-		Config: CertConfig{
-			Config: certutil.Config{
-				CommonName:   APIServerKubeletClientCertCommonName,
-				Organization: []string{SystemPrivilegedGroup},
-				Usages:       []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
-			},
-		},
-	}
-
-}
-
-// kubeconfig
-func BKECustomCertKubeScheduler() *BKECert {
-	return &BKECert{
-		Name:     "scheduler",
-		LongName: "certificate for the API server to connect to kubelet",
-		BaseName: APIServerKubeletClientCertAndKeyBaseName,
-		CAName:   "Cluster-CA",
-		Config: CertConfig{
-			Config: certutil.Config{
-				CommonName:   APIServerKubeletClientCertCommonName,
-				Organization: []string{SystemPrivilegedGroup},
-				Usages:       []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
-			},
-		},
-	}
-}
-
-// kubeconfig
-func BKECustomCertKubeControllerManager() *BKECert {
+func BKECertKubeControllerManager() *BKECert {
 	return &BKECert{
 		Name:     "controller-manager",
 		LongName: "certificate for the API server to connect to kubelet",
-		BaseName: APIServerKubeletClientCertAndKeyBaseName,
-		CAName:   "Cluster-CA",
+		BaseName: ControllerManagerCertAndKeyBaseName,
+		CAName:   "ca",
 		Config: CertConfig{
 			Config: certutil.Config{
-				CommonName:   APIServerKubeletClientCertCommonName,
-				Organization: []string{SystemPrivilegedGroup},
-				Usages:       []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
-			},
-		},
-	}
-}
-
-// kubeconfig
-func BKECustomCertKubeAdmin() *BKECert {
-	return &BKECert{
-		Name:     "apiserver-kubelet-client",
-		LongName: "certificate for the API server to connect to kubelet",
-		BaseName: APIServerKubeletClientCertAndKeyBaseName,
-		CAName:   "Cluster-CA",
-		Config: CertConfig{
-			Config: certutil.Config{
-				CommonName:   APIServerKubeletClientCertCommonName,
-				Organization: []string{SystemPrivilegedGroup},
-				Usages:       []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
-			},
-		},
-	}
-}
-
-func BKECustomCertFrontProxyCA() *BKECert {
-	return &BKECert{
-		Name:     "Front-Proxy",
-		LongName: "Front-Proxy CA signed by ClusterCA to provision identities for front proxy",
-		BaseName: FrontProxyCACertAndKeyBaseName,
-		CAName:   "ClusterCA",
-		IsCA:     true,
-		Config: CertConfig{
-			Validity: CertificateValidity,
-			Config: certutil.Config{
-				CommonName: "front-proxy-ca",
-			},
-		},
-	}
-}
-func BKECustomCertFrontProxyClient() *BKECert {
-	return &BKECert{
-		Name:     "front-proxy-client",
-		BaseName: FrontProxyClientCertAndKeyBaseName,
-		LongName: "certificate for the front proxy client",
-		CAName:   "front-proxy-ca",
-		Config: CertConfig{
-			Config: certutil.Config{
-				CommonName: FrontProxyClientCertCommonName,
-				Usages:     []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
+				CommonName: ControllerManagerUser,
+				Usages: []x509.ExtKeyUsage{
+					x509.ExtKeyUsageServerAuth,
+					x509.ExtKeyUsageClientAuth,
+				},
 			},
 		},
 	}
 }
 
 // aggregator的证书应该就是front-proxy的
-//func BKECustomCertAggregator() *BKECert {
-//	return &BKECert{
-//		Name:     "aggregator",
-//		LongName: "certificate for extension apiserver (aggregator)",
-//		BaseName: "aggregator",
-//		CAName:   "front-proxy-ca",
-//		Config: CertConfig{
-//			Config: certutil.Config{
-//				CommonName: "aggregator",
-//				Usages: []x509.ExtKeyUsage{
-//					x509.ExtKeyUsageServerAuth,
-//				},
-//			},
-//		},
-//	}
-//}
-
-func BKECustomCertEtcdCA() *BKECert {
+func BKECertAggregator() *BKECert {
 	return &BKECert{
-		Name:     "etcd",
-		LongName: "Etcd CA signed by ClusterCA to provision identities for etcd",
-		BaseName: EtcdCACertAndKeyBaseName,
-		CAName:   "ClusterCA",
-		IsCA:     true,
-		Config: CertConfig{
-			Validity: CertificateValidity,
-			Config: certutil.Config{
-				CommonName: "etcd-ca",
-			},
-		},
-	}
-}
-func BKECustomCertEtcdServer() *BKECert {
-	return &BKECert{
-		Name:     "Etcd-Server",
-		LongName: "certificate for serving etcd",
-		BaseName: EtcdServerCertAndKeyBaseName,
-		CAName:   "Etcd-CA",
+		Name:     "aggregator",
+		LongName: "certificate for extension apiserver (aggregator)",
+		BaseName: AggregatorCertAndKeyBaseName,
+		CAName:   "front-proxy-ca",
 		Config: CertConfig{
 			Config: certutil.Config{
-				Usages: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth},
-				AltNames: certutil.AltNames{
-					DNSNames: []string{
-						"localhost",
-					},
-					IPs: []net.IP{
-						net.IPv4(127, 0, 0, 1),
-						net.IPv6loopback,
-						net.IPv6zero,
-					},
+				CommonName: AggregatorCommonName,
+				Usages: []x509.ExtKeyUsage{
+					x509.ExtKeyUsageServerAuth,
+					x509.ExtKeyUsageClientAuth,
 				},
-			},
-		},
-	}
-}
-func BKECustomCertEtcdPeer() *BKECert {
-	return &BKECert{
-		Name:     "Etcd-Peer",
-		LongName: "certificate for etcd nodes to communicate with each other",
-		BaseName: EtcdPeerCertAndKeyBaseName,
-		CAName:   "Etcd-CA",
-		Config: CertConfig{
-			Config: certutil.Config{
-				Usages: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth},
-				AltNames: certutil.AltNames{
-					DNSNames: []string{
-						"localhost",
-					},
-					IPs: []net.IP{
-						net.IPv4(127, 0, 0, 1),
-						net.IPv6loopback,
-						net.IPv6zero,
-					},
-				},
-			},
-		},
-	}
-}
-func BKECustomCertEtcdHealthcheck() *BKECert {
-	return &BKECert{
-		Name:     "Etcd-Healthcheck-Client",
-		LongName: "certificate for liveness probes to healthcheck etcd",
-		BaseName: EtcdHealthcheckClientCertAndKeyBaseName,
-		CAName:   "Etcd-CA",
-		Config: CertConfig{
-			Config: certutil.Config{
-				CommonName:   EtcdHealthcheckClientCertCommonName,
-				Organization: []string{SystemPrivilegedGroup},
-				Usages:       []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
-			},
-		},
-	}
-}
-func BKECustomCertEtcdAPIClient() *BKECert {
-	return &BKECert{
-		Name:     "Apiserver-Etcd-Client",
-		LongName: "certificate the apiserver uses to access etcd",
-		BaseName: APIServerEtcdClientCertAndKeyBaseName,
-		CAName:   "Etcd-CA",
-		Config: CertConfig{
-			Config: certutil.Config{
-				CommonName:   APIServerEtcdClientCertCommonName,
-				Organization: []string{SystemPrivilegedGroup},
-				Usages:       []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
 			},
 		},
 	}
