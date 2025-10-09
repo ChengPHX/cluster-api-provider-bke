@@ -90,6 +90,7 @@ func (k *BKEKubernetesCertGenerator) LookUpOrGenerate() error {
 	// 如果找到了用户提供的全局 CA，则使用它；否则使用自签名 CA
 	if globalCASecret != nil {
 		k.fillInCertificateContent(globalCASecret[TLSCrtDataName], globalCASecret[TLSKeyDataName], GlobalCASecretName, true)
+		k.SetCertsCAName()
 	}
 
 	if err := k.prepareBkeCerts(false); err != nil {
@@ -161,7 +162,7 @@ func (k *BKEKubernetesCertGenerator) prepareBkeCerts(isVerify bool) error {
 
 	if k.isUserCustomCA {
 		// 在pkiutil定义新的生成证书的函数
-		k.bkeCerts = pkiutil.GetUserCustomCerts()
+		k.bkeCerts = pkiutil.GetDefaultCertList()
 
 	} else {
 		// Get the list of certificates without the CA certificate if isVerify is true,
@@ -600,21 +601,20 @@ func IsHACluster(bkeCluster *bkev1beta1.BKECluster) bool {
 
 func (k *BKEKubernetesCertGenerator) LoadGlobalCA() (map[string][]byte, error) {
 	// 尝试从管理集群或引导节点的 Secret 中获取用户提供的全局 CA
-	secretName := NewCertSecretName(k.certClusterName, GlobalCASecretName)
 	secret := &corev1.Secret{}
-	err := k.client.Get(k.ctx, types.NamespacedName{Namespace: k.certNamespace, Name: secretName}, secret)
+	err := k.client.Get(k.ctx, types.NamespacedName{Namespace: GlobalCANamespace, Name: GlobalCASecretName}, secret)
 
 	if err != nil {
 		if apierrors.IsNotFound(err) {
-			k.log.Infof("global CA secret %s/%s not found, will use self-signed CA", k.certNamespace, secretName)
+			k.log.Infof("global CA secret %s/%s not found, will use self-signed CA", GlobalCANamespace, GlobalCASecretName)
 			return nil, nil
 		}
-		return nil, errors.Errorf("failed to get global CA secret %s/%s: %v", k.certNamespace, secretName, err)
+		return nil, errors.Errorf("failed to get global CA secret %s/%s: %v", GlobalCANamespace, GlobalCASecretName, err)
 	}
 
 	// 验证 Secret 中是否包含必要的证书数据
 	if secret.Data == nil {
-		k.log.Warnf("global CA secret %s/%s has no data, will use self-signed CA", k.certNamespace, secretName)
+		k.log.Warnf("global CA secret %s/%s has no data, will use self-signed CA", GlobalCANamespace, GlobalCASecretName)
 		return nil, nil
 	}
 
@@ -622,30 +622,40 @@ func (k *BKEKubernetesCertGenerator) LoadGlobalCA() (map[string][]byte, error) {
 	keyBytes, hasKey := secret.Data[TLSKeyDataName]
 
 	if !hasCert || !hasKey {
-		k.log.Warnf("global CA secret %s/%s missing certificate or key data, will use self-signed CA", k.certNamespace, secretName)
+		k.log.Warnf("global CA secret %s/%s missing certificate or key data, will use self-signed CA", GlobalCANamespace, GlobalCASecretName)
 		return nil, nil
 	}
 
 	if len(crtBytes) == 0 || len(keyBytes) == 0 {
-		k.log.Warnf("global CA secret %s/%s has empty certificate or key data, will use self-signed CA", k.certNamespace, secretName)
+		k.log.Warnf("global CA secret %s/%s has empty certificate or key data, will use self-signed CA", GlobalCANamespace, GlobalCASecretName)
 		return nil, nil
 	}
 
 	// 验证证书格式是否正确
 	_, err = pkiutil.ParseCertsPEM(crtBytes)
 	if err != nil {
-		k.log.Warnf("global CA secret %s/%s has invalid certificate format: %v, will use self-signed CA", k.certNamespace, secretName, err)
+		k.log.Warnf("global CA secret %s/%s has invalid certificate format: %v, will use self-signed CA", GlobalCANamespace, GlobalCASecretName, err)
 		return nil, nil
 	}
 
 	_, err = pkiutil.ParsePrivateKeyPEM(keyBytes)
 	if err != nil {
-		k.log.Warnf("global CA secret %s/%s has invalid private key format: %v, will use self-signed CA", k.certNamespace, secretName, err)
+		k.log.Warnf("global CA secret %s/%s has invalid private key format: %v, will use self-signed CA", GlobalCANamespace, GlobalCASecretName, err)
 		return nil, nil
 	}
 
-	k.log.Infof("found valid global CA in secret %s/%s, will use it to sign cluster certificates", k.certNamespace, secretName)
+	k.log.Infof("found valid global CA in secret %s/%s, will use it to sign cluster certificates", GlobalCANamespace, GlobalCASecretName)
 	k.isUserCustomCA = true
 
 	return secret.Data, nil
+}
+
+func (k *BKEKubernetesCertGenerator) SetCertsCAName() {
+	for i, cert := range k.bkeCerts {
+		if cert.BaseName == pkiutil.CACertAndKeyBaseName || cert.BaseName == pkiutil.FrontProxyCACertAndKeyBaseName || cert.BaseName == pkiutil.EtcdCACertAndKeyBaseName {
+			if k.isUserCustomCA {
+				k.bkeCerts[i].CAName = "global-ca"
+			}
+		}
+	}
 }
