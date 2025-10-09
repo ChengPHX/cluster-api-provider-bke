@@ -159,6 +159,11 @@ func (k *KubeadmPlugin) initControlPlane() error {
 	if err := k.uploadTargetClusterKubeletConfig(); err != nil {
 		return err
 	}
+
+	// step 5 create secret for Global CA
+	if err := k.creatSecretForGlobalCA(); err != nil {
+		return err
+	}
 	return nil
 }
 

@@ -74,6 +74,11 @@ const (
 )
 
 const (
+	GlobalCANamespace  = "kube-system"
+	GlobalCASecretName = "global-ca"
+)
+
+const (
 	// RwxRxRx is the permission of the directory
 	RwxRxRx = 0755
 	// RwRR is the permission of the file
