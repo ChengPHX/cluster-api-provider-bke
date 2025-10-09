@@ -90,7 +90,6 @@ func (k *BKEKubernetesCertGenerator) LookUpOrGenerate() error {
 	// 如果找到了用户提供的全局 CA，则使用它；否则使用自签名 CA
 	if globalCASecret != nil {
 		k.fillInCertificateContent(globalCASecret[TLSCrtDataName], globalCASecret[TLSKeyDataName], GlobalCASecretName, true)
-		k.SetCertsCAName()
 	}
 
 	if err := k.prepareBkeCerts(false); err != nil {
@@ -161,8 +160,9 @@ func (k *BKEKubernetesCertGenerator) NeedGenerate() (bool, error) {
 func (k *BKEKubernetesCertGenerator) prepareBkeCerts(isVerify bool) error {
 
 	if k.isUserCustomCA {
-		// 在pkiutil定义新的生成证书的函数
-		k.bkeCerts = pkiutil.GetDefaultCertList()
+
+		k.bkeCerts = pkiutil.GetUserCustomCerts()
+		k.SetCertsCAName()
 
 	} else {
 		// Get the list of certificates without the CA certificate if isVerify is true,
