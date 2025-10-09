@@ -21,10 +21,10 @@ const (
 	BocVersionEnvKey  = "BOC_VERSION"
 	DefaultBocVersion = "boc4.0"
 
-	AddonManifestsDir = "/etc/kubernetes/addon"
-
-	ConcurrencyEnvKey  = "CONCURRENCY"
-	DefaultConcurrency = 10
+	AddonManifestsDir      = "/etc/kubernetes/addon"
+	BootstrapKubeConfigDir = "/etc/rancher/k3s/k3s.yaml"
+	ConcurrencyEnvKey      = "CONCURRENCY"
+	DefaultConcurrency     = 10
 )
 
 // GetLocalKubeConfigObjectKey returns the client.ObjectKey of local kube config.

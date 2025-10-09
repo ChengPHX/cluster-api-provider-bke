@@ -34,7 +34,7 @@ const (
 
 	// TLSCrtDataName is the key used to store a TLS certificate in the secret's data field.
 	TLSCrtDataName     = "tls.crt"
-	GlobalCANamespace  = "cluster-system"
+	GlobalCANamespace  = "kube-system"
 	GlobalCASecretName = "global-ca"
 )
 
@@ -81,9 +81,14 @@ func (k *BKEKubernetesCertGenerator) ConfigKubeConfig(endpoint string) {
 // LookUpOrGenerate generate kubernetes certs,exclude sa cert and kubeconfig
 func (k *BKEKubernetesCertGenerator) LookUpOrGenerate() error {
 
-	if globalCASecret, err := k.LoadGlobalCA(); err != nil {
+	// 不管对于引导节点还是管理集群，直接加载对应的global-ca
+	globalCASecret, err := k.LoadGlobalCA()
+	if err != nil {
 		return err
-	} else {
+	}
+
+	// 如果找到了用户提供的全局 CA，则使用它；否则使用自签名 CA
+	if globalCASecret != nil {
 		k.fillInCertificateContent(globalCASecret[TLSCrtDataName], globalCASecret[TLSKeyDataName], GlobalCASecretName, true)
 	}
 
@@ -156,7 +161,7 @@ func (k *BKEKubernetesCertGenerator) prepareBkeCerts(isVerify bool) error {
 
 	if k.isUserCustomCA {
 		// 在pkiutil定义新的生成证书的函数
-		k.bkeCerts = pkiutil.GetDefaultCertList()
+		k.bkeCerts = pkiutil.GetUserCustomCerts()
 
 	} else {
 		// Get the list of certificates without the CA certificate if isVerify is true,
@@ -543,12 +548,104 @@ func IsHACluster(bkeCluster *bkev1beta1.BKECluster) bool {
 	return false
 }
 
+//func (k *BKEKubernetesCertGenerator) LoadGlobalCA() (map[string][]byte, error) {
+//
+//	bootstrapConfig, err := clientcmd.BuildConfigFromFlags("", constant.BootstrapKubeConfigDir)
+//	if err != nil {
+//		k.log.Errorf("failed to load bootstrap kubeconfig: %v", err)
+//		return nil, nil
+//	}
+//
+//	bootstrapClient, err := kubernetes.NewForConfig(bootstrapConfig)
+//	if err != nil {
+//		return nil, errors.Errorf("failed to create bootstrap client: %v", err)
+//	}
+//
+//	// 这里的namespace待确定
+//	secret, err := bootstrapClient.CoreV1().Secrets(GlobalCANamespace).Get(k.ctx, GlobalCASecretName, metav1.GetOptions{})
+//	if err != nil {
+//		if apierrors.IsNotFound(err) {
+//			return nil, errors.Errorf("global CA not found in bootstrap cluster (%s/%s), will use self-signed CA", k.certNamespace, GlobalCASecretName)
+//		}
+//		return nil, errors.Errorf("failed to get global CA from bootstrap cluster: %v", err)
+//	}
+//
+//	k.log.Infof("found global CA in bootstrap cluster (%s/%s), syncing to management cluster", k.certNamespace, GlobalCASecretName)
+//
+//	newSecret := &corev1.Secret{
+//		ObjectMeta: metav1.ObjectMeta{
+//			Name:      GlobalCASecretName,
+//			Namespace: k.certNamespace,
+//		},
+//		Type: corev1.SecretTypeTLS,
+//		Data: secret.Data,
+//	}
+//
+//	err = k.client.Create(k.ctx, newSecret)
+//	if err != nil {
+//		if apierrors.IsAlreadyExists(err) {
+//			k.log.Infof("global CA secret already exists in management cluster, updating it")
+//			err = k.client.Update(k.ctx, newSecret)
+//			if err != nil {
+//				return nil, errors.Errorf("failed to update global CA secret: %v", err)
+//			}
+//		} else {
+//			return nil, errors.Errorf("failed to create global CA secret: %v", err)
+//		}
+//	}
+//
+//	k.isUserCustomCA = true
+//	return secret.Data, nil
+//}
+
 func (k *BKEKubernetesCertGenerator) LoadGlobalCA() (map[string][]byte, error) {
+	// 尝试从管理集群或引导节点的 Secret 中获取用户提供的全局 CA
+	secretName := NewCertSecretName(k.certClusterName, GlobalCASecretName)
 	secret := &corev1.Secret{}
-	err := k.client.Get(k.ctx, client.ObjectKey{Namespace: k.certNamespace, Name: GlobalCASecretName}, secret)
+	err := k.client.Get(k.ctx, types.NamespacedName{Namespace: k.certNamespace, Name: secretName}, secret)
+
 	if err != nil {
-		return nil, errors.Errorf("failed to find global CA secret")
+		if apierrors.IsNotFound(err) {
+			k.log.Infof("global CA secret %s/%s not found, will use self-signed CA", k.certNamespace, secretName)
+			return nil, nil
+		}
+		return nil, errors.Errorf("failed to get global CA secret %s/%s: %v", k.certNamespace, secretName, err)
 	}
+
+	// 验证 Secret 中是否包含必要的证书数据
+	if secret.Data == nil {
+		k.log.Warnf("global CA secret %s/%s has no data, will use self-signed CA", k.certNamespace, secretName)
+		return nil, nil
+	}
+
+	crtBytes, hasCert := secret.Data[TLSCrtDataName]
+	keyBytes, hasKey := secret.Data[TLSKeyDataName]
+
+	if !hasCert || !hasKey {
+		k.log.Warnf("global CA secret %s/%s missing certificate or key data, will use self-signed CA", k.certNamespace, secretName)
+		return nil, nil
+	}
+
+	if len(crtBytes) == 0 || len(keyBytes) == 0 {
+		k.log.Warnf("global CA secret %s/%s has empty certificate or key data, will use self-signed CA", k.certNamespace, secretName)
+		return nil, nil
+	}
+
+	// 验证证书格式是否正确
+	_, err = pkiutil.ParseCertsPEM(crtBytes)
+	if err != nil {
+		k.log.Warnf("global CA secret %s/%s has invalid certificate format: %v, will use self-signed CA", k.certNamespace, secretName, err)
+		return nil, nil
+	}
+
+	_, err = pkiutil.ParsePrivateKeyPEM(keyBytes)
+	if err != nil {
+		k.log.Warnf("global CA secret %s/%s has invalid private key format: %v, will use self-signed CA", k.certNamespace, secretName, err)
+		return nil, nil
+	}
+
+	k.log.Infof("found valid global CA in secret %s/%s, will use it to sign cluster certificates", k.certNamespace, secretName)
 	k.isUserCustomCA = true
+
 	return secret.Data, nil
 }
