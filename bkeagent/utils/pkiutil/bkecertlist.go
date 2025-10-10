@@ -308,6 +308,7 @@ func BKECertRootCA() *BKECert {
 		Name:     "ca",
 		LongName: "Root Certificate Authority",
 		BaseName: CACertAndKeyBaseName,
+		IsCA:     true,
 		Config: CertConfig{
 			Validity: CertificateValidity,
 			Config: certutil.Config{
@@ -370,6 +371,7 @@ func BKECertFrontProxyCA() *BKECert {
 		Name:     "proxy",
 		LongName: "FrontProxy CA to provision identities for front proxy",
 		BaseName: FrontProxyCACertAndKeyBaseName,
+		IsCA:     true,
 		Config: CertConfig{
 			Validity: CertificateValidity,
 			Config: certutil.Config{
@@ -401,6 +403,7 @@ func BKECertEtcdCA() *BKECert {
 		Name:     "etcd",
 		LongName: "Etcd CA to provision identities for etcd",
 		BaseName: EtcdCACertAndKeyBaseName,
+		IsCA:     true,
 		Config: CertConfig{
 			Validity: CertificateValidity,
 			Config: certutil.Config{
