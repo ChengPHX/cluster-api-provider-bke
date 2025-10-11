@@ -1,30 +1,29 @@
 package etcd
 
 import (
-	"gopkg.openfuyao.cn/bkeagent/utils/clientutil"
 	"gopkg.openfuyao.cn/bkeagent/utils/pkiutil"
 	"path/filepath"
 	"testing"
 )
 
-func TestBackup(t *testing.T) {
-	client, err := clientutil.ClientSet("bke-ccc", "kubeconfig")
-	if err != nil {
-		t.Fatal(err)
-		return
-	}
-	c, err := NewFromCluster(client, pkiutil.GetDefaultPkiPath())
-	if err != nil {
-		t.Fatal(err)
-		return
-	}
-	member, err := c.ListMembers()
-	if err != nil {
-		t.Fatal(err)
-		return
-	}
-	t.Log(member)
-}
+//func TestBackup(t *testing.T) {
+//	client, err := clientutil.ClientSet("bke-ccc", "kubeconfig")
+//	if err != nil {
+//		t.Fatal(err)
+//		return
+//	}
+//	c, err := NewFromCluster(client, pkiutil.GetDefaultPkiPath())
+//	if err != nil {
+//		t.Fatal(err)
+//		return
+//	}
+//	member, err := c.ListMembers()
+//	if err != nil {
+//		t.Fatal(err)
+//		return
+//	}
+//	t.Log(member)
+//}
 
 func TestListMember(t *testing.T) {
 	endpoints := []string{"https://172.28.100.206:2379"}
