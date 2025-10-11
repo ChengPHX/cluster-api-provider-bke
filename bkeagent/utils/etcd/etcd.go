@@ -201,7 +201,7 @@ func (c *Client) Save(dbPath string) error {
 		TLS: c.TLS,
 	}
 
-	if err := snapshot.Save(ctx, log.Desugar(), cfg, dbPath); err != nil {
+	if _, err := snapshot.SaveWithVersion(ctx, log.Desugar(), cfg, dbPath); err != nil {
 		return errors.Errorf("failed to save etcd snapshot: %v", err)
 	}
 	return nil
