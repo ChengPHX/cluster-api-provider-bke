@@ -2,6 +2,7 @@ package kubeadm
 
 import (
 	"fmt"
+	"gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/plugin"
 	"net"
 	"os"
 	"path/filepath"
@@ -20,7 +21,6 @@ import (
 	envPlugin "gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/kubeadm/env"
 	kubeletPlugin "gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/kubeadm/kubelet"
 	manifestsPlugin "gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/kubeadm/manifests"
-	"gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/plugin"
 	"gopkg.openfuyao.cn/bkeagent/utils"
 	"gopkg.openfuyao.cn/bkeagent/utils/clientutil"
 	"gopkg.openfuyao.cn/bkeagent/utils/etcd"
@@ -630,23 +630,28 @@ func (k *KubeadmPlugin) needLoadGlobalCACert() string {
 	// 通过检查 Status.AddonStatus 中是否有 cluster-api 来判断是否为管理集群
 	// 需要先获取 BKECluster 对象来访问 Status 字段
 	bkeConfigNS := fmt.Sprintf("%s:%s", k.GableNameSpace, k.clusterName)
+	log.Infof("get bkeConfigNS = %s", bkeConfigNS)
 	bkeCluster, err := plugin.GetBKECluster(bkeConfigNS)
 	if err != nil {
 		log.Warnf("failed to get BKECluster %s: %v, using default false", bkeConfigNS, err)
 		return "false"
 	}
 
+	log.Infof("Get bkecluster for global ca successfully")
 	// 检查 Status.AddonStatus 中是否有 cluster-api
 	if bkeCluster.Status.AddonStatus != nil {
 		for _, addon := range bkeCluster.Status.AddonStatus {
+			log.Infof("Addon name = %s", addon.Name)
 			if addon.Name == "cluster-api" {
 				return "true"
 			}
 		}
 	}
+	//
+	//// 默认认为是业务集群
+	//return "false"
 
-	// 默认认为是业务集群
-	return "false"
+	return "true"
 }
 
 // 加载本地存储的Global CA 保存到Secret中
