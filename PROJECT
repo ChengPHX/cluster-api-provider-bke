@@ -44,7 +44,7 @@ resources:
     crdVersion: v1
     namespaced: true
   domain: bocloud.com
-  group: containerd
+  group: bke
   kind: ContainerdConfig
   path: gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1
   version: v1beta1
