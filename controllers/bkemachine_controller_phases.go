@@ -24,7 +24,6 @@ import (
 	"sigs.k8s.io/cluster-api/util"
 	"sigs.k8s.io/cluster-api/util/conditions"
 	"sigs.k8s.io/cluster-api/util/patch"
-	"sigs.k8s.io/cluster-api/util/version"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
@@ -931,7 +930,8 @@ const (
 // MockKubeletConfigConfigmap creates a mock kubelet ConfigMap for a given Kubernetes version in the target cluster.
 // This is used to avoid the cluster-api control-plane provider to fail when trying to fetch the kubelet ConfigMap.
 func MockKubeletConfigConfigmap(ctx context.Context, c client.Client, currentVersion string) error {
-	v, err := version.ParseMajorMinorPatch(currentVersion)
+	//v, err := version.ParseMajorMinorPatch(currentVersion)
+	v, err := semver.ParseTolerant(currentVersion)
 	if err != nil {
 		return err
 	}
