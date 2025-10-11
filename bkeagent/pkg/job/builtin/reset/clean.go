@@ -265,6 +265,35 @@ func ContainerCleanDocker(extra ExtraClean) error {
 	return nil
 }
 
+// ContainerdCfgClean 删除containerd配置文件
+func ContainerdCfgClean(cfg *bkev1beta1.BKEConfig, extra ExtraClean) error {
+	log.Infof("Clean containerd cfg")
+
+	out, err := extra.ExecuteCommandWithCombinedOutput("/bin/sh", "-c", "systemctl stop containerd")
+	if err != nil {
+		return errors.Errorf("stop containerd failed: %s, %v", out, err)
+	}
+	out, err = extra.ExecuteCommandWithCombinedOutput("/bin/sh", "-c", "systemctl disable containerd")
+	if err != nil {
+		return errors.Errorf("disable containerd failed: %s, %v", out, err)
+	}
+
+	extra.AddFileToClean("/usr/bin/containerd")
+	extra.AddFileToClean("/usr/bin/containerd-stress")
+	extra.AddFileToClean("/usr/bin/containerd-shim-shimless-v2")
+	extra.AddFileToClean("/usr/bin/containerd-shim-runc-v2")
+	extra.AddFileToClean("/usr/bin/crictl")
+	extra.AddFileToClean("/etc/crictl.yaml")
+	extra.AddFileToClean("/usr/bin/ctr")
+	extra.AddFileToClean("/usr/bin/nerdctl")
+	extra.AddFileToClean("/usr/lib/systemd/system/containerd.service")
+	extra.AddFileToClean("/usr/local/sbin/runc")
+	extra.AddDirToClean("/usr/local/beyondvm")
+	extra.AddDirToClean("/etc/containerd/")
+
+	return extra.CleanAll()
+}
+
 // ContainerClean 卸载容器
 func ContainerClean(cfg *bkev1beta1.BKEConfig, extra ExtraClean) error {
 	log.Infof("Clean containers")
@@ -443,7 +472,7 @@ func ContainerRuntimeClean(cfg *bkev1beta1.BKEConfig, extra ExtraClean) error {
 		}
 		extra.AddFileToClean("/usr/bin/containerd")
 		extra.AddFileToClean("/usr/bin/containerd-shim")
-		extra.AddFileToClean("/usr/bin/containerd-shim-runc-v1")
+		extra.AddFileToClean("/usr/bin/containerd-shim-shimless-v2")
 		extra.AddFileToClean("/usr/bin/containerd-shim-runc-v2")
 		extra.AddFileToClean("/usr/bin/crictl")
 		extra.AddFileToClean("/etc/crictl.yaml")

@@ -223,7 +223,7 @@ func (cp *ContainerdPlugin) Execute(commands []string) ([]string, error) {
 	if runtimeParam["insecureRegistries"] != "" {
 		registries := strings.Split(runtimeParam["insecureRegistries"], ",")
 		for i, registry := range registries {
-			if registry == runtimeParam["repo"] {
+			if registry == runtimeParam["repo"] && runtimeParam["repo"] != "cr.openfuyao.cn" {
 				registries = append(registries[:i], registries[i+1:]...)
 				runtimeParam["insecureRegistries"] = strings.Join(registries, ",")
 				runtimeParam["repoInsecure"] = "true"
