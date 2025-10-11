@@ -1,29 +1,49 @@
 # syntax=docker/dockerfile:latest
 
-#######################################################################
-# Copyright (c) 2024 Bocloud Technologies Co., Ltd.
-# Copyright (c) 2024 Huawei Technologies Co., Ltd.
-# installer is licensed under Mulan PSL v2.
-# You can use this software according to the terms and conditions of the Mulan PSL v2.
-# You may obtain n copy of Mulan PSL v2 at:
-#          http://license.coscl.org.cn/MulanPSL2
-# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
-# EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
-# MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
-# See the Mulan PSL v2 for more details.
-#######################################################################
+FROM --platform=$BUILDPLATFORM golang:1.24 AS build
 
-ARG BUILDER=golang
-ARG BUILDER_VERSION=1.24.5
-ARG BUILDER_IMAGE=cr.openfuyao.cn/openfuyao/builder/$BUILDER:$BUILDER_VERSION
-
-ARG COMMIT
-ARG VERSION
-ARG TARGETPLATFORM
+ARG COMMIT=222222
+ARG VERSION=latest
 ARG SOURCE_DATE_EPOCH
-ARG GOLDFLAGS="-X gopkg.openfuyao.cn/bkeagent/version.GitCommitID=$COMMIT -X gopkg.openfuyao.cn/bkeagent/version.Version=$VERSION -X gopkg.openfuyao.cn/bkeagent/version.Architecture=$TARGETPLATFORM -X gopkg.openfuyao.cn/bkeagent/version.BuildTime=$SOURCE_DATE_EPOCH"
+ARG TARGETARCH
+ARG TARGETOS
+ARG GIT_USERNAME=xuyouhong
+ARG GIT_TOKEN=jg2jQTVrKVmA3oEgDJn1tyyL
 
-FROM $BUILDER_IMAGE AS build
+# 设置私有仓库认证（带错误处理）
+RUN git config --global url."https://${GIT_USERNAME}:${GIT_TOKEN}@gitcode.com/".insteadof "https://gitcode.com/" && \
+    go env -w GOPRIVATE=gitcode.com,gopkg.openfuyao.cn
+
+# 验证网络连接
+RUN apt-get update && apt-get install -y curl && \
+    echo "Testing gitcode.com access..." && \
+    curl -I -u "${GIT_USERNAME}:${GIT_TOKEN}" https://gitcode.com/openFuyao/bkecommon.git || echo "Pre-check completed"
+
+WORKDIR /src
+
+# 分层构建优化
+COPY go.mod go.sum ./
+
+# 带重试机制的依赖下载
+RUN for i in 1 2 3 4 5; do \
+        echo "Download attempt $i..." && \
+        go mod download && \
+        echo "Download successful" && \
+        break; \
+    done || \
+    (echo "All download attempts failed" && exit 1)
+
+COPY . .
+
+ENV GOLDFLAGS="-w -s \
+    -X gopkg.openfuyao.cn/bkeagent/version.GitCommitID=$COMMIT \
+    -X gopkg.openfuyao.cn/bkeagent/version.Version=$VERSION \
+    -X gopkg.openfuyao.cn/bkeagent/version.Architecture=$TARGETARCH \
+    -X gopkg.openfuyao.cn/bkeagent/version.BuildTime=$SOURCE_DATE_EPOCH"
+
+# 静态编译
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
+    go build -ldflags "${GOLDFLAGS}" -o /go/bin/app ./
 
 FROM scratch AS release
 COPY --link --from=build --chmod=555 /go/bin/app ./bkeagent
