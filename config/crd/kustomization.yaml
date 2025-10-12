@@ -7,6 +7,7 @@ resources:
 - bases/bke.bocloud.com_bkemachinetemplates.yaml
 - bases/bke.bocloud.com_bkeclusters.yaml
 - bases/bke.bocloud.com_bkeclustertemplates.yaml
+- bases/bke.bocloud.com_containerdconfigs.yaml
 #+kubebuilder:scaffold:crdkustomizeresource
 
 commonLabels:
