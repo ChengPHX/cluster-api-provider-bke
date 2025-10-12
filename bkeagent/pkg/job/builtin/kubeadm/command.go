@@ -159,7 +159,8 @@ func (k *KubeadmPlugin) initControlPlaneCertCommand() error {
 		"loadTargetClusterCert=true",
 		"loadAdminKubeconfig=false",
 		"uploadCerts=false",
-		"loadGlobalCACert=true",
+		fmt.Sprintf("loadGlobalCACert=%s", k.needLoadGlobalCACert()),
+		//"loadGlobalCACert=true",
 	}
 
 	cp := certPlugin.New(k.k8sClient, k.exec, k.boot.BkeConfig)
@@ -311,6 +312,7 @@ func (k *KubeadmPlugin) joinControlPlaneCertCommand() error {
 		"loadTargetClusterCert=true",
 		"loadAdminKubeconfig=false",
 		"uploadCerts=false",
+		fmt.Sprintf("loadGlobalCACert=%s", k.needLoadGlobalCACert()),
 	}
 	cp := certPlugin.New(k.k8sClient, k.exec, k.boot.BkeConfig)
 	if _, err := cp.Execute(command); err != nil {
@@ -641,17 +643,15 @@ func (k *KubeadmPlugin) needLoadGlobalCACert() string {
 	// 检查 Status.AddonStatus 中是否有 cluster-api
 	if bkeCluster.Status.AddonStatus != nil {
 		for _, addon := range bkeCluster.Status.AddonStatus {
-			log.Infof("Addon name = %s", addon.Name)
+			log.Infof("bkecluster addon name = %s", addon.Name)
 			if addon.Name == "cluster-api" {
 				return "true"
 			}
 		}
 	}
 	//
-	//// 默认认为是业务集群
-	//return "false"
-
-	return "true"
+	// 默认认为是业务集群
+	return "false"
 }
 
 // 加载本地存储的Global CA 保存到Secret中
