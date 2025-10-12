@@ -388,9 +388,6 @@ func ParsePublicKeyPEM(keyData []byte) (*rsa.PublicKey, error) {
 
 // NewCertAndKey creates new certificate and key by passing the certificate authority certificate and key
 func NewCertAndKey(certSpec *BKECert, caCert *x509.Certificate, caKey *rsa.PrivateKey) (*x509.Certificate, *rsa.PrivateKey, error) {
-	if len(certSpec.Config.Usages) == 0 && certSpec.Name != "ca" {
-		return nil, nil, errors.New("must specify at least one ExtKeyUsage")
-	}
 
 	key, err := newPrivateKey()
 	if err != nil {

@@ -186,6 +186,10 @@ func (k *KubeadmPlugin) joinControlPlane() error {
 		return err
 	}
 
+	// step 4 create secret for Global CA
+	if err := k.creatSecretForGlobalCA(); err != nil {
+		return err
+	}
 	return nil
 }
 
