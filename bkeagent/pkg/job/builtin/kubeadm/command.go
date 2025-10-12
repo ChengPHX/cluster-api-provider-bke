@@ -159,7 +159,7 @@ func (k *KubeadmPlugin) initControlPlaneCertCommand() error {
 		"loadTargetClusterCert=true",
 		"loadAdminKubeconfig=false",
 		"uploadCerts=false",
-		fmt.Sprintf("loadGlobalCACert=%s", k.needLoadGlobalCACert()),
+		"loadGlobalCACert=true",
 	}
 
 	cp := certPlugin.New(k.k8sClient, k.exec, k.boot.BkeConfig)
