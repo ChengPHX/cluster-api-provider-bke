@@ -80,18 +80,24 @@ func GetDefaultCertList() Certificates {
 }
 
 // 从管理集群同步到下级集群的证书
-// 11 个证书，  without kubeconfig
+// 14 个证书，  without kubeconfig
 func GetTargetClusterCertList() Certificates {
 	return Certificates{
 		// CA
 		BKECertRootCA(),
 		BKECertEtcdCA(),
 		BKECertFrontProxyCA(),
+
 		// SA
 		BKECertServiceAccount(),
+
 		//certificates
 		BKECertAPIServer(),
 		BKECertKubeletClient(),
+		BKECertKubeControllerManager(),
+		BKECertKubeScheduler(),
+		BKECertAggregator(),
+
 		// Front Proxy certs
 		BKECertFrontProxyClient(),
 		// etcd certs
@@ -102,8 +108,31 @@ func GetTargetClusterCertList() Certificates {
 	}
 }
 
+func GetUserCustomCerts() Certificates {
+	return Certificates{
+		BKECertRootCA(),
+		BKECertAPIServer(),
+		BKECertKubeletClient(),
+
+		BKECertKubeControllerManager(),
+		BKECertKubeScheduler(),
+
+		// Front Proxy certs
+		BKECertFrontProxyCA(),
+		BKECertFrontProxyClient(),
+		BKECertAggregator(),
+
+		// etcd certs
+		BKECertEtcdCA(),
+		BKECertEtcdServer(),
+		BKECertEtcdPeer(),
+		BKECertEtcdHealthcheck(),
+		BKECertEtcdAPIClient(),
+	}
+}
+
 // 用于将上级集群的secret的证书进行存储到本地
-// 12个证书
+// 15个证书
 func GetClusterAPICertList() Certificates {
 	return Certificates{
 		// CA
@@ -120,6 +149,9 @@ func GetClusterAPICertList() Certificates {
 		// certificates
 		BKECertAPIServer(),
 		BKECertKubeletClient(),
+		BKECertKubeControllerManager(),
+		BKECertKubeScheduler(),
+		BKECertAggregator(),
 		// Front Proxy certs
 		BKECertFrontProxyClient(),
 		// etcd certs
@@ -507,29 +539,6 @@ func parseDuration(d string) time.Duration {
 		return 365 * 24 * time.Hour
 	}
 	return dur
-}
-
-func GetUserCustomCerts() Certificates {
-	return Certificates{
-		BKECertRootCA(),
-		BKECertAPIServer(),
-		BKECertKubeletClient(),
-
-		BKECertAggregator(),
-		BKECertKubeControllerManager(),
-		BKECertKubeScheduler(),
-
-		// Front Proxy certs
-		BKECertFrontProxyCA(),
-		BKECertFrontProxyClient(),
-
-		// etcd certs
-		BKECertEtcdCA(),
-		BKECertEtcdServer(),
-		BKECertEtcdPeer(),
-		BKECertEtcdHealthcheck(),
-		BKECertEtcdAPIClient(),
-	}
 }
 
 func BKECertKubeScheduler() *BKECert {
