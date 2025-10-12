@@ -120,7 +120,7 @@ func newSignedCert(certSpec *BKECert, key *rsa.PrivateKey, caCert *x509.Certific
 		keyUsage |= x509.KeyUsageCertSign
 	}
 
-	if certSpec.Name == "cluster-ca" {
+	if certSpec.Name == "ca" {
 		keyUsage |= x509.KeyUsageCRLSign
 	}
 
@@ -388,7 +388,7 @@ func ParsePublicKeyPEM(keyData []byte) (*rsa.PublicKey, error) {
 
 // NewCertAndKey creates new certificate and key by passing the certificate authority certificate and key
 func NewCertAndKey(certSpec *BKECert, caCert *x509.Certificate, caKey *rsa.PrivateKey) (*x509.Certificate, *rsa.PrivateKey, error) {
-	if len(certSpec.Config.Usages) == 0 {
+	if len(certSpec.Config.Usages) == 0 && certSpec.Name != "ca" {
 		return nil, nil, errors.New("must specify at least one ExtKeyUsage")
 	}
 
