@@ -174,6 +174,7 @@ func UploadBKECertToClusterAPI(c client.Client, certSpec *BKECert, namespace, cl
 	return nil
 }
 
+// SaveGlobalCAToSecret save local global ca to cluster secret
 func SaveGlobalCAToSecret(c client.Client, certSpec *BKECert) error {
 
 	crtFile, err := os.ReadFile(pathForCert(certSpec))
