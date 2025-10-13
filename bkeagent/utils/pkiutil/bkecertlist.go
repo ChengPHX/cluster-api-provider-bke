@@ -161,7 +161,10 @@ func GetClusterAPICertList() Certificates {
 // GetCertsWithoutCA returns all of the certificates except the CA certs.
 func GetCertsWithoutCA() Certificates {
 	return Certificates{
+		BKECertKubeControllerManager(),
+		BKECertKubeScheduler(),
 		BKECertAPIServer(),
+		BKECertAggregator(),
 		BKECertKubeletClient(),
 		// Front Proxy certs
 		BKECertFrontProxyClient(),
