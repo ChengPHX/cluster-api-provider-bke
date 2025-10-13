@@ -64,10 +64,13 @@ func (c *Certificates) Export(pkiDirPath string) []string {
 func GetDefaultCertList() Certificates {
 	return Certificates{
 		BKECertRootCA(),
+		BKECertKubeControllerManager(),
 		BKECertAPIServer(),
+		BKECertKubeScheduler(),
 		BKECertKubeletClient(),
 		// Front Proxy certs
 		BKECertFrontProxyCA(),
+		BKECertAggregator(),
 		BKECertFrontProxyClient(),
 		// etcd certs
 		BKECertEtcdCA(),
