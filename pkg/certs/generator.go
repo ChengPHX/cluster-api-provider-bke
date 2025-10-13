@@ -5,6 +5,7 @@ import (
 	"crypto/x509"
 	"fmt"
 	"reflect"
+
 	"strings"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/tools/clientcmd"
+	certutil "k8s.io/client-go/util/cert"
 	"sigs.k8s.io/cluster-api/util"
 	"sigs.k8s.io/cluster-api/util/kubeconfig"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -160,13 +162,9 @@ func (k *BKEKubernetesCertGenerator) NeedGenerate() (bool, error) {
 func (k *BKEKubernetesCertGenerator) prepareBkeCerts(isVerify bool) error {
 
 	if k.isUserCustomCA {
-
 		k.bkeCerts = pkiutil.GetUserCustomCerts()
 		k.SetCertsCAName()
-
 	} else {
-		// Get the list of certificates without the CA certificate if isVerify is true,
-		// otherwise get the default certificate list.
 		if isVerify {
 			k.bkeCerts = pkiutil.GetCertsWithoutCA()
 		} else {
@@ -188,32 +186,24 @@ func (k *BKEKubernetesCertGenerator) prepareBkeCerts(isVerify bool) error {
 	extraAltNames := k.getExtraAltNames()
 	var err error
 	for _, cert := range k.bkeCerts {
+		var altNames *certutil.AltNames
 		switch cert.BaseName {
 		case pkiutil.APIServerCertAndKeyBaseName:
-			altNames, err := pkiutil.GetAPIServerCertAltNamesFromBkeConfig(bkeConfig)
-			if err != nil {
-				return errors.Wrapf(err, "failed to get alt names from bke config")
-			}
-			cert.Config.AltNames.DNSNames = append(cert.Config.AltNames.DNSNames, altNames.DNSNames...)
-			cert.Config.AltNames.IPs = append(cert.Config.AltNames.IPs, altNames.IPs...)
-			err = pkiutil.AppendSANsToAltNames(&cert.Config.AltNames, extraAltNames, cert.BaseName)
+			altNames, err = pkiutil.GetAPIServerCertAltNamesFromBkeConfig(bkeConfig)
 		case pkiutil.EtcdServerCertAndKeyBaseName:
-			altnames, err := pkiutil.GetEtcdCertAltNamesFromBkeConfig(bkeConfig, true)
-			if err != nil {
-				return errors.Wrapf(err, "failed to get alt names from bke config")
-			}
-			cert.Config.AltNames.DNSNames = append(cert.Config.AltNames.DNSNames, altnames.DNSNames...)
-			cert.Config.AltNames.IPs = append(cert.Config.AltNames.IPs, altnames.IPs...)
-			err = pkiutil.AppendSANsToAltNames(&cert.Config.AltNames, extraAltNames, cert.BaseName)
+			altNames, err = pkiutil.GetEtcdCertAltNamesFromBkeConfig(bkeConfig, true)
 		case pkiutil.EtcdPeerCertAndKeyBaseName:
-			altnames, err := pkiutil.GetEtcdCertAltNamesFromBkeConfig(bkeConfig, false)
-			if err != nil {
-				return errors.Wrapf(err, "failed to get alt names from bke config")
-			}
-			cert.Config.AltNames.DNSNames = append(cert.Config.AltNames.DNSNames, altnames.DNSNames...)
-			cert.Config.AltNames.IPs = append(cert.Config.AltNames.IPs, altnames.IPs...)
-			err = pkiutil.AppendSANsToAltNames(&cert.Config.AltNames, extraAltNames, cert.BaseName)
+			altNames, err = pkiutil.GetEtcdCertAltNamesFromBkeConfig(bkeConfig, false)
+		default:
+			continue
 		}
+
+		if err != nil {
+			return errors.Wrapf(err, "failed to get alt names from bke config")
+		}
+		cert.Config.AltNames.DNSNames = append(cert.Config.AltNames.DNSNames, altNames.DNSNames...)
+		cert.Config.AltNames.IPs = append(cert.Config.AltNames.IPs, altNames.IPs...)
+		err = pkiutil.AppendSANsToAltNames(&cert.Config.AltNames, extraAltNames, cert.BaseName)
 		if err != nil {
 			return errors.Wrapf(err, "failed to append alt names to %q", cert.BaseName)
 		}
@@ -548,56 +538,6 @@ func IsHACluster(bkeCluster *bkev1beta1.BKECluster) bool {
 	}
 	return false
 }
-
-//func (k *BKEKubernetesCertGenerator) LoadGlobalCA() (map[string][]byte, error) {
-//
-//	bootstrapConfig, err := clientcmd.BuildConfigFromFlags("", constant.BootstrapKubeConfigDir)
-//	if err != nil {
-//		k.log.Errorf("failed to load bootstrap kubeconfig: %v", err)
-//		return nil, nil
-//	}
-//
-//	bootstrapClient, err := kubernetes.NewForConfig(bootstrapConfig)
-//	if err != nil {
-//		return nil, errors.Errorf("failed to create bootstrap client: %v", err)
-//	}
-//
-//	// 这里的namespace待确定
-//	secret, err := bootstrapClient.CoreV1().Secrets(GlobalCANamespace).Get(k.ctx, GlobalCASecretName, metav1.GetOptions{})
-//	if err != nil {
-//		if apierrors.IsNotFound(err) {
-//			return nil, errors.Errorf("global CA not found in bootstrap cluster (%s/%s), will use self-signed CA", k.certNamespace, GlobalCASecretName)
-//		}
-//		return nil, errors.Errorf("failed to get global CA from bootstrap cluster: %v", err)
-//	}
-//
-//	k.log.Infof("found global CA in bootstrap cluster (%s/%s), syncing to management cluster", k.certNamespace, GlobalCASecretName)
-//
-//	newSecret := &corev1.Secret{
-//		ObjectMeta: metav1.ObjectMeta{
-//			Name:      GlobalCASecretName,
-//			Namespace: k.certNamespace,
-//		},
-//		Type: corev1.SecretTypeTLS,
-//		Data: secret.Data,
-//	}
-//
-//	err = k.client.Create(k.ctx, newSecret)
-//	if err != nil {
-//		if apierrors.IsAlreadyExists(err) {
-//			k.log.Infof("global CA secret already exists in management cluster, updating it")
-//			err = k.client.Update(k.ctx, newSecret)
-//			if err != nil {
-//				return nil, errors.Errorf("failed to update global CA secret: %v", err)
-//			}
-//		} else {
-//			return nil, errors.Errorf("failed to create global CA secret: %v", err)
-//		}
-//	}
-//
-//	k.isUserCustomCA = true
-//	return secret.Data, nil
-//}
 
 func (k *BKEKubernetesCertGenerator) LoadGlobalCA() (map[string][]byte, error) {
 	// 尝试从管理集群或引导节点的 Secret 中获取用户提供的全局 CA
