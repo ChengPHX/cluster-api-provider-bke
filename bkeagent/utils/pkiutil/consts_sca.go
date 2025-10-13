@@ -35,9 +35,9 @@ const (
 
 	// ClusterCACertAndKeyBaseName defines cluster certificate authority base name
 	ClusterCACertAndKeyBaseName = "cluster-ca"
-	// CACertName defines certificate name
+	// ClusterCACertName defines certificate name
 	ClusterCACertName = "cluster-ca.crt"
-	// CAKeyName defines certificate name
+	// ClusterCAKeyName defines certificate name
 	ClusterCAKeyName = "cluster-ca.key"
 
 	// GlobalCACertAndKeyBaseName defines cluster certificate authority base name

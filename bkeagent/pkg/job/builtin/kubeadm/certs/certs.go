@@ -459,7 +459,9 @@ func (cp *CertPlugin) loadGlobalCACert() error {
 			log.Infof("global CA secret %s/%s not found in parent cluster, skipping", utils.GlobalCANamespace, utils.GlobalCASecretName)
 			return nil
 		}
-		return errors.Wrapf(err, "failed to get global CA secret %s/%s from parent cluster", utils.GlobalCANamespace, utils.GlobalCASecretName)
+		return errors.Wrapf(err,
+			"failed to get global CA secret %s/%s from parent cluster",
+			utils.GlobalCANamespace, utils.GlobalCASecretName)
 	}
 
 	// 验证 Secret 数据
@@ -477,7 +479,7 @@ func (cp *CertPlugin) loadGlobalCACert() error {
 	}
 
 	if len(crtBytes) == 0 || len(keyBytes) == 0 {
-		log.Warnf("global CA secret %s/%s has empty certificate or key data", utils.GlobalCANamespace, utils.GlobalCASecretName)
+		log.Warnf("global CA secret %s/%s has empty data", utils.GlobalCANamespace, utils.GlobalCASecretName)
 		return nil
 	}
 
