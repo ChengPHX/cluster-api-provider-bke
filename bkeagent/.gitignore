@@ -35,3 +35,5 @@ testbin/*
 /pkg/job/builtin/ha/tmp/
 .VSCodeCounter
 local/
+Dockerfile2
+Dockerfile1
