@@ -460,7 +460,7 @@ func (cp *CertPlugin) loadGlobalCACert() error {
 	)
 	if err != nil {
 		if apierrors.IsNotFound(err) {
-			log.Infof("global CA secret %s/%s not in parent cluster, skipping", utils.GlobalCANamespace, utils.GlobalCASecretName)
+			log.Infof("global CA secret %s/%s not in parent cluster", utils.GlobalCANamespace, utils.GlobalCASecretName)
 			return nil
 		}
 		return errors.Wrapf(err,

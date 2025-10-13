@@ -141,17 +141,19 @@ const (
 
 	// ControllerManagerUser defines the well-known user the controller-manager should be authenticated as
 	ControllerManagerUser = "system:kube-controller-manager"
-	//
+
+	// ControllerManagerCertAndKeyBaseName defines the controller manager base name
 	ControllerManagerCertAndKeyBaseName = "controller-manager"
 
 	// SchedulerUser defines the well-known user the scheduler should be authenticated as
 	SchedulerUser = "system:kube-scheduler"
 
+	// SchedulerCertAndKeyBaseName defines scheduler certificate and key base name
 	SchedulerCertAndKeyBaseName = "scheduler"
 
-	// AggregatorUser defines aggregator certificate and key base name
+	// AggregatorCommonName defines aggregator certificate and key base name
 	AggregatorCommonName = "system:kube-aggregator"
-	// AggregatorCertAndKeyBaseName
+	// AggregatorCertAndKeyBaseName defines aggregator certificate and key base name
 	AggregatorCertAndKeyBaseName = "aggregator"
 
 	// SystemPrivilegedGroup defines the well-known group for the apiservers. This group is also superuser by default
