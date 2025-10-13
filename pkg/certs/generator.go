@@ -8,11 +8,6 @@ import (
 	"strings"
 	"time"
 
-	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
-
 	"github.com/pkg/errors"
 	"go.uber.org/zap"
 	agentutils "gopkg.openfuyao.cn/bkeagent/utils"
@@ -27,6 +22,11 @@ import (
 	"sigs.k8s.io/cluster-api/util"
 	"sigs.k8s.io/cluster-api/util/kubeconfig"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
 )
 
 const (
@@ -37,7 +37,7 @@ const (
 	TLSCrtDataName = "tls.crt"
 	// GlobalCANamespace is the secret namespace for global-ca
 	GlobalCANamespace = "kube-system"
-	// GlobalCASecretName is the secretname for global-ca
+	// GlobalCASecretName is the secret name for global-ca
 	GlobalCASecretName = "global-ca"
 )
 
@@ -600,6 +600,7 @@ func (k *BKEKubernetesCertGenerator) SetCertsCAName() {
 			cert.BaseName == pkiutil.EtcdCACertAndKeyBaseName {
 			if k.isUserCustomCA {
 				k.bkeCerts[i].CAName = "global-ca"
+				k.bkeCerts[i].IsCA = true
 			}
 		}
 	}
