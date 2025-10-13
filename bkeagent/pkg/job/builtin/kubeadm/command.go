@@ -10,6 +10,10 @@ import (
 	"time"
 
 	"github.com/pkg/errors"
+	bkeinit "gopkg.openfuyao.cn/bkecommon/cluster/initialize"
+	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
+	bkevalidte "gopkg.openfuyao.cn/bkecommon/cluster/validation"
+	bkesource "gopkg.openfuyao.cn/bkecommon/source"
 	"k8s.io/client-go/tools/clientcmd"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -27,10 +31,6 @@ import (
 	"gopkg.openfuyao.cn/bkeagent/utils/log"
 	"gopkg.openfuyao.cn/bkeagent/utils/mfutil"
 	"gopkg.openfuyao.cn/bkeagent/utils/pkiutil"
-	bkeinit "gopkg.openfuyao.cn/bkecommon/cluster/initialize"
-	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
-	bkevalidte "gopkg.openfuyao.cn/bkecommon/cluster/validation"
-	bkesource "gopkg.openfuyao.cn/bkecommon/source"
 )
 
 const (
