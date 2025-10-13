@@ -9,13 +9,6 @@ import (
 var SupportPlatforms = []string{"centos", "kylin", "ubuntu"}
 
 const (
-	// OneYearDay defines the number of days in a year
-	OneYearDay = 365
-	// OneDayHour defines the hours of the day
-	OneDayHour = 24
-)
-
-const (
 	DefaultImageRepo     = "deploy.bocloud.k8s"
 	DefaultImageRepoPort = "40443"
 	DefaultImageSpace    = "kubernetes"
@@ -81,7 +74,9 @@ const (
 )
 
 const (
-	GlobalCANamespace  = "kube-system"
+	// GlobalCANamespace defines the secret namespace for global ca
+	GlobalCANamespace = "kube-system"
+	// GlobalCASecretName defines the secret name for global ca
 	GlobalCASecretName = "global-ca"
 )
 

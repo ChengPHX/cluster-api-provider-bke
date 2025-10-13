@@ -61,7 +61,6 @@ func (c *Certificates) Export(pkiDirPath string) []string {
 
 // GetDefaultCertList returns the default list of certificates that should be created.
 // without sa and kubeconfig
-// 10个证书
 func GetDefaultCertList() Certificates {
 	return Certificates{
 		BKECertRootCA(),
@@ -78,9 +77,6 @@ func GetDefaultCertList() Certificates {
 		BKECertEtcdAPIClient(),
 	}
 }
-
-// 从管理集群同步到下级集群的证书
-// 14 个证书，  without kubeconfig
 func GetTargetClusterCertList() Certificates {
 	return Certificates{
 		// CA
@@ -131,8 +127,6 @@ func GetUserCustomCerts() Certificates {
 	}
 }
 
-// 用于将上级集群的secret的证书进行存储到本地
-// 15个证书
 func GetClusterAPICertList() Certificates {
 	return Certificates{
 		// CA
@@ -164,7 +158,6 @@ func GetClusterAPICertList() Certificates {
 }
 
 // GetCertsWithoutCA returns all of the certificates except the CA certs.
-// bkeagent中用于上传到bke管理集群，已弃用，但保留；provider-bke有使用，用于创建证书
 func GetCertsWithoutCA() Certificates {
 	return Certificates{
 		BKECertAPIServer(),
@@ -214,7 +207,6 @@ func GetEtcdCerts() Certificates {
 	}
 }
 
-// if certParamMap["generateKubeConfig"] == "true"时候会用到
 func GetKubeConfigs() Certificates {
 	return Certificates{
 		BKEAdminKubeConfig(),
@@ -224,7 +216,6 @@ func GetKubeConfigs() Certificates {
 	}
 }
 
-// 用于创建client
 func BKEAdminKubeConfig() *BKECert {
 	return &BKECert{
 		Name:     "kubeconfig",
@@ -288,7 +279,6 @@ func BKESchedulerKubeConfig() *BKECert {
 	}
 }
 
-// 会被command下发用于创建sa
 func BKECertServiceAccount() *BKECert {
 	return &BKECert{
 		Name:     "sa",
@@ -297,13 +287,11 @@ func BKECertServiceAccount() *BKECert {
 	}
 }
 
-// 会被command下发用于创建kubeconfig
 func BKECertRootCA() *BKECert {
 	return &BKECert{
 		Name:     "ca",
 		LongName: "Root Certificate Authority",
 		BaseName: CACertAndKeyBaseName,
-		IsCA:     true,
 		Config: CertConfig{
 			Validity: CertificateValidity,
 			Config: certutil.Config{
@@ -364,9 +352,7 @@ func BKECertKubeletClient() *BKECert {
 func BKECertFrontProxyCA() *BKECert {
 	return &BKECert{
 		Name:     "proxy",
-		LongName: "FrontProxy CA to provision identities for front proxy",
 		BaseName: FrontProxyCACertAndKeyBaseName,
-		IsCA:     true,
 		Config: CertConfig{
 			Validity: CertificateValidity,
 			Config: certutil.Config{
@@ -396,9 +382,7 @@ func BKECertFrontProxyClient() *BKECert {
 func BKECertEtcdCA() *BKECert {
 	return &BKECert{
 		Name:     "etcd",
-		LongName: "Etcd CA to provision identities for etcd",
 		BaseName: EtcdCACertAndKeyBaseName,
-		IsCA:     true,
 		Config: CertConfig{
 			Validity: CertificateValidity,
 			Config: certutil.Config{
@@ -496,14 +480,7 @@ func BKECertEtcdAPIClient() *BKECert {
 	}
 }
 
-func parseDuration(d string) time.Duration {
-	dur, err := time.ParseDuration(d)
-	if err != nil {
-		return utils.OneYearDay * utils.OneDayHour * time.Hour
-	}
-	return dur
-}
-
+// BKECertKubeScheduler is the definition of the cert used by scheduler.
 func BKECertKubeScheduler() *BKECert {
 	return &BKECert{
 		Name:     "scheduler",
@@ -522,6 +499,7 @@ func BKECertKubeScheduler() *BKECert {
 	}
 }
 
+// BKECertKubeControllerManager is the definition of the cert used by controller-manager.
 func BKECertKubeControllerManager() *BKECert {
 	return &BKECert{
 		Name:     "controller-manager",
@@ -540,7 +518,7 @@ func BKECertKubeControllerManager() *BKECert {
 	}
 }
 
-// aggregator的证书应该就是front-proxy的
+// BKECertAggregator is the definition of the cert used by aggregator.
 func BKECertAggregator() *BKECert {
 	return &BKECert{
 		Name:     "aggregator",
