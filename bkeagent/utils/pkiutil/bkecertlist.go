@@ -104,6 +104,7 @@ func GetTargetClusterCertList() Certificates {
 	}
 }
 
+// GetUserCustomCerts get user custom certs
 func GetUserCustomCerts() Certificates {
 	return Certificates{
 		BKECertRootCA(),

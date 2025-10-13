@@ -453,10 +453,14 @@ func (cp *CertPlugin) loadGlobalCACert() error {
 
 	log.Debugf("loading global CA from parent cluster secret %s/%s", utils.GlobalCANamespace, utils.GlobalCASecretName)
 
-	err := cp.k8sClient.Get(context.Background(), client.ObjectKey{Namespace: utils.GlobalCANamespace, Name: utils.GlobalCASecretName}, globalCASecret)
+	err := cp.k8sClient.Get(
+		context.Background(),
+		client.ObjectKey{Namespace: utils.GlobalCANamespace, Name: utils.GlobalCASecretName},
+		globalCASecret,
+	)
 	if err != nil {
 		if apierrors.IsNotFound(err) {
-			log.Infof("global CA secret %s/%s not found in parent cluster, skipping", utils.GlobalCANamespace, utils.GlobalCASecretName)
+			log.Infof("global CA secret %s/%s not in parent cluster, skipping", utils.GlobalCANamespace, utils.GlobalCASecretName)
 			return nil
 		}
 		return errors.Wrapf(err,
