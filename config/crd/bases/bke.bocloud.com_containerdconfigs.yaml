@@ -165,6 +165,27 @@ spec:
                     description: Configs defines registry-specific configurations
                     type: object
                 type: object
+              script:
+                description: Script defines shell script execution configuration
+                properties:
+                  args:
+                    description: Args specifies arguments to pass to the script
+                    items:
+                      type: string
+                    type: array
+                  content:
+                    description: Content contains the shell script content to execute
+                    type: string
+                  interpreter:
+                    default: /bin/bash
+                    description: Interpreter specifies the shell interpreter to use
+                    type: string
+                  path:
+                    description: |-
+                      Path specifies the path to a shell script file
+                      If both Content and Path are provided, Content takes precedence
+                    type: string
+                type: object
               service:
                 description: Service contains systemd service drop-in configuration
                 properties:

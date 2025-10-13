@@ -67,6 +67,10 @@ type ContainerdConfigSpec struct {
 	// Registry contains containerd v2.1+ registry configuration
 	// +optional
 	Registry *RegistryConfig `json:"registry,omitempty"`
+
+	// Script defines shell script execution configuration
+	// +optional
+	Script *ScriptConfig `json:"script,omitempty"`
 }
 
 // ServiceConfig defines systemd service configuration
@@ -287,6 +291,27 @@ type TLSConfig struct {
 	// KeyFile path to client private key
 	// +optional
 	KeyFile string `json:"keyFile,omitempty"`
+}
+
+// ScriptConfig defines shell script execution configuration
+type ScriptConfig struct {
+	// Content contains the shell script content to execute
+	// +optional
+	Content string `json:"content,omitempty"`
+
+	// Path specifies the path to a shell script file
+	// If both Content and Path are provided, Content takes precedence
+	// +optional
+	Path string `json:"path,omitempty"`
+
+	// Args specifies arguments to pass to the script
+	// +optional
+	Args []string `json:"args,omitempty"`
+
+	// Interpreter specifies the shell interpreter to use
+	// +optional
+	// +kubebuilder:default="/bin/bash"
+	Interpreter string `json:"interpreter,omitempty"`
 }
 
 func init() {
