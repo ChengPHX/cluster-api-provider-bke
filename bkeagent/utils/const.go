@@ -9,6 +9,11 @@ import (
 var SupportPlatforms = []string{"centos", "kylin", "ubuntu"}
 
 const (
+	OneYearDay = 365
+	OneDayHour = 24
+)
+
+const (
 	DefaultImageRepo     = "deploy.bocloud.k8s"
 	DefaultImageRepoPort = "40443"
 	DefaultImageSpace    = "kubernetes"

@@ -2,7 +2,6 @@ package kubeadm
 
 import (
 	"fmt"
-	"gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/plugin"
 	"net"
 	"os"
 	"path/filepath"
@@ -21,6 +20,7 @@ import (
 	envPlugin "gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/kubeadm/env"
 	kubeletPlugin "gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/kubeadm/kubelet"
 	manifestsPlugin "gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/kubeadm/manifests"
+	"gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/plugin"
 	"gopkg.openfuyao.cn/bkeagent/utils"
 	"gopkg.openfuyao.cn/bkeagent/utils/clientutil"
 	"gopkg.openfuyao.cn/bkeagent/utils/etcd"
