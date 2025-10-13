@@ -92,10 +92,10 @@ func GetTargetClusterCertList() Certificates {
 		BKECertServiceAccount(),
 
 		//certificates
+		BKECertKubeScheduler(),
 		BKECertAPIServer(),
 		BKECertKubeletClient(),
 		BKECertKubeControllerManager(),
-		BKECertKubeScheduler(),
 		BKECertAggregator(),
 
 		// Front Proxy certs
@@ -147,11 +147,12 @@ func GetClusterAPICertList() Certificates {
 		BKEAdminKubeConfig(),
 
 		// certificates
+		BKECertAggregator(),
 		BKECertAPIServer(),
 		BKECertKubeletClient(),
 		BKECertKubeControllerManager(),
 		BKECertKubeScheduler(),
-		BKECertAggregator(),
+
 		// Front Proxy certs
 		BKECertFrontProxyClient(),
 		// etcd certs
