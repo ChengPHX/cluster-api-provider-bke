@@ -14,6 +14,7 @@ import (
 	agentutils "gopkg.openfuyao.cn/bkeagent/utils"
 	"gopkg.openfuyao.cn/bkeagent/utils/pkiutil"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -24,7 +25,6 @@ import (
 	"sigs.k8s.io/cluster-api/util/kubeconfig"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
@@ -35,8 +35,10 @@ const (
 	TLSKeyDataName = "tls.key"
 
 	// TLSCrtDataName is the key used to store a TLS certificate in the secret's data field.
-	TLSCrtDataName     = "tls.crt"
-	GlobalCANamespace  = "kube-system"
+	TLSCrtDataName = "tls.crt"
+	// GlobalCANamespace is the secret namespace for global-ca
+	GlobalCANamespace = "kube-system"
+	// GlobalCASecretName is the secretname for global-ca
 	GlobalCASecretName = "global-ca"
 )
 
@@ -539,6 +541,7 @@ func IsHACluster(bkeCluster *bkev1beta1.BKECluster) bool {
 	return false
 }
 
+// LoadGlobalCA load global CA certs and key from secret
 func (k *BKEKubernetesCertGenerator) LoadGlobalCA() (map[string][]byte, error) {
 	// 尝试从管理集群或引导节点的 Secret 中获取用户提供的全局 CA
 	secret := &corev1.Secret{}
@@ -562,37 +565,40 @@ func (k *BKEKubernetesCertGenerator) LoadGlobalCA() (map[string][]byte, error) {
 	keyBytes, hasKey := secret.Data[TLSKeyDataName]
 
 	if !hasCert || !hasKey {
-		k.log.Warnf("global CA secret %s/%s missing certificate or key data, will use self-signed CA", GlobalCANamespace, GlobalCASecretName)
+		k.log.Warnf("global CA secret %s/%s missing data, will use self-signed CA", GlobalCANamespace, GlobalCASecretName)
 		return nil, nil
 	}
 
 	if len(crtBytes) == 0 || len(keyBytes) == 0 {
-		k.log.Warnf("global CA secret %s/%s has empty certificate or key data, will use self-signed CA", GlobalCANamespace, GlobalCASecretName)
+		k.log.Warnf("global CA secret %s/%s has empty data, will use self-signed CA", GlobalCANamespace, GlobalCASecretName)
 		return nil, nil
 	}
 
 	// 验证证书格式是否正确
 	_, err = pkiutil.ParseCertsPEM(crtBytes)
 	if err != nil {
-		k.log.Warnf("global CA secret %s/%s has invalid certificate format: %v, will use self-signed CA", GlobalCANamespace, GlobalCASecretName, err)
+		k.log.Warnf("global CA secret %s/%s has invalid certificate format: %v", GlobalCANamespace, GlobalCASecretName, err)
 		return nil, nil
 	}
 
 	_, err = pkiutil.ParsePrivateKeyPEM(keyBytes)
 	if err != nil {
-		k.log.Warnf("global CA secret %s/%s has invalid private key format: %v, will use self-signed CA", GlobalCANamespace, GlobalCASecretName, err)
+		k.log.Warnf("global CA secret %s/%s has invalid private key format: %v", GlobalCANamespace, GlobalCASecretName, err)
 		return nil, nil
 	}
 
-	k.log.Infof("found valid global CA in secret %s/%s, will use it to sign cluster certificates", GlobalCANamespace, GlobalCASecretName)
+	k.log.Infof("found valid global CA in secret %s/%s", GlobalCANamespace, GlobalCASecretName)
 	k.isUserCustomCA = true
 
 	return secret.Data, nil
 }
 
+// SetCertsCAName set the CAName for the certs which are not self-signing
 func (k *BKEKubernetesCertGenerator) SetCertsCAName() {
 	for i, cert := range k.bkeCerts {
-		if cert.BaseName == pkiutil.CACertAndKeyBaseName || cert.BaseName == pkiutil.FrontProxyCACertAndKeyBaseName || cert.BaseName == pkiutil.EtcdCACertAndKeyBaseName {
+		if cert.BaseName == pkiutil.CACertAndKeyBaseName ||
+			cert.BaseName == pkiutil.FrontProxyCACertAndKeyBaseName ||
+			cert.BaseName == pkiutil.EtcdCACertAndKeyBaseName {
 			if k.isUserCustomCA {
 				k.bkeCerts[i].CAName = "global-ca"
 			}
