@@ -629,6 +629,19 @@ func generateProviderID(clusterName, hostIP string) string {
 // needLoadGlobalCACert 判断是否为管理集群来决定是否获取global CA
 func (k *KubeadmPlugin) needLoadGlobalCACert() {
 
+	globalCACert := &pkiutil.BKECert{
+		Name:     "global-ca",
+		BaseName: pkiutil.GlobalCACertAndKeyBaseName,
+		IsCA:     true,
+		Config:   pkiutil.CertConfig{},
+	}
+
+	// 检查本地全局 CA 证书文件是否存在
+	if err := pkiutil.CertExists(globalCACert); err != nil {
+		log.Warnf("global CA certificate not found in local filesystem")
+		return
+	}
+
 	if len(k.boot.BkeConfig.Addons) > 0 {
 		for _, addon := range k.boot.BkeConfig.Addons {
 			if addon.Name == "cluster-api" {
