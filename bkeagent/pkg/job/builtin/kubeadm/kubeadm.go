@@ -44,6 +44,7 @@ type KubeadmPlugin struct {
 	clusterName          string
 	controlPlaneEndpoint string
 	GableNameSpace       string
+	needGlobalCA         bool
 }
 
 func New(exec exec.Executor, c client.Client) plugin.Plugin {
@@ -161,9 +162,12 @@ func (k *KubeadmPlugin) initControlPlane() error {
 	}
 
 	// step 5 create secret for Global CA
-	if err := k.creatSecretForGlobalCA(); err != nil {
-		return err
+	if k.needGlobalCA {
+		if err := k.creatSecretForGlobalCA(); err != nil {
+			return err
+		}
 	}
+
 	return nil
 }
 
@@ -187,8 +191,10 @@ func (k *KubeadmPlugin) joinControlPlane() error {
 	}
 
 	// step 4 create secret for Global CA
-	if err := k.creatSecretForGlobalCA(); err != nil {
-		return err
+	if k.needGlobalCA {
+		if err := k.creatSecretForGlobalCA(); err != nil {
+			return err
+		}
 	}
 	return nil
 }
