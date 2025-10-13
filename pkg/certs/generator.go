@@ -87,7 +87,7 @@ func (k *BKEKubernetesCertGenerator) LookUpOrGenerate() error {
 	// 不管对于引导节点还是管理集群，直接加载对应的global-ca
 	globalCASecret, err := k.LoadGlobalCA()
 	if err != nil {
-		return err
+		k.log.Warnf("User don't upload global CA: %v", err)
 	}
 
 	// 如果找到了用户提供的全局 CA，则使用它；否则使用自签名 CA
