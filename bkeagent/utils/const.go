@@ -9,7 +9,9 @@ import (
 var SupportPlatforms = []string{"centos", "kylin", "ubuntu"}
 
 const (
+	// OneYearDay defines the number of days in a year
 	OneYearDay = 365
+	// OneDayHour defines the hours of the day
 	OneDayHour = 24
 )
 
