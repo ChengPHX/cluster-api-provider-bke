@@ -186,7 +186,7 @@ func (k *BKEKubernetesCertGenerator) prepareBkeCerts(isVerify bool) error {
 	extraAltNames := k.getExtraAltNames()
 	var err error
 	for _, cert := range k.bkeCerts {
-		var altNames *certutil.AltNames
+		altNames := &certutil.AltNames{}
 		switch cert.BaseName {
 		case pkiutil.APIServerCertAndKeyBaseName:
 			altNames, err = pkiutil.GetAPIServerCertAltNamesFromBkeConfig(bkeConfig)

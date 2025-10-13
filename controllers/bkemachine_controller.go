@@ -402,7 +402,6 @@ func (r *BKEMachineReconciler) SetupWithManager(mgr ctrl.Manager, options contro
 	r.mux = sync.Mutex{}
 
 	clusterToBKEMachines, err := util.ClusterToObjectsMapper(mgr.GetClient(), &bkev1beta1.BKEMachineList{}, mgr.GetScheme())
-
 	if err != nil {
 		return err
 	}

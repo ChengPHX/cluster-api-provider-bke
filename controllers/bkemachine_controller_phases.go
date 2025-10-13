@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"sigs.k8s.io/cluster-api/util/version"
 	"strings"
 	"time"
 
@@ -25,6 +24,7 @@ import (
 	"sigs.k8s.io/cluster-api/util"
 	"sigs.k8s.io/cluster-api/util/conditions"
 	"sigs.k8s.io/cluster-api/util/patch"
+	"sigs.k8s.io/cluster-api/util/version"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
