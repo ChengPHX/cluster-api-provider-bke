@@ -3,7 +3,6 @@ package certs
 import (
 	"context"
 	"fmt"
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"os"
 	"strconv"
 	"strings"
@@ -13,6 +12,7 @@ import (
 	bkeinit "gopkg.openfuyao.cn/bkecommon/cluster/initialize"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"gopkg.openfuyao.cn/bkeagent/pkg/executor/exec"

@@ -44,7 +44,6 @@ type KubeadmPlugin struct {
 	clusterName          string
 	controlPlaneEndpoint string
 	GableNameSpace       string
-	isBKEManagerCluster  bool
 }
 
 func New(exec exec.Executor, c client.Client) plugin.Plugin {
@@ -162,7 +161,7 @@ func (k *KubeadmPlugin) initControlPlane() error {
 	}
 
 	// step 5 create secret for Global CA
-	if k.isBKEManagerCluster {
+	if k.isManagerCluster() {
 		if err := k.creatSecretForGlobalCA(); err != nil {
 			log.Warnf("No global CA need to load in secret: %v", err)
 		}
@@ -191,7 +190,7 @@ func (k *KubeadmPlugin) joinControlPlane() error {
 	}
 
 	// step 4 create secret for Global CA
-	if k.isBKEManagerCluster {
+	if k.isManagerCluster() {
 		if err := k.creatSecretForGlobalCA(); err != nil {
 			log.Warnf("No global CA need to load in secret: %v", err)
 		}

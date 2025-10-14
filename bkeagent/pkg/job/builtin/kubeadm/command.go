@@ -1,7 +1,6 @@
 package kubeadm
 
 import (
-	"context"
 	"fmt"
 	"net"
 	"os"
@@ -15,8 +14,6 @@ import (
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	bkevalidte "gopkg.openfuyao.cn/bkecommon/cluster/validation"
 	bkesource "gopkg.openfuyao.cn/bkecommon/source"
-	corev1 "k8s.io/api/core/v1"
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/client-go/tools/clientcmd"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -149,7 +146,7 @@ func (k *KubeadmPlugin) installKubectlCommand() error {
 // initControlPlaneCertCommand used to download target cluster all certificates
 // and generate kubeconfig for local kubelet
 func (k *KubeadmPlugin) initControlPlaneCertCommand() error {
-	k.isManagerCluster()
+
 	command := []string{
 		certPlugin.Name,
 		fmt.Sprintf("clusterName=%s", k.clusterName),
@@ -162,7 +159,7 @@ func (k *KubeadmPlugin) initControlPlaneCertCommand() error {
 		"loadTargetClusterCert=true",
 		"loadAdminKubeconfig=false",
 		"uploadCerts=false",
-		fmt.Sprintf("isManagerCluster=%v", k.isBKEManagerCluster),
+		fmt.Sprintf("isManagerCluster=%v", k.isManagerCluster()),
 	}
 
 	cp := certPlugin.New(k.k8sClient, k.exec, k.boot.BkeConfig)
@@ -314,7 +311,7 @@ func (k *KubeadmPlugin) joinControlPlaneCertCommand() error {
 		"loadTargetClusterCert=true",
 		"loadAdminKubeconfig=false",
 		"uploadCerts=false",
-		fmt.Sprintf("isManagerCluster=%v", k.isBKEManagerCluster),
+		fmt.Sprintf("isManagerCluster=%v", k.isManagerCluster()),
 	}
 	cp := certPlugin.New(k.k8sClient, k.exec, k.boot.BkeConfig)
 	if _, err := cp.Execute(command); err != nil {
@@ -634,9 +631,7 @@ func (k *KubeadmPlugin) isManagerCluster() bool {
 	if len(k.boot.BkeConfig.Addons) > 0 {
 		for _, addon := range k.boot.BkeConfig.Addons {
 			if addon.Name == "cluster-api" {
-				if isManage, ok := addon.Param["manage"]; ok && isManage == "true" {
-					return true
-				}
+				return addon.Param["manage"] == "true"
 			}
 		}
 	}
@@ -680,71 +675,5 @@ func (k *KubeadmPlugin) creatSecretForGlobalCA() error {
 	}
 
 	log.Infof("Successfully uploaded global CA to cluster secret %s/%s", utils.GlobalCANamespace, utils.GlobalCASecretName)
-	return nil
-}
-
-// loadGlobalCACert 从上级集群加载全局 CA 并保存到本地文件系统
-func (k *KubeadmPlugin) loadGlobalCACert() error {
-
-	// 从上级集群获取全局 CA
-	globalCASecret := &corev1.Secret{}
-
-	log.Debugf("loading global CA from parent cluster secret %s/%s", utils.GlobalCANamespace, utils.GlobalCASecretName)
-
-	err := k.k8sClient.Get(
-		context.Background(),
-		client.ObjectKey{Namespace: utils.GlobalCANamespace, Name: utils.GlobalCASecretName},
-		globalCASecret,
-	)
-	if err != nil {
-		if apierrors.IsNotFound(err) {
-			log.Infof("global CA secret %s/%s not in parent cluster", utils.GlobalCANamespace, utils.GlobalCASecretName)
-			return nil
-		}
-		return errors.Wrapf(err,
-			"failed to get global CA secret %s/%s from parent cluster",
-			utils.GlobalCANamespace, utils.GlobalCASecretName)
-	}
-
-	// 验证 Secret 数据
-	if globalCASecret.Data == nil {
-		log.Warnf("global CA secret %s/%s has no data", utils.GlobalCANamespace, utils.GlobalCASecretName)
-		return nil
-	}
-
-	crtBytes, hasCert := globalCASecret.Data[pkiutil.TLSCrtDataName]
-	keyBytes, hasKey := globalCASecret.Data[pkiutil.TLSKeyDataName]
-
-	if !hasCert || !hasKey {
-		log.Warnf("global CA secret %s/%s missing certificate or key data", utils.GlobalCANamespace, utils.GlobalCASecretName)
-		return nil
-	}
-
-	if len(crtBytes) == 0 || len(keyBytes) == 0 {
-		log.Warnf("global CA secret %s/%s has empty data", utils.GlobalCANamespace, utils.GlobalCASecretName)
-		return nil
-	}
-
-	certs, err := pkiutil.ParseCertsPEM(crtBytes)
-	if err != nil {
-		return err
-	}
-
-	key, err := pkiutil.ParsePrivateKeyPEM(keyBytes)
-	if err != nil {
-		return err
-	}
-
-	globalCACert := &pkiutil.BKECert{
-		Name:     "global-ca",
-		BaseName: pkiutil.GlobalCACertAndKeyBaseName,
-		IsCA:     true,
-		Config:   pkiutil.CertConfig{},
-	}
-
-	err = pkiutil.WriteCertAndKey(globalCACert, certs[0], key)
-	if err != nil {
-		return err
-	}
 	return nil
 }
