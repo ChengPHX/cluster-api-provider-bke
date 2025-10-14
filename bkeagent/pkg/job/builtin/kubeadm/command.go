@@ -149,7 +149,6 @@ func (k *KubeadmPlugin) installKubectlCommand() error {
 // initControlPlaneCertCommand used to download target cluster all certificates
 // and generate kubeconfig for local kubelet
 func (k *KubeadmPlugin) initControlPlaneCertCommand() error {
-	k.needLoadGlobalCACert()
 	command := []string{
 		certPlugin.Name,
 		fmt.Sprintf("clusterName=%s", k.clusterName),
@@ -162,6 +161,7 @@ func (k *KubeadmPlugin) initControlPlaneCertCommand() error {
 		"loadTargetClusterCert=true",
 		"loadAdminKubeconfig=false",
 		"uploadCerts=false",
+		fmt.Sprintf("isManagerCluster=%v", k.isBKEManagerCluster),
 	}
 
 	cp := certPlugin.New(k.k8sClient, k.exec, k.boot.BkeConfig)
@@ -313,6 +313,7 @@ func (k *KubeadmPlugin) joinControlPlaneCertCommand() error {
 		"loadTargetClusterCert=true",
 		"loadAdminKubeconfig=false",
 		"uploadCerts=false",
+		fmt.Sprintf("isManagerCluster=%v", k.isBKEManagerCluster),
 	}
 	cp := certPlugin.New(k.k8sClient, k.exec, k.boot.BkeConfig)
 	if _, err := cp.Execute(command); err != nil {
@@ -627,27 +628,16 @@ func generateProviderID(clusterName, hostIP string) string {
 	return fmt.Sprintf("bke://%s/%s", clusterName, utils.B64Encode(hostIP))
 }
 
-// needLoadGlobalCACert determine whether it is a management cluster to determine whether to obtain global CA
-func (k *KubeadmPlugin) needLoadGlobalCACert() {
-	if err := k.loadGlobalCACert; err != nil {
-		log.Warnf("global CA certificate not found in parent secret")
-		return
-	}
-	log.Info("Global CA certificate found in parent secret")
-
-	if k.isClusterManager() {
-		k.needGlobalCA = true
-		log.Info("The cluster is manager")
-	}
-}
-
-// isClusterManager determine whether it is a management cluster
-func (k *KubeadmPlugin) isClusterManager() bool {
-	for _, addon := range k.boot.BkeConfig.Addons {
-		if addon.Name != "cluster-api" {
-			continue
+// isManagerCluster determine whether it is a management cluster
+func (k *KubeadmPlugin) isManagerBKECluster() bool {
+	if len(k.boot.BkeConfig.Addons) > 0 {
+		for _, addon := range k.boot.BkeConfig.Addons {
+			if addon.Name == "cluster-api" {
+				if isManage, ok := addon.Param["manage"]; ok && isManage == "true" {
+					return true
+				}
+			}
 		}
-		return addon.Param["manage"] == "true"
 	}
 	return false
 }
