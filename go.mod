@@ -21,7 +21,7 @@ require (
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1
 	gopkg.in/yaml.v3 v3.0.1
 	gopkg.openfuyao.cn/bkeagent v0.0.3
-	gopkg.openfuyao.cn/bkecommon v0.0.16
+	gopkg.openfuyao.cn/bkecommon v0.0.17
 	gotest.tools/v3 v3.4.0
 	k8s.io/api v0.28.4
 	k8s.io/apiextensions-apiserver v0.28.4
