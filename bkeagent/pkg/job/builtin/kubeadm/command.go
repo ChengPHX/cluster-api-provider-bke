@@ -149,6 +149,7 @@ func (k *KubeadmPlugin) installKubectlCommand() error {
 // initControlPlaneCertCommand used to download target cluster all certificates
 // and generate kubeconfig for local kubelet
 func (k *KubeadmPlugin) initControlPlaneCertCommand() error {
+	k.isManagerCluster()
 	command := []string{
 		certPlugin.Name,
 		fmt.Sprintf("clusterName=%s", k.clusterName),
@@ -629,7 +630,7 @@ func generateProviderID(clusterName, hostIP string) string {
 }
 
 // isManagerCluster determine whether it is a management cluster
-func (k *KubeadmPlugin) isManagerBKECluster() bool {
+func (k *KubeadmPlugin) isManagerCluster() bool {
 	if len(k.boot.BkeConfig.Addons) > 0 {
 		for _, addon := range k.boot.BkeConfig.Addons {
 			if addon.Name == "cluster-api" {
