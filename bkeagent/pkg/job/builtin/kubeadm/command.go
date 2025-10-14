@@ -3,8 +3,6 @@ package kubeadm
 import (
 	"context"
 	"fmt"
-	corev1 "k8s.io/api/core/v1"
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"net"
 	"os"
 	"path/filepath"
@@ -17,6 +15,8 @@ import (
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	bkevalidte "gopkg.openfuyao.cn/bkecommon/cluster/validation"
 	bkesource "gopkg.openfuyao.cn/bkecommon/source"
+	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/client-go/tools/clientcmd"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -627,26 +627,29 @@ func generateProviderID(clusterName, hostIP string) string {
 	return fmt.Sprintf("bke://%s/%s", clusterName, utils.B64Encode(hostIP))
 }
 
-// needLoadGlobalCACert 判断是否为管理集群来决定是否获取global CA
+// needLoadGlobalCACert determine whether it is a management cluster to determine whether to obtain global CA
 func (k *KubeadmPlugin) needLoadGlobalCACert() {
-
 	if err := k.loadGlobalCACert; err != nil {
 		log.Warnf("global CA certificate not found in parent secret")
 		return
 	}
 	log.Info("Global CA certificate found in parent secret")
 
-	if len(k.boot.BkeConfig.Addons) > 0 {
-		for _, addon := range k.boot.BkeConfig.Addons {
-			if addon.Name == "cluster-api" {
-				if isManage, ok := addon.Param["manage"]; ok && isManage == "true" {
-					k.needGlobalCA = true
-					log.Info("The cluster is manager")
-				}
-			}
-		}
+	if k.isClusterManager() {
+		k.needGlobalCA = true
+		log.Info("The cluster is manager")
 	}
+}
 
+// isClusterManager determine whether it is a management cluster
+func (k *KubeadmPlugin) isClusterManager() bool {
+	for _, addon := range k.boot.BkeConfig.Addons {
+		if addon.Name != "cluster-api" {
+			continue
+		}
+		return addon.Param["manage"] == "true"
+	}
+	return false
 }
 
 // 加载本地存储的Global CA 保存到Secret中
