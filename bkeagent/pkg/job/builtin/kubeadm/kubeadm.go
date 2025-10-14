@@ -161,7 +161,7 @@ func (k *KubeadmPlugin) initControlPlane() error {
 	}
 
 	// step 5 create secret for Global CA
-	if k.isManagerCluster() {
+	if k.isManager {
 		if err := k.creatSecretForGlobalCA(); err != nil {
 			log.Warnf("No global CA need to load in secret: %v", err)
 		}
