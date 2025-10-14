@@ -1,7 +1,6 @@
 package etcd
 
 import (
-	"gopkg.openfuyao.cn/bkeagent/utils/clientutil"
 	"gopkg.openfuyao.cn/bkeagent/utils/pkiutil"
 	"path/filepath"
 	"testing"

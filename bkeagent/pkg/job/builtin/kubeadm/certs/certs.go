@@ -12,6 +12,7 @@ import (
 	bkeinit "gopkg.openfuyao.cn/bkecommon/cluster/initialize"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"gopkg.openfuyao.cn/bkeagent/pkg/executor/exec"
@@ -148,6 +149,13 @@ func (cp *CertPlugin) Param() map[string]plugin.PluginParam {
 			Default:     "",
 			Description: "bke cluster namespace,which is used to load cert secret",
 		},
+		"isManagerCluster": {
+			Key:         "isManagerCluster",
+			Value:       "true,false",
+			Required:    false,
+			Default:     "false",
+			Description: "whether the BKECluster is manager",
+		},
 	}
 }
 
@@ -216,6 +224,15 @@ func (cp *CertPlugin) Execute(commands []string) ([]string, error) {
 			cp.copyAdminKubeConfig(cp.currentNode.Username)
 		} else {
 			cp.copyAdminKubeConfig("root")
+		}
+	}
+
+	// 如果是管理集群，需要从上级集群获取全局 CA 并保存到本地文件系统
+	if certParamMap["isManagerCluster"] == "true" {
+		log.Infof("detected management cluster, loading global CA from parent cluster")
+		if err := cp.loadGlobalCACert(); err != nil {
+			// 这里不返回错误，如果用户不传入global-ca，走自签证书逻辑，则不需要这一步
+			log.Warnf("No global CA from parent cluster api: %v", err)
 		}
 	}
 
@@ -464,4 +481,69 @@ func (cp *CertPlugin) copyAdminKubeConfig(user string) {
 	if err != nil {
 		log.Warnf("(ignore) failed to cp /etc/kubernetes/admin.conf, output: %s, error: %v", out, err)
 	}
+}
+
+// loadGlobalCACert 从上级集群加载全局 CA 并保存到本地文件系统
+func (cp *CertPlugin) loadGlobalCACert() error {
+	// 从上级集群获取全局 CA
+	globalCASecret := &corev1.Secret{}
+
+	log.Debugf("loading global CA from parent cluster secret %s/%s", utils.GlobalCANamespace, utils.GlobalCASecretName)
+
+	err := cp.k8sClient.Get(
+		context.Background(),
+		client.ObjectKey{Namespace: utils.GlobalCANamespace, Name: utils.GlobalCASecretName},
+		globalCASecret,
+	)
+	if err != nil {
+		if apierrors.IsNotFound(err) {
+			log.Infof("global CA secret %s/%s not in parent cluster", utils.GlobalCANamespace, utils.GlobalCASecretName)
+			return nil
+		}
+		return errors.Wrapf(err,
+			"failed to get global CA secret %s/%s from parent cluster",
+			utils.GlobalCANamespace, utils.GlobalCASecretName)
+	}
+
+	// 验证 Secret 数据
+	if globalCASecret.Data == nil {
+		log.Warnf("global CA secret %s/%s has no data", utils.GlobalCANamespace, utils.GlobalCASecretName)
+		return nil
+	}
+
+	crtBytes, hasCert := globalCASecret.Data[pkiutil.TLSCrtDataName]
+	keyBytes, hasKey := globalCASecret.Data[pkiutil.TLSKeyDataName]
+
+	if !hasCert || !hasKey {
+		log.Warnf("global CA secret %s/%s missing certificate or key data", utils.GlobalCANamespace, utils.GlobalCASecretName)
+		return nil
+	}
+
+	if len(crtBytes) == 0 || len(keyBytes) == 0 {
+		log.Warnf("global CA secret %s/%s has empty data", utils.GlobalCANamespace, utils.GlobalCASecretName)
+		return nil
+	}
+
+	certs, err := pkiutil.ParseCertsPEM(crtBytes)
+	if err != nil {
+		return err
+	}
+
+	key, err := pkiutil.ParsePrivateKeyPEM(keyBytes)
+	if err != nil {
+		return err
+	}
+
+	globalCACert := &pkiutil.BKECert{
+		Name:     "global-ca",
+		BaseName: pkiutil.GlobalCACertAndKeyBaseName,
+		IsCA:     true,
+		Config:   pkiutil.CertConfig{},
+	}
+
+	err = pkiutil.WriteCertAndKey(globalCACert, certs[0], key)
+	if err != nil {
+		return err
+	}
+	return nil
 }

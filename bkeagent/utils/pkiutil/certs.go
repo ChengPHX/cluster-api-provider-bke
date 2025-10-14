@@ -35,7 +35,7 @@ func GenerateCACert(certSpec *BKECert) error {
 		return err
 	}
 	log.Infof("generate CA cert and key for %q", certSpec.Name)
-	if err := writeCertAndKey(certSpec, caCert, caKey); err != nil {
+	if err := WriteCertAndKey(certSpec, caCert, caKey); err != nil {
 		return err
 	}
 	return nil
@@ -72,7 +72,7 @@ func GenerateCertWithCA(certSpec *BKECert, caCertSpec *BKECert) error {
 		return err
 	}
 	log.Infof("generate cert and key for %q", certSpec.Name)
-	if err := writeCertAndKey(certSpec, cert, key); err != nil {
+	if err := WriteCertAndKey(certSpec, cert, key); err != nil {
 		return err
 	}
 
@@ -109,19 +109,29 @@ func newPrivateKey() (*rsa.PrivateKey, error) {
 }
 
 // newSignedCert creates a new signed certificate using the given CA certificate and key
-func newSignedCert(certSpec *BKECert, key *rsa.PrivateKey, caCert *x509.Certificate, caKey *rsa.PrivateKey, isCA bool) (*x509.Certificate, error) {
+func newSignedCert(certSpec *BKECert, key *rsa.PrivateKey, caCert *x509.Certificate, caKey *rsa.PrivateKey) (*x509.Certificate, error) {
 	serial, err := rand.Int(rand.Reader, new(big.Int).SetInt64(math.MaxInt64))
 	if err != nil {
 		return nil, err
 	}
 	keyUsage := x509.KeyUsageKeyEncipherment | x509.KeyUsageDigitalSignature
-	if isCA {
+
+	if certSpec.IsCA {
 		keyUsage |= x509.KeyUsageCertSign
 	}
+
+	if certSpec.Name == "ca" {
+		keyUsage |= x509.KeyUsageCRLSign
+	}
+
 	certTmpl := x509.Certificate{
 		Subject: pkix.Name{
-			CommonName:   certSpec.Config.CommonName,
-			Organization: certSpec.Config.Organization,
+			CommonName:         certSpec.Config.CommonName,
+			Organization:       certSpec.Config.Organization,
+			Country:            certSpec.Config.Country,
+			Province:           certSpec.Config.Province,
+			Locality:           certSpec.Config.Locality,
+			OrganizationalUnit: certSpec.Config.OrganizationalUnit,
 		},
 		DNSNames:              certSpec.Config.AltNames.DNSNames,
 		IPAddresses:           certSpec.Config.AltNames.IPs,
@@ -131,7 +141,7 @@ func newSignedCert(certSpec *BKECert, key *rsa.PrivateKey, caCert *x509.Certific
 		KeyUsage:              keyUsage,
 		ExtKeyUsage:           certSpec.Config.Usages,
 		BasicConstraintsValid: true,
-		IsCA:                  isCA,
+		IsCA:                  certSpec.IsCA,
 	}
 	certDERBytes, err := x509.CreateCertificate(rand.Reader, &certTmpl, caCert, key.Public(), caKey)
 	if err != nil {
@@ -166,8 +176,8 @@ func newSelfSignedCACert(certSpec *BKECert, key *rsa.PrivateKey) (*x509.Certific
 	return x509.ParseCertificate(certDERBytes)
 }
 
-// writeCertAndKey writes a certificate and key to disk
-func writeCertAndKey(certSpec *BKECert, cert *x509.Certificate, key *rsa.PrivateKey) error {
+// WriteCertAndKey writes a certificate and key to disk
+func WriteCertAndKey(certSpec *BKECert, cert *x509.Certificate, key *rsa.PrivateKey) error {
 	if err := writeKey(certSpec, key); err != nil {
 		return errors.Wrapf(err, "couldn't write key %s", certSpec.BaseName)
 	}
@@ -378,16 +388,13 @@ func ParsePublicKeyPEM(keyData []byte) (*rsa.PublicKey, error) {
 
 // NewCertAndKey creates new certificate and key by passing the certificate authority certificate and key
 func NewCertAndKey(certSpec *BKECert, caCert *x509.Certificate, caKey *rsa.PrivateKey) (*x509.Certificate, *rsa.PrivateKey, error) {
-	if len(certSpec.Config.Usages) == 0 {
-		return nil, nil, errors.New("must specify at least one ExtKeyUsage")
-	}
 
 	key, err := newPrivateKey()
 	if err != nil {
 		return nil, nil, errors.Wrap(err, "unable to create private key")
 	}
 
-	cert, err := newSignedCert(certSpec, key, caCert, caKey, false)
+	cert, err := newSignedCert(certSpec, key, caCert, caKey)
 	if err != nil {
 		return nil, nil, errors.Wrap(err, "unable to sign certificate")
 	}

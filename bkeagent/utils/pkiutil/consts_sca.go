@@ -33,6 +33,20 @@ const (
 	// CAKeyName defines certificate name
 	CAKeyName = "ca.key"
 
+	// ClusterCACertAndKeyBaseName defines cluster certificate authority base name
+	ClusterCACertAndKeyBaseName = "cluster-ca"
+	// ClusterCACertName defines certificate name
+	ClusterCACertName = "cluster-ca.crt"
+	// ClusterCAKeyName defines certificate name
+	ClusterCAKeyName = "cluster-ca.key"
+
+	// GlobalCACertAndKeyBaseName defines cluster certificate authority base name
+	GlobalCACertAndKeyBaseName = "global-ca"
+	// GlobalCACertName defines certificate name
+	GlobalCACertName = "global-ca.crt"
+	// GlobalCAKeyName defines certificate name
+	GlobalCAKeyName = "global-ca.key"
+
 	// APIServerCertAndKeyBaseName defines API's server certificate and key base name
 	APIServerCertAndKeyBaseName = "apiserver"
 	// APIServerCertName defines API's server certificate name
@@ -127,8 +141,21 @@ const (
 
 	// ControllerManagerUser defines the well-known user the controller-manager should be authenticated as
 	ControllerManagerUser = "system:kube-controller-manager"
+
+	// ControllerManagerCertAndKeyBaseName defines the controller manager base name
+	ControllerManagerCertAndKeyBaseName = "controller-manager"
+
 	// SchedulerUser defines the well-known user the scheduler should be authenticated as
 	SchedulerUser = "system:kube-scheduler"
+
+	// SchedulerCertAndKeyBaseName defines scheduler certificate and key base name
+	SchedulerCertAndKeyBaseName = "scheduler"
+
+	// AggregatorCommonName defines aggregator certificate and key base name
+	AggregatorCommonName = "system:kube-aggregator"
+	// AggregatorCertAndKeyBaseName defines aggregator certificate and key base name
+	AggregatorCertAndKeyBaseName = "aggregator"
+
 	// SystemPrivilegedGroup defines the well-known group for the apiservers. This group is also superuser by default
 	// (i.e. bound to the cluster-admin ClusterRole)
 	SystemPrivilegedGroup = "system:masters"
