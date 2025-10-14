@@ -1,7 +1,10 @@
 package kubeadm
 
 import (
+	"context"
 	"fmt"
+	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"net"
 	"os"
 	"path/filepath"
@@ -159,7 +162,6 @@ func (k *KubeadmPlugin) initControlPlaneCertCommand() error {
 		"loadTargetClusterCert=true",
 		"loadAdminKubeconfig=false",
 		"uploadCerts=false",
-		fmt.Sprintf("loadGlobalCACert=%v", k.needGlobalCA),
 	}
 
 	cp := certPlugin.New(k.k8sClient, k.exec, k.boot.BkeConfig)
@@ -311,7 +313,6 @@ func (k *KubeadmPlugin) joinControlPlaneCertCommand() error {
 		"loadTargetClusterCert=true",
 		"loadAdminKubeconfig=false",
 		"uploadCerts=false",
-		fmt.Sprintf("loadGlobalCACert=%v", k.needLoadGlobalCACert),
 	}
 	cp := certPlugin.New(k.k8sClient, k.exec, k.boot.BkeConfig)
 	if _, err := cp.Execute(command); err != nil {
@@ -629,25 +630,18 @@ func generateProviderID(clusterName, hostIP string) string {
 // needLoadGlobalCACert 判断是否为管理集群来决定是否获取global CA
 func (k *KubeadmPlugin) needLoadGlobalCACert() {
 
-	globalCACert := &pkiutil.BKECert{
-		Name:     "global-ca",
-		BaseName: pkiutil.GlobalCACertAndKeyBaseName,
-		IsCA:     true,
-		Config:   pkiutil.CertConfig{},
-	}
-
-	// 检查本地全局 CA 证书文件是否存在
-	if err := pkiutil.CertExists(globalCACert); err != nil {
-		log.Warnf("global CA certificate not found in local filesystem")
+	if err := k.loadGlobalCACert; err != nil {
+		log.Warnf("global CA certificate not found in parent secret")
 		return
 	}
+	log.Info("Global CA certificate found in parent secret")
 
 	if len(k.boot.BkeConfig.Addons) > 0 {
 		for _, addon := range k.boot.BkeConfig.Addons {
 			if addon.Name == "cluster-api" {
 				if isManage, ok := addon.Param["manage"]; ok && isManage == "true" {
 					k.needGlobalCA = true
-
+					log.Info("The cluster is manager")
 				}
 			}
 		}
@@ -692,5 +686,71 @@ func (k *KubeadmPlugin) creatSecretForGlobalCA() error {
 	}
 
 	log.Infof("Successfully uploaded global CA to cluster secret %s/%s", utils.GlobalCANamespace, utils.GlobalCASecretName)
+	return nil
+}
+
+// loadGlobalCACert 从上级集群加载全局 CA 并保存到本地文件系统
+func (k *KubeadmPlugin) loadGlobalCACert() error {
+
+	// 从上级集群获取全局 CA
+	globalCASecret := &corev1.Secret{}
+
+	log.Debugf("loading global CA from parent cluster secret %s/%s", utils.GlobalCANamespace, utils.GlobalCASecretName)
+
+	err := k.k8sClient.Get(
+		context.Background(),
+		client.ObjectKey{Namespace: utils.GlobalCANamespace, Name: utils.GlobalCASecretName},
+		globalCASecret,
+	)
+	if err != nil {
+		if apierrors.IsNotFound(err) {
+			log.Infof("global CA secret %s/%s not in parent cluster", utils.GlobalCANamespace, utils.GlobalCASecretName)
+			return nil
+		}
+		return errors.Wrapf(err,
+			"failed to get global CA secret %s/%s from parent cluster",
+			utils.GlobalCANamespace, utils.GlobalCASecretName)
+	}
+
+	// 验证 Secret 数据
+	if globalCASecret.Data == nil {
+		log.Warnf("global CA secret %s/%s has no data", utils.GlobalCANamespace, utils.GlobalCASecretName)
+		return nil
+	}
+
+	crtBytes, hasCert := globalCASecret.Data[pkiutil.TLSCrtDataName]
+	keyBytes, hasKey := globalCASecret.Data[pkiutil.TLSKeyDataName]
+
+	if !hasCert || !hasKey {
+		log.Warnf("global CA secret %s/%s missing certificate or key data", utils.GlobalCANamespace, utils.GlobalCASecretName)
+		return nil
+	}
+
+	if len(crtBytes) == 0 || len(keyBytes) == 0 {
+		log.Warnf("global CA secret %s/%s has empty data", utils.GlobalCANamespace, utils.GlobalCASecretName)
+		return nil
+	}
+
+	certs, err := pkiutil.ParseCertsPEM(crtBytes)
+	if err != nil {
+		return err
+	}
+
+	key, err := pkiutil.ParsePrivateKeyPEM(keyBytes)
+	if err != nil {
+		return err
+	}
+
+	globalCACert := &pkiutil.BKECert{
+		Name:     "global-ca",
+		BaseName: pkiutil.GlobalCACertAndKeyBaseName,
+		IsCA:     true,
+		Config:   pkiutil.CertConfig{},
+	}
+
+	err = pkiutil.WriteCertAndKey(globalCACert, certs[0], key)
+	if err != nil {
+		return err
+	}
 	return nil
 }
