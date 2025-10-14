@@ -159,7 +159,7 @@ func (k *KubeadmPlugin) initControlPlaneCertCommand() error {
 		"loadTargetClusterCert=true",
 		"loadAdminKubeconfig=false",
 		"uploadCerts=false",
-		fmt.Sprintf("isManagerCluster=%v", k.isManagerCluster()),
+		fmt.Sprintf("isManagerCluster=%v", k.isManager),
 	}
 
 	cp := certPlugin.New(k.k8sClient, k.exec, k.boot.BkeConfig)
@@ -311,7 +311,7 @@ func (k *KubeadmPlugin) joinControlPlaneCertCommand() error {
 		"loadTargetClusterCert=true",
 		"loadAdminKubeconfig=false",
 		"uploadCerts=false",
-		fmt.Sprintf("isManagerCluster=%v", k.isManagerCluster()),
+		fmt.Sprintf("isManagerCluster=%v", k.isManager),
 	}
 	cp := certPlugin.New(k.k8sClient, k.exec, k.boot.BkeConfig)
 	if _, err := cp.Execute(command); err != nil {
@@ -624,18 +624,6 @@ func getKubeletCgroupDriver(boot *mfutil.BootScope) string {
 
 func generateProviderID(clusterName, hostIP string) string {
 	return fmt.Sprintf("bke://%s/%s", clusterName, utils.B64Encode(hostIP))
-}
-
-// isManagerCluster determine whether it is a management cluster
-func (k *KubeadmPlugin) isManagerCluster() bool {
-	if len(k.boot.BkeConfig.Addons) > 0 {
-		for _, addon := range k.boot.BkeConfig.Addons {
-			if addon.Name == "cluster-api" {
-				return addon.Param["manage"] == "true"
-			}
-		}
-	}
-	return false
 }
 
 // 加载本地存储的Global CA 保存到Secret中
