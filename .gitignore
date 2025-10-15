@@ -35,3 +35,5 @@ testbin/*
 /.r
 .VSCodeCounter
 .vscode
+Dockerfile1
+Dockerfile2
