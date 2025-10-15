@@ -18,7 +18,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/tools/clientcmd"
-	certutil "k8s.io/client-go/util/cert"
 	"sigs.k8s.io/cluster-api/util"
 	"sigs.k8s.io/cluster-api/util/kubeconfig"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -35,10 +34,6 @@ const (
 
 	// TLSCrtDataName is the key used to store a TLS certificate in the secret's data field.
 	TLSCrtDataName = "tls.crt"
-	// GlobalCANamespace is the secret namespace for global-ca
-	GlobalCANamespace = "kube-system"
-	// GlobalCASecretName is the secret name for global-ca
-	GlobalCASecretName = "global-ca"
 )
 
 type BKEKubernetesCertGenerator struct {
@@ -56,7 +51,6 @@ type BKEKubernetesCertGenerator struct {
 
 	kubeConfigEndpoint   string
 	needCreateKubeConfig bool
-	isUserCustomCA       bool
 }
 
 func NewKubernetesCertGenerator(ctx context.Context, client client.Client, bkeCluster *bkev1beta1.BKECluster) *BKEKubernetesCertGenerator {
@@ -83,18 +77,6 @@ func (k *BKEKubernetesCertGenerator) ConfigKubeConfig(endpoint string) {
 
 // LookUpOrGenerate generate kubernetes certs,exclude sa cert and kubeconfig
 func (k *BKEKubernetesCertGenerator) LookUpOrGenerate() error {
-
-	// 不管对于引导节点还是管理集群，直接加载对应的global-ca
-	globalCASecret, err := k.LoadGlobalCA()
-	if err != nil {
-		k.log.Warnf("User don't upload global CA: %v", err)
-	}
-
-	// 如果找到了用户提供的全局 CA，则使用它；否则使用自签名 CA
-	if globalCASecret != nil {
-		k.fillInCertificateContent(globalCASecret[TLSCrtDataName], globalCASecret[TLSKeyDataName], GlobalCASecretName, true)
-	}
-
 	if err := k.prepareBkeCerts(false); err != nil {
 		return err
 	}
@@ -113,17 +95,15 @@ func (k *BKEKubernetesCertGenerator) LookUpOrGenerate() error {
 		k.log.Infof("generate cert %q, and save to secret %s/%s ", cert.Name, k.certNamespace, NewCertSecretName(k.certClusterName, cert.Name))
 		needCreateSecret = true
 		if cert.CAName != "" {
-			if err := k.generateCertAndKeyWithCA(cert, cert.IsCA); err != nil {
+			if err := k.generateCertAndKeyWithCA(cert); err != nil {
 				return err
 			}
 			continue
 		}
-		// 要确保生成CA证书是第一步，原本写死所以第一个循环一定在这执行
 		if err := k.generateCACertAndKey(cert); err != nil {
 			return err
 		}
 	}
-
 	// 生成sa证书
 	saCert := pkiutil.BKECertServiceAccount()
 	exit, err := k.lookup(saCert)
@@ -164,15 +144,12 @@ func (k *BKEKubernetesCertGenerator) NeedGenerate() (bool, error) {
 // prepareBkeCerts appends alternative names and IPs to the API server and etcd server certificates.
 func (k *BKEKubernetesCertGenerator) prepareBkeCerts(isVerify bool) error {
 
-	if k.isUserCustomCA {
-		k.bkeCerts = pkiutil.GetUserCustomCerts()
-		k.SetCertsCAName()
+	// Get the list of certificates without the CA certificate if isVerify is true,
+	// otherwise get the default certificate list.
+	if isVerify {
+		k.bkeCerts = pkiutil.GetCertsWithoutCA()
 	} else {
-		if isVerify {
-			k.bkeCerts = pkiutil.GetCertsWithoutCA()
-		} else {
-			k.bkeCerts = pkiutil.GetDefaultCertList()
-		}
+		k.bkeCerts = pkiutil.GetDefaultCertList()
 	}
 
 	// Append the BKE admin kubeconfig certificate if needed.
@@ -187,26 +164,35 @@ func (k *BKEKubernetesCertGenerator) prepareBkeCerts(isVerify bool) error {
 
 	bkeConfig := k.bkeCluster.Spec.ClusterConfig
 	extraAltNames := k.getExtraAltNames()
+
 	var err error
 	for _, cert := range k.bkeCerts {
-		altNames := &certutil.AltNames{}
 		switch cert.BaseName {
 		case pkiutil.APIServerCertAndKeyBaseName:
-			altNames, err = pkiutil.GetAPIServerCertAltNamesFromBkeConfig(bkeConfig)
+			altNames, err := pkiutil.GetAPIServerCertAltNamesFromBkeConfig(bkeConfig)
+			if err != nil {
+				return errors.Wrapf(err, "failed to get alt names from bke config")
+			}
+			cert.Config.AltNames.DNSNames = append(cert.Config.AltNames.DNSNames, altNames.DNSNames...)
+			cert.Config.AltNames.IPs = append(cert.Config.AltNames.IPs, altNames.IPs...)
+			err = pkiutil.AppendSANsToAltNames(&cert.Config.AltNames, extraAltNames, cert.BaseName)
 		case pkiutil.EtcdServerCertAndKeyBaseName:
-			altNames, err = pkiutil.GetEtcdCertAltNamesFromBkeConfig(bkeConfig, true)
+			altnames, err := pkiutil.GetEtcdCertAltNamesFromBkeConfig(bkeConfig, true)
+			if err != nil {
+				return errors.Wrapf(err, "failed to get alt names from bke config")
+			}
+			cert.Config.AltNames.DNSNames = append(cert.Config.AltNames.DNSNames, altnames.DNSNames...)
+			cert.Config.AltNames.IPs = append(cert.Config.AltNames.IPs, altnames.IPs...)
+			err = pkiutil.AppendSANsToAltNames(&cert.Config.AltNames, extraAltNames, cert.BaseName)
 		case pkiutil.EtcdPeerCertAndKeyBaseName:
-			altNames, err = pkiutil.GetEtcdCertAltNamesFromBkeConfig(bkeConfig, false)
-		default:
-			continue
+			altnames, err := pkiutil.GetEtcdCertAltNamesFromBkeConfig(bkeConfig, false)
+			if err != nil {
+				return errors.Wrapf(err, "failed to get alt names from bke config")
+			}
+			cert.Config.AltNames.DNSNames = append(cert.Config.AltNames.DNSNames, altnames.DNSNames...)
+			cert.Config.AltNames.IPs = append(cert.Config.AltNames.IPs, altnames.IPs...)
+			err = pkiutil.AppendSANsToAltNames(&cert.Config.AltNames, extraAltNames, cert.BaseName)
 		}
-
-		if err != nil {
-			return errors.Wrapf(err, "failed to get alt names from bke config")
-		}
-		cert.Config.AltNames.DNSNames = append(cert.Config.AltNames.DNSNames, altNames.DNSNames...)
-		cert.Config.AltNames.IPs = append(cert.Config.AltNames.IPs, altNames.IPs...)
-		err = pkiutil.AppendSANsToAltNames(&cert.Config.AltNames, extraAltNames, cert.BaseName)
 		if err != nil {
 			return errors.Wrapf(err, "failed to append alt names to %q", cert.BaseName)
 		}
@@ -355,7 +341,7 @@ func (k *BKEKubernetesCertGenerator) generateSAKeyAndPublicKey(saCert *pkiutil.B
 }
 
 // generateCertAndKeyWithCA generates a certificate and key signed by the given CA.
-func (k *BKEKubernetesCertGenerator) generateCertAndKeyWithCA(cert *pkiutil.BKECert, isCA bool) error {
+func (k *BKEKubernetesCertGenerator) generateCertAndKeyWithCA(cert *pkiutil.BKECert) error {
 	if k.caCertificatesContent == nil || len(k.caCertificatesContent) == 0 {
 		if err := k.loadCaCertContent(); err != nil {
 			return err
@@ -401,7 +387,7 @@ func (k *BKEKubernetesCertGenerator) generateCertAndKeyWithCA(cert *pkiutil.BKEC
 
 	}
 
-	k.fillInCertificateContent(pkiutil.EncodeCertToPEM(crt), pkiutil.EncodeKeyToPEM(key), cert.Name, isCA)
+	k.fillInCertificateContent(pkiutil.EncodeCertToPEM(crt), pkiutil.EncodeKeyToPEM(key), cert.Name, false)
 	return nil
 }
 
@@ -542,70 +528,4 @@ func IsHACluster(bkeCluster *bkev1beta1.BKECluster) bool {
 		}
 	}
 	return false
-}
-
-// LoadGlobalCA load global CA certs and key from secret
-func (k *BKEKubernetesCertGenerator) LoadGlobalCA() (map[string][]byte, error) {
-	// 尝试从管理集群或引导节点的 Secret 中获取用户提供的全局 CA
-	secret := &corev1.Secret{}
-	err := k.client.Get(k.ctx, types.NamespacedName{Namespace: GlobalCANamespace, Name: GlobalCASecretName}, secret)
-
-	if err != nil {
-		if apierrors.IsNotFound(err) {
-			k.log.Infof("global CA secret %s/%s not found, will use self-signed CA", GlobalCANamespace, GlobalCASecretName)
-			return nil, nil
-		}
-		return nil, errors.Errorf("failed to get global CA secret %s/%s: %v", GlobalCANamespace, GlobalCASecretName, err)
-	}
-
-	// 验证 Secret 中是否包含必要的证书数据
-	if secret.Data == nil {
-		k.log.Warnf("global CA secret %s/%s has no data, will use self-signed CA", GlobalCANamespace, GlobalCASecretName)
-		return nil, nil
-	}
-
-	crtBytes, hasCert := secret.Data[TLSCrtDataName]
-	keyBytes, hasKey := secret.Data[TLSKeyDataName]
-
-	if !hasCert || !hasKey {
-		k.log.Warnf("global CA secret %s/%s missing data, will use self-signed CA", GlobalCANamespace, GlobalCASecretName)
-		return nil, nil
-	}
-
-	if len(crtBytes) == 0 || len(keyBytes) == 0 {
-		k.log.Warnf("global CA secret %s/%s has empty data, will use self-signed CA", GlobalCANamespace, GlobalCASecretName)
-		return nil, nil
-	}
-
-	// 验证证书格式是否正确
-	_, err = pkiutil.ParseCertsPEM(crtBytes)
-	if err != nil {
-		k.log.Warnf("global CA secret %s/%s has invalid certificate format: %v", GlobalCANamespace, GlobalCASecretName, err)
-		return nil, nil
-	}
-
-	_, err = pkiutil.ParsePrivateKeyPEM(keyBytes)
-	if err != nil {
-		k.log.Warnf("global CA secret %s/%s has invalid private key format: %v", GlobalCANamespace, GlobalCASecretName, err)
-		return nil, nil
-	}
-
-	k.log.Infof("found valid global CA in secret %s/%s", GlobalCANamespace, GlobalCASecretName)
-	k.isUserCustomCA = true
-
-	return secret.Data, nil
-}
-
-// SetCertsCAName set the CAName for the certs which are not self-signing
-func (k *BKEKubernetesCertGenerator) SetCertsCAName() {
-	for i, cert := range k.bkeCerts {
-		if cert.BaseName == pkiutil.CACertAndKeyBaseName ||
-			cert.BaseName == pkiutil.FrontProxyCACertAndKeyBaseName ||
-			cert.BaseName == pkiutil.EtcdCACertAndKeyBaseName {
-			if k.isUserCustomCA {
-				k.bkeCerts[i].CAName = "global-ca"
-				k.bkeCerts[i].IsCA = true
-			}
-		}
-	}
 }
