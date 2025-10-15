@@ -231,6 +231,7 @@ func (k *BKEKubernetesCertGenerator) lookup(cert *pkiutil.BKECert) (bool, error)
 	secret := &corev1.Secret{}
 	err := k.client.Get(k.ctx, types.NamespacedName{Namespace: k.certNamespace, Name: secretName}, secret)
 	if err != nil {
+		log.Errorf("failed to get secret %s/%s: %v", k.certNamespace, secretName, err)
 		if apierrors.IsNotFound(err) {
 			return false, nil
 		}
@@ -238,6 +239,7 @@ func (k *BKEKubernetesCertGenerator) lookup(cert *pkiutil.BKECert) (bool, error)
 	}
 	if cert.Name == pkiutil.BKEAdminKubeConfig().Name && IsHACluster(k.bkeCluster) {
 		if secret.Data["ha"] == nil {
+			log.Errorf("secret %s/%s does not contain ha certificate", k.certNamespace, secretName)
 			return false, nil
 		}
 	}
