@@ -373,11 +373,12 @@ func (k *KubeadmPlugin) getBKEConfig(bkeConfigNS string) error {
 	}
 
 	k.boot = &mfutil.BootScope{
-		BkeConfig:   config,
-		ClusterName: bkeCluster.GetName(),
-		HostName:    utils.HostName(),
-		HostIP:      currentNode.IP,
-		CurrentNode: currentNode,
+		BkeConfig:        config,
+		KubeletConfigRef: bkeCluster.Spec.KubeletConfigRef,
+		ClusterName:      bkeCluster.GetName(),
+		HostName:         utils.HostName(),
+		HostIP:           currentNode.IP,
+		CurrentNode:      currentNode,
 		Extra: map[string]interface{}{
 			"Init":                 false,
 			"gpuEnable":            "false",

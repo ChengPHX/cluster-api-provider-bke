@@ -370,7 +370,7 @@ func (kp *kubeletPlugin) readConfigFromKubeletConfigCR(config map[string]string)
 		return fmt.Errorf("failed to convert unstructured object to KubeletConfig: %v", err)
 	}
 
-	log.Infof("1014zqw:%v", kubeletConfig.Spec)
+	log.Infof("kubeletConfig.Spec:%v", kubeletConfig.Spec)
 
 	// 处理 KubeletConfiguration (kubelet.conf)
 	if err := kp.processKubeletConfiguration(kubeletConfig.Spec.KubeletConfig, config); err != nil {
@@ -378,7 +378,7 @@ func (kp *kubeletPlugin) readConfigFromKubeletConfigCR(config map[string]string)
 	}
 	// 处理 KubeletService (kubelet.service)
 	if kubeletConfig.Spec.KubeletService != nil {
-		log.Infof("1015zqw:%v", kubeletConfig.Spec.KubeletService.Service)
+		log.Infof("kubelet.service:%v", kubeletConfig.Spec.KubeletService.Service)
 		if err := kp.processKubeletService(&kubeletConfig.Spec.KubeletService.Service); err != nil {
 			return fmt.Errorf("failed to process kubelet service: %v", err)
 		}
@@ -511,102 +511,6 @@ func (kp *kubeletPlugin) processKubeletConfiguration(kubeletConfiguration map[st
 	}
 	return nil
 }
-
-// 处理 kubelet.service
-//func (kp *kubeletPlugin) processKubeletService(kubeletService confv1beta1.KubeletServiceSpec, config map[string]string) error {
-//
-//	// 构建服务参数
-//	param := make(map[string]string)
-//
-//	// 基础参数
-//	param["hostName"] = utils.HostName()
-//	param["kubeletConfig"] = utils.GetKubeletConfPath()
-//
-//	// 从 KubeletServiceSpec 中获取参数
-//	if len(kubeletService.After) > 0 {
-//		param["after"] = strings.Join(kubeletService.After, " ")
-//	}
-//
-//	if kubeletService.RestartPolicy != "" {
-//		param["restartPolicy"] = kubeletService.RestartPolicy
-//	}
-//
-//	if kubeletService.RestartSec > 0 {
-//		param["restartSec"] = fmt.Sprintf("%d", kubeletService.RestartSec)
-//	}
-//
-//	if kubeletService.StartLimitInterval > 0 {
-//		param["startLimitInterval"] = fmt.Sprintf("%d", kubeletService.StartLimitInterval)
-//	}
-//
-//	// 环境变量
-//	if len(kubeletService.Environment) > 0 {
-//		envVars := make([]string, 0, len(kubeletService.Environment))
-//		for key, value := range kubeletService.Environment {
-//			envVars = append(envVars, fmt.Sprintf("%s=%s", key, value))
-//		}
-//		param["environment"] = strings.Join(envVars, " ")
-//	}
-//
-//	// 额外参数
-//	if len(kubeletService.ExtraArgs) > 0 {
-//		param["extraArgs"] = strings.Join(kubeletService.ExtraArgs, " ")
-//	}
-//
-//	// 运行时端点
-//	if kubeletService.RuntimeEndpoint != "" {
-//		param["runtimeEndpoint"] = kubeletService.RuntimeEndpoint
-//	} else {
-//		// 根据运行时类型设置默认值
-//		switch runtime.DetectRuntime() {
-//		case runtime.ContainerRuntimeContainerd:
-//			param["runtimeEndpoint"] = "unix:///run/containerd/containerd.sock"
-//		case runtime.ContainerRuntimeDocker:
-//			param["runtimeEndpoint"] = "unix:///var/run/cri-dockerd.sock"
-//		}
-//	}
-//
-//	// Pod 基础设施容器镜像
-//	if kubeletService.PodInfraContainerImage != "" {
-//		param["podInfraContainerImage"] = kubeletService.PodInfraContainerImage
-//	} else {
-//		// 使用默认值
-//		param["podInfraContainerImage"] = fmt.Sprintf("%s/kubernetes/pause:%s",
-//			strings.TrimRight(config["imageRepo"], "/"), bkeinit.DefaultPauseImageTag)
-//	}
-//
-//	// 渲染服务文件
-//	t, err := template.New("kubeletService").Parse(kubeletService)
-//	if err != nil {
-//		return err
-//	}
-//
-//	if !utils.Exists(utils.SystemdDir) {
-//		if err := os.MkdirAll(utils.SystemdDir, utils.RwxRxRx); err != nil {
-//			return errors.Errorf("create %q directory failed: %v", utils.SystemdDir, err)
-//		}
-//	}
-//
-//	servicePath := config["servicePath"]
-//	if servicePath == "" {
-//		servicePath = utils.GetKubeletServicePath()
-//	}
-//
-//	writer, err := os.OpenFile(servicePath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, utils.RwxRxRx)
-//	defer writer.Close()
-//	if err != nil {
-//		return errors.Errorf("open kubelet service file failed: %v", err)
-//	}
-//
-//	if err := t.Execute(writer, param); err != nil {
-//		return errors.Errorf("execute kubelet service template failed: %v", err)
-//	}
-//
-//	log.Infof("successfully rendered kubelet service from KubeletConfig CR")
-//	return nil
-//
-//	return nil
-//}
 
 func (kp *kubeletPlugin) handlerKubeletServiceParam(config map[string]string) map[string]string {
 	param := make(map[string]string)

@@ -15,12 +15,13 @@ import (
 )
 
 type BootScope struct {
-	ClusterName string
-	BkeConfig   *bkev1beta1.BKEConfig
-	HostName    string
-	HostIP      string
-	CurrentNode bkenode.Node
-	Extra       map[string]interface{}
+	ClusterName      string
+	BkeConfig        *bkev1beta1.BKEConfig
+	KubeletConfigRef *bkev1beta1.KubeletConfigRef
+	HostName         string
+	HostIP           string
+	CurrentNode      bkenode.Node
+	Extra            map[string]interface{}
 }
 
 // HasOpenFuyaoAddon is used to check if the cluster config has deployed openfuyao system controller
