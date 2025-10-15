@@ -127,11 +127,11 @@ func newSignedCert(certSpec *BKECert, key *rsa.PrivateKey, caCert *x509.Certific
 	certTmpl := x509.Certificate{
 		Subject: pkix.Name{
 			CommonName:         certSpec.Config.CommonName,
-			Organization:       certSpec.Config.Organization,
-			Country:            certSpec.Config.Country,
-			Province:           certSpec.Config.Province,
-			Locality:           certSpec.Config.Locality,
-			OrganizationalUnit: certSpec.Config.OrganizationalUnit,
+			Organization:       caCert.Subject.Organization,
+			Country:            caCert.Subject.Country,
+			Province:           caCert.Subject.Province,
+			Locality:           caCert.Subject.Locality,
+			OrganizationalUnit: caCert.Subject.OrganizationalUnit,
 		},
 		DNSNames:              certSpec.Config.AltNames.DNSNames,
 		IPAddresses:           certSpec.Config.AltNames.IPs,
