@@ -10,13 +10,6 @@ import (
 	"time"
 
 	"github.com/pkg/errors"
-	bkeinit "gopkg.openfuyao.cn/bkecommon/cluster/initialize"
-	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
-	bkevalidte "gopkg.openfuyao.cn/bkecommon/cluster/validation"
-	bkesource "gopkg.openfuyao.cn/bkecommon/source"
-	"k8s.io/client-go/tools/clientcmd"
-	"sigs.k8s.io/controller-runtime/pkg/client"
-
 	backupPlugin "gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/backup"
 	containerdPlugin "gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/containerruntime/containerd"
 	downloadPlugin "gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/downloader"
@@ -30,6 +23,10 @@ import (
 	"gopkg.openfuyao.cn/bkeagent/utils/log"
 	"gopkg.openfuyao.cn/bkeagent/utils/mfutil"
 	"gopkg.openfuyao.cn/bkeagent/utils/pkiutil"
+	bkeinit "gopkg.openfuyao.cn/bkecommon/cluster/initialize"
+	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
+	bkevalidte "gopkg.openfuyao.cn/bkecommon/cluster/validation"
+	bkesource "gopkg.openfuyao.cn/bkecommon/source"
 )
 
 const (
@@ -171,7 +168,6 @@ func (k *KubeadmPlugin) initControlPlaneCertCommand() error {
 		"loadTargetClusterCert=true",
 		"loadAdminKubeconfig=false",
 		"uploadCerts=false",
-		fmt.Sprintf("isManagerCluster=%v", k.isManager),
 	}
 
 	cp := certPlugin.New(k.k8sClient, k.exec, k.boot.BkeConfig)
@@ -323,7 +319,6 @@ func (k *KubeadmPlugin) joinControlPlaneCertCommand() error {
 		"loadTargetClusterCert=true",
 		"loadAdminKubeconfig=false",
 		"uploadCerts=false",
-		fmt.Sprintf("isManagerCluster=%v", k.isManager),
 	}
 	cp := certPlugin.New(k.k8sClient, k.exec, k.boot.BkeConfig)
 	if _, err := cp.Execute(command); err != nil {
@@ -636,44 +631,4 @@ func getKubeletCgroupDriver(boot *mfutil.BootScope) string {
 
 func generateProviderID(clusterName, hostIP string) string {
 	return fmt.Sprintf("bke://%s/%s", clusterName, utils.B64Encode(hostIP))
-}
-
-// 加载本地存储的Global CA 保存到Secret中
-func (k *KubeadmPlugin) creatSecretForGlobalCA() error {
-
-	kubeconfigPath := pkiutil.GetDefaultKubeConfigPath()
-	config, err := clientcmd.LoadFromFile(kubeconfigPath)
-	if err != nil {
-		return errors.Wrap(err, "failed to load admin kubeconfig")
-	}
-	overrides := clientcmd.ConfigOverrides{Timeout: "10s"}
-	restConfig, err := clientcmd.NewDefaultClientConfig(*config, &overrides).ClientConfig()
-	if err != nil {
-		return errors.Wrap(err, "failed to get rest config")
-	}
-
-	currentClusterClient, err := client.New(restConfig, client.Options{})
-	if err != nil {
-		return errors.Wrap(err, "failed to create controller-runtime client for current cluster")
-	}
-
-	globalCACert := &pkiutil.BKECert{
-		Name:     "global-ca",
-		BaseName: pkiutil.GlobalCACertAndKeyBaseName,
-		IsCA:     true,
-		Config:   pkiutil.CertConfig{},
-	}
-
-	// 检查本地全局 CA 证书文件是否存在
-	if err := pkiutil.CertExists(globalCACert); err != nil {
-		return errors.Wrap(err, "global CA certificate not found in local filesystem")
-	}
-
-	// 加载本地全局 CA 到 Secret
-	if err := pkiutil.SaveGlobalCAToSecret(currentClusterClient, globalCACert); err != nil {
-		return errors.Wrap(err, "failed to upload global CA to cluster secret")
-	}
-
-	log.Infof("Successfully uploaded global CA to cluster secret %s/%s", utils.GlobalCANamespace, utils.GlobalCASecretName)
-	return nil
 }

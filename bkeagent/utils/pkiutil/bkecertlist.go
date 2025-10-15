@@ -16,7 +16,6 @@ type BKECert struct {
 	BaseName string
 	CAName   string
 	PkiPath  string
-	IsCA     bool
 	// Some attributes will depend on the InitConfiguration, only known at runtime.
 	// These functions will be run in series, passed both the InitConfiguration and a cert Config.
 	Config CertConfig
@@ -25,15 +24,8 @@ type BKECert struct {
 // CertConfig is a wrapper around certutil.Config extending it with PublicKeyAlgorithm.
 type CertConfig struct {
 	certutil.Config
-	BaseUsages         []x509.KeyUsage
 	Validity           time.Duration
 	PublicKeyAlgorithm x509.PublicKeyAlgorithm
-
-	KeySize            int
-	Country            []string // C
-	Province           []string // ST
-	Locality           []string // L
-	OrganizationalUnit []string // OU
 }
 
 type Certificates []*BKECert
@@ -64,13 +56,10 @@ func (c *Certificates) Export(pkiDirPath string) []string {
 func GetDefaultCertList() Certificates {
 	return Certificates{
 		BKECertRootCA(),
-		BKECertKubeControllerManager(),
 		BKECertAPIServer(),
-		BKECertKubeScheduler(),
 		BKECertKubeletClient(),
 		// Front Proxy certs
 		BKECertFrontProxyCA(),
-		BKECertAggregator(),
 		BKECertFrontProxyClient(),
 		// etcd certs
 		BKECertEtcdCA(),
@@ -86,44 +75,14 @@ func GetTargetClusterCertList() Certificates {
 		BKECertRootCA(),
 		BKECertEtcdCA(),
 		BKECertFrontProxyCA(),
-
 		// SA
 		BKECertServiceAccount(),
-
 		//certificates
-		BKECertKubeScheduler(),
 		BKECertAPIServer(),
 		BKECertKubeletClient(),
-		BKECertKubeControllerManager(),
-		BKECertAggregator(),
-
 		// Front Proxy certs
 		BKECertFrontProxyClient(),
 		// etcd certs
-		BKECertEtcdServer(),
-		BKECertEtcdPeer(),
-		BKECertEtcdHealthcheck(),
-		BKECertEtcdAPIClient(),
-	}
-}
-
-// GetUserCustomCerts get user custom certs
-func GetUserCustomCerts() Certificates {
-	return Certificates{
-		BKECertRootCA(),
-		BKECertAPIServer(),
-		BKECertKubeletClient(),
-
-		BKECertKubeControllerManager(),
-		BKECertKubeScheduler(),
-
-		// Front Proxy certs
-		BKECertFrontProxyCA(),
-		BKECertFrontProxyClient(),
-		BKECertAggregator(),
-
-		// etcd certs
-		BKECertEtcdCA(),
 		BKECertEtcdServer(),
 		BKECertEtcdPeer(),
 		BKECertEtcdHealthcheck(),
@@ -145,12 +104,8 @@ func GetClusterAPICertList() Certificates {
 		BKEAdminKubeConfig(),
 
 		// certificates
-		BKECertAggregator(),
 		BKECertAPIServer(),
 		BKECertKubeletClient(),
-		BKECertKubeControllerManager(),
-		BKECertKubeScheduler(),
-
 		// Front Proxy certs
 		BKECertFrontProxyClient(),
 		// etcd certs
@@ -164,10 +119,7 @@ func GetClusterAPICertList() Certificates {
 // GetCertsWithoutCA returns all of the certificates except the CA certs.
 func GetCertsWithoutCA() Certificates {
 	return Certificates{
-		BKECertKubeControllerManager(),
-		BKECertKubeScheduler(),
 		BKECertAPIServer(),
-		BKECertAggregator(),
 		BKECertKubeletClient(),
 		// Front Proxy certs
 		BKECertFrontProxyClient(),
@@ -359,6 +311,7 @@ func BKECertKubeletClient() *BKECert {
 func BKECertFrontProxyCA() *BKECert {
 	return &BKECert{
 		Name:     "proxy",
+		LongName: "self-signed CA to provision identities for front proxy",
 		BaseName: FrontProxyCACertAndKeyBaseName,
 		Config: CertConfig{
 			Validity: CertificateValidity,
@@ -389,6 +342,7 @@ func BKECertFrontProxyClient() *BKECert {
 func BKECertEtcdCA() *BKECert {
 	return &BKECert{
 		Name:     "etcd",
+		LongName: "self-signed CA to provision identities for etcd",
 		BaseName: EtcdCACertAndKeyBaseName,
 		Config: CertConfig{
 			Validity: CertificateValidity,
@@ -482,63 +436,6 @@ func BKECertEtcdAPIClient() *BKECert {
 				CommonName:   APIServerEtcdClientCertCommonName,
 				Organization: []string{SystemPrivilegedGroup},
 				Usages:       []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
-			},
-		},
-	}
-}
-
-// BKECertKubeScheduler is the definition of the cert used by scheduler.
-func BKECertKubeScheduler() *BKECert {
-	return &BKECert{
-		Name:     "scheduler",
-		LongName: "certificate for the API server to connect to kubelet",
-		BaseName: SchedulerCertAndKeyBaseName,
-		CAName:   "ca",
-		Config: CertConfig{
-			Config: certutil.Config{
-				CommonName: SchedulerUser,
-				Usages: []x509.ExtKeyUsage{
-					x509.ExtKeyUsageServerAuth,
-					x509.ExtKeyUsageClientAuth,
-				},
-			},
-		},
-	}
-}
-
-// BKECertKubeControllerManager is the definition of the cert used by controller-manager.
-func BKECertKubeControllerManager() *BKECert {
-	return &BKECert{
-		Name:     "controller-manager",
-		LongName: "certificate for the API server to connect to kubelet",
-		BaseName: ControllerManagerCertAndKeyBaseName,
-		CAName:   "ca",
-		Config: CertConfig{
-			Config: certutil.Config{
-				CommonName: ControllerManagerUser,
-				Usages: []x509.ExtKeyUsage{
-					x509.ExtKeyUsageServerAuth,
-					x509.ExtKeyUsageClientAuth,
-				},
-			},
-		},
-	}
-}
-
-// BKECertAggregator is the definition of the cert used by aggregator.
-func BKECertAggregator() *BKECert {
-	return &BKECert{
-		Name:     "aggregator",
-		LongName: "certificate for extension apiserver (aggregator)",
-		BaseName: AggregatorCertAndKeyBaseName,
-		CAName:   "front-proxy-ca",
-		Config: CertConfig{
-			Config: certutil.Config{
-				CommonName: AggregatorCommonName,
-				Usages: []x509.ExtKeyUsage{
-					x509.ExtKeyUsageServerAuth,
-					x509.ExtKeyUsageClientAuth,
-				},
 			},
 		},
 	}

@@ -39,8 +39,8 @@ type KubeadmPlugin struct {
 	localK8sClient *kubernetes.Clientset
 	exec           exec.Executor
 
-	boot                 *mfutil.BootScope
-	isManager            bool
+	boot *mfutil.BootScope
+
 	clusterName          string
 	controlPlaneEndpoint string
 	GableNameSpace       string
@@ -160,13 +160,6 @@ func (k *KubeadmPlugin) initControlPlane() error {
 		return err
 	}
 
-	// step 5 create secret for Global CA
-	if k.isManager {
-		if err := k.creatSecretForGlobalCA(); err != nil {
-			log.Warnf("No global CA need to load in secret: %v", err)
-		}
-	}
-
 	return nil
 }
 
@@ -189,12 +182,6 @@ func (k *KubeadmPlugin) joinControlPlane() error {
 		return err
 	}
 
-	// step 4 create secret for Global CA
-	if k.isManager {
-		if err := k.creatSecretForGlobalCA(); err != nil {
-			log.Warnf("No global CA need to load in secret: %v", err)
-		}
-	}
 	return nil
 }
 
@@ -357,16 +344,9 @@ func (k *KubeadmPlugin) getBKEConfig(bkeConfigNS string) error {
 	if err != nil {
 		return err
 	}
-	log.Info("------------------------")
-	log.Info("get bke addons information")
-	log.Info(k.boot.BkeConfig)
-	log.Info("------------------------")
+
 	k.boot.BkeConfig = config
-	for _, addon := range config.Addons {
-		if addon.Name == "cluster-api" {
-			k.isManager = true
-		}
-	}
+
 	currentNode, err := bkenode.Nodes(config.Nodes).CurrentNode()
 	if err != nil {
 		return errors.Wrapf(err, "failed to get current node")
