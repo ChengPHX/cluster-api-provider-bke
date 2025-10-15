@@ -1,3 +1,15 @@
+/*
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * openFuyao is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain a copy of Mulan PSL v2 at:
+ *          http://license.coscl.org.cn/MulanPSL2
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
+ */
+
 package containerd
 
 import (
@@ -14,6 +26,8 @@ import (
 	"runtime"
 	"strings"
 	"text/template"
+
+	bkev1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 
 	econd "gopkg.openfuyao.cn/bkeagent/pkg/executor/containerd"
 	"gopkg.openfuyao.cn/bkeagent/pkg/executor/exec"
@@ -134,6 +148,131 @@ func (cp *ContainerdPlugin) createHostsTOML(runtimeParam map[string]string) erro
 	return nil
 }
 
+func createTempScript(content string) (string, error) {
+	tmpFile, err := os.CreateTemp("", "containerd-script-*.sh")
+	if err != nil {
+		return "", fmt.Errorf("create temporary file failed: %w", err)
+	}
+	defer tmpFile.Close()
+
+	if !strings.HasPrefix(strings.TrimSpace(content), "#!") {
+		content = "#!/bin/bash\n" + content
+	}
+
+	if _, err = tmpFile.WriteString(content); err != nil {
+		return "", fmt.Errorf("write content filed: %v", err)
+	}
+
+	return tmpFile.Name(), nil
+}
+
+func (cp *ContainerdPlugin) executeScript(script *bkev1beta1.ScriptConfig) error {
+	var scriptContent string
+	var scriptPath string
+
+	if script.Content != "" {
+		scriptContent = script.Content
+		tmpFile, err := createTempScript(scriptContent)
+		if err != nil {
+			return fmt.Errorf("failed to create temporary script: %v", err)
+		}
+		defer os.Remove(tmpFile)
+		scriptPath = tmpFile
+	} else if script.Path != "" {
+		if _, err := os.Stat(script.Path); os.IsNotExist(err) {
+			return fmt.Errorf("script file does not exist: %s", script.Path)
+		}
+		scriptPath = script.Path
+	} else {
+		return nil
+	}
+
+	if err := os.Chmod(scriptPath, utils.RwxRxRx); err != nil {
+		return fmt.Errorf("failed to set script permissions: %v", err)
+	}
+
+	out, err := cp.exec.ExecuteCommandWithCombinedOutput(script.Interpreter, append([]string{scriptPath}, script.Args...)...)
+	if err != nil {
+		log.Warnf("execute shell script failed, err: %v, out: %s", err, out)
+	}
+	return nil
+}
+
+func generateOverrideService(service *bkev1beta1.ServiceConfig) error {
+	generate := NewServiceDropInGenerator("")
+	if generate == nil {
+		return fmt.Errorf("new service drop in generator failed")
+	}
+	return generate.GenerateServiceDropIn(service)
+}
+
+func renderConfigToml(main *bkev1beta1.MainConfig, runtimeParam map[string]string) error {
+	if runtimeParam == nil {
+		return fmt.Errorf("runtime param is nil")
+	}
+	if main.SandboxImage != "" {
+		runtimeParam["sandbox"] = main.SandboxImage
+	}
+	if main.Root != "" {
+		runtimeParam["dataRoot"] = main.Root
+	}
+	if main.State != "" {
+		runtimeParam["dataState"] = main.State
+	}
+	if main.ConfigPath != "" {
+		runtimeParam["configPath"] = main.ConfigPath
+	}
+	if main.MetricsAddress != "" {
+		runtimeParam["metricsAddress"] = main.MetricsAddress
+	}
+	// Render configuration file
+	if err := writeConfigToDisk(runtimeParam); err != nil {
+		return err
+	}
+	return nil
+}
+
+func generateHostsToml(registry *bkev1beta1.RegistryConfig) error {
+	generate := NewHostsTOMLGenerator(registry.ConfigPath)
+	if generate == nil {
+		return fmt.Errorf("new hosts toml generator failed")
+	}
+	return generate.GenerateMultipleHostsTOML(registry.Configs)
+}
+
+// 根据cr配置containerd
+func (cp *ContainerdPlugin) generateContainerdCfg(runtimeParam map[string]string) error {
+	cc, err := plugin.GetContainerdConfig(runtimeParam["containerdConfig"])
+	if err != nil {
+		return fmt.Errorf("get containerd config: %v", err)
+	}
+	if cc.Script != nil {
+		// script shell script execution configuration
+		if err = cp.executeScript(cc.Script); err != nil {
+			return fmt.Errorf("execute script failed: %v", err)
+		}
+	}
+	if cc.Service != nil {
+		// 处理containerd.service
+		if err = generateOverrideService(cc.Service); err != nil {
+			return fmt.Errorf("generate containerd override service failed: %v", err)
+		}
+	}
+	if cc.Main != nil {
+		// 处理config.toml
+		if err = renderConfigToml(cc.Main, runtimeParam); err != nil {
+			return fmt.Errorf("render containerd config toml failed: %v", err)
+		}
+	}
+	if cc.Registry != nil {
+		// 处理hosts.toml
+		if err = generateHostsToml(cc.Registry); err != nil {
+			return fmt.Errorf("generate containerd hosts toml failed: %v", err)
+		}
+	}
+	return nil
+}
+
 func (cp *ContainerdPlugin) Param() map[string]plugin.PluginParam {
 	return map[string]plugin.PluginParam{
 		"url": {
@@ -185,6 +324,13 @@ func (cp *ContainerdPlugin) Param() map[string]plugin.PluginParam {
 			Default:     "",
 			Description: "Specify the insecure registries, split by ','",
 		},
+		"containerdConfig": {
+			Key:         "containerdConfig",
+			Value:       "NameSpace:Name",
+			Required:    false,
+			Default:     "",
+			Description: "Specify the containerd config, example ns:name",
+		},
 	}
 }
 
@@ -214,52 +360,69 @@ func (cp *ContainerdPlugin) Execute(commands []string) ([]string, error) {
 	if err != nil {
 		return result, err
 	}
-	if !utils.Exists(runtimeParam["dataRoot"]) {
-		if err = os.MkdirAll(runtimeParam["dataRoot"], 0711); err != nil {
-			return nil, err
-		}
-	}
-
-	if runtimeParam["insecureRegistries"] != "" {
-		registries := strings.Split(runtimeParam["insecureRegistries"], ",")
-		for i, registry := range registries {
-			if registry == runtimeParam["repo"] && runtimeParam["repo"] != "cr.openfuyao.cn" {
-				registries = append(registries[:i], registries[i+1:]...)
-				runtimeParam["insecureRegistries"] = strings.Join(registries, ",")
-				runtimeParam["repoInsecure"] = "true"
-				break
+	runtimeParam["platform"] = cp.getPlatform()
+	if runtimeParam["containerdConfig"] == "" {
+		// 旧逻辑处理
+		if !utils.Exists(runtimeParam["dataRoot"]) {
+			if err = os.MkdirAll(runtimeParam["dataRoot"], 0711); err != nil {
+				return nil, err
 			}
 		}
-	}
-	runtimeParam["platform"] = cp.getPlatform()
 
-	// Render configuration file
-	if err = writeConfigToDisk(runtimeParam); err != nil {
-		return nil, err
+		if runtimeParam["insecureRegistries"] != "" {
+			registries := strings.Split(runtimeParam["insecureRegistries"], ",")
+			for i, registry := range registries {
+				if registry == runtimeParam["repo"] && runtimeParam["repo"] != "cr.openfuyao.cn" {
+					registries = append(registries[:i], registries[i+1:]...)
+					runtimeParam["insecureRegistries"] = strings.Join(registries, ",")
+					runtimeParam["repoInsecure"] = "true"
+					break
+				}
+			}
+		}
+
+		// Render configuration file
+		if err = writeConfigToDisk(runtimeParam); err != nil {
+			return nil, err
+		}
+		// Write hosts.toml
+		if err = cp.createHostsTOML(runtimeParam); err != nil {
+			log.Errorf("Failed to create hosts.toml: %v", err)
+			return result, err
+		}
+	} else {
+		// 新逻辑，从cr中获取containerd获取数据配置containerd
+		if err = cp.generateContainerdCfg(runtimeParam); err != nil {
+			log.Errorf("Failed to generate containerd config from cr: %v", err)
+			return result, err
+		}
 	}
-	// Write hosts.toml
-	if err = cp.createHostsTOML(runtimeParam); err != nil {
-		log.Errorf("Failed to create hosts.toml: %v", err)
-		return result, err
-	}
+
 	// enable and start containerd
-	out, err := cp.exec.ExecuteCommandWithCombinedOutput("sh", "-c", "systemctl enable containerd")
-	if err != nil {
-		log.Warnf("enable containerd failed, err: %v, out: %s", err, out)
-	}
-
-	// Start the containerd
-	out, err = cp.exec.ExecuteCommandWithCombinedOutput("sh", "-c", "systemctl restart containerd")
-	if err != nil {
-		errorMsg := fmt.Sprintf("start docker failed, err: %v, out: %s", err, out)
-		log.Errorf(errorMsg)
-		return []string{errorMsg}, fmt.Errorf(errorMsg)
+	if res, err := cp.startContainerdService(); err != nil {
+		return res, err
 	}
 
 	if err = econd.WaitContainerdReady(); err != nil {
 		return nil, err
 	}
 	return result, nil
+}
+
+func (cp *ContainerdPlugin) startContainerdService() ([]string, error) {
+	out, err := cp.exec.ExecuteCommandWithCombinedOutput("sh", "-c", "systemctl enable containerd")
+	if err != nil {
+		log.Warnf("enable containerd failed, err: %v, out: %s", err, out)
+	}
+
+	out, err = cp.exec.ExecuteCommandWithCombinedOutput("sh", "-c", "systemctl restart containerd")
+	if err != nil {
+		errorMsg := fmt.Sprintf("start docker failed, err: %v, out: %s", err, out)
+		log.Errorf(errorMsg)
+		return []string{errorMsg}, fmt.Errorf("start docker failed, err: %v, out: %s", err, out)
+	}
+
+	return []string{}, nil
 }
 
 func downloadTar(url, tar string) error {
@@ -389,6 +552,12 @@ func commonFuncMaps() template.FuncMap {
 	return template.FuncMap{
 		"split": func(s string, sep string) []string {
 			return strings.Split(s, sep)
+		},
+		"default": func(value, defaultValue interface{}) interface{} {
+			if value == nil || value == "" {
+				return defaultValue
+			}
+			return value
 		},
 	}
 }

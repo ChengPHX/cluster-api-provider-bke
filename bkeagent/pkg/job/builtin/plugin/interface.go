@@ -12,6 +12,7 @@ import (
 	bkevalidte "gopkg.openfuyao.cn/bkecommon/cluster/validation"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/util/json"
@@ -22,7 +23,12 @@ import (
 )
 
 var (
-	kubeconfig = fmt.Sprintf("%s/%s", utils.Workspace, "config")
+	kubeconfig    = fmt.Sprintf("%s/%s", utils.Workspace, "config")
+	containerdGVK = schema.GroupVersionKind{
+		Group:   "bke.bocloud.com",
+		Version: "v1beta1",
+		Kind:    "ContainerdConfig",
+	}
 )
 
 type Plugin interface {
@@ -150,4 +156,43 @@ func GetBkeConfigFromBkeCluster(bkeCluster *bkev1beta1.BKECluster) (*bkev1beta1.
 	}
 
 	return bkeConfig, nil
+}
+
+func GetContainerdConfig(containerdCconfigNS string) (*bkev1beta1.ContainerdConfigSpec, error) {
+	c, err := clientutil.NewKubernetesClient(kubeconfig)
+	if err != nil {
+		return nil, err
+	}
+	// build gvr
+	gvr := schema.GroupVersionResource{
+		Group:    containerdGVK.Group,
+		Version:  containerdGVK.Version,
+		Resource: strings.ToLower(containerdGVK.Kind) + "s",
+	}
+
+	namespace, name, err := utils.SplitNameSpaceName(containerdCconfigNS)
+	if err != nil {
+		return nil, err
+	}
+	containerdConfig, err := c.DynamicClient.Resource(gvr).Namespace(namespace).Get(context.Background(), name, v1.GetOptions{})
+	if err != nil {
+		return nil, errors.Errorf("Get ContainerdConfig %s error: %v", containerdConfig, err)
+	}
+
+	// 先提取 spec 字段
+	spec, found, err := unstructured.NestedMap(containerdConfig.Object, "spec")
+	if err != nil {
+		return nil, fmt.Errorf("get spec field failed: %v", err)
+	}
+	if !found {
+		return nil, fmt.Errorf("spec field not found in containerd config")
+	}
+
+	// 将 spec 部分转换为目标结构体
+	cc := &bkev1beta1.ContainerdConfigSpec{}
+	if err = runtime.DefaultUnstructuredConverter.FromUnstructured(spec, cc); err != nil {
+		return nil, fmt.Errorf("convert spec to ContainerdConfigSpec failed: %v", err)
+	}
+
+	return cc, nil
 }

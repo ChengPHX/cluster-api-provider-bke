@@ -1,6 +1,6 @@
 version = 3
-root = '{{.dataRoot}}'
-state = '/run/containerd'
+root = '{{.dataRoot | default "/var/lib/containerd"}}'
+state = '{{.dataState | default "/run/containerd"}}'
 temp = ''
 disabled_plugins = []
 required_plugins = []
@@ -31,7 +31,7 @@ imports = []
   format = ''
 
 [metrics]
-  address = ''
+  address = '{{.metricsAddress | default ""}}'
   grpc_histogram = false
 
 [plugins]
@@ -50,7 +50,7 @@ imports = []
       sandbox = '{{.sandbox}}'
 
     [plugins.'io.containerd.cri.v1.images'.registry]
-      config_path = '/etc/containerd/certs.d'
+      config_path = '{{.configPath | default "/etc/containerd/certs.d"}}'
 
     [plugins.'io.containerd.cri.v1.images'.image_decryption]
       key_model = 'node'
