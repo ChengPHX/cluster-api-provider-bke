@@ -29,6 +29,7 @@ func NewEnsureCerts(ctx *phaseframe.PhaseContext) phaseframe.Phase {
 }
 
 func (e *EnsureCerts) Execute() (_ ctrl.Result, err error) {
+
 	if err = e.certsGenerator.LookUpOrGenerate(); err != nil {
 		return ctrl.Result{}, errors.Errorf("failed to generate certs, err: %v", err)
 	}
