@@ -31,7 +31,7 @@ imports = []
   format = ''
 
 [metrics]
-  address = '{{.metricsAddress | default ""}}'
+  {{if .metricsAddress}}  address = '{{.metricsAddress}}'{{end}}
   grpc_histogram = false
 
 [plugins]
