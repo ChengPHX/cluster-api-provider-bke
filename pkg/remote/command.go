@@ -12,6 +12,7 @@ type Command struct {
 	Cmds   Commands `json:"cmds,omitempty"`   // List of commands to execute
 	FileUp []File   `json:"fileUp,omitempty"` // List of files to upload
 }
+
 type File struct {
 	Src string `json:"src,omitempty"` // Source file path
 	Dst string `json:"dst,omitempty"` // Destination file path
