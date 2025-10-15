@@ -3,10 +3,17 @@ package kubelet
 import (
 	"context"
 	_ "embed"
+	"encoding/json"
 	"fmt"
+	"gopkg.openfuyao.cn/bkeagent/utils/clientutil"
+	"io"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/client-go/dynamic"
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"text/template"
 	"time"
@@ -31,6 +38,9 @@ import (
 	"gopkg.openfuyao.cn/bkeagent/utils/mfutil"
 	"gopkg.openfuyao.cn/bkeagent/utils/pkiutil"
 	"gopkg.openfuyao.cn/bkeagent/utils/runtime"
+
+	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+	Runtime "k8s.io/apimachinery/pkg/runtime"
 )
 
 var (
@@ -53,8 +63,9 @@ type kubeletPlugin struct {
 	docker     docker.DockerClient
 	containerd containerd.ContainerdClient
 
-	exec      exec.Executor
-	k8sClient client.Client
+	exec          exec.Executor
+	k8sClient     client.Client
+	dynamicClinet dynamic.Interface
 	//bkeConfig *bkev1beta1.BKEConfig
 }
 
@@ -225,6 +236,42 @@ func (kp *kubeletPlugin) Param() map[string]plugin.PluginParam {
 			Default:     bkeinit.DefaultCgroupDriver,
 			Description: "kubelet cgroup driver",
 		},
+		// 新增：直接读取 KubeletConfig CR 的参数
+		"useDeliveredConfig": {
+			Key:         "useDeliveredConfig",                                     //参数名
+			Value:       "",                                                       //预留字段
+			Required:    false,                                                    //是否必填（true=必须传，false=可缺省）
+			Default:     "false",                                                  //缺省值（Required=false 时，没传参数就用这个值）
+			Description: "use config from KubeletConfig CR instead of generating", //// 参数描述
+		},
+		"kubeletConfigName": {
+			Key:         "kubeletConfigName",
+			Value:       "",
+			Required:    false,
+			Default:     "",
+			Description: "KubeletConfig CR name in manager cluster",
+		},
+		"kubeletConfigNamespace": {
+			Key:         "kubeletConfigNamespace",
+			Value:       "",
+			Required:    false,
+			Default:     "bke-system",
+			Description: "KubeletConfig CR namespace in manager cluster",
+		},
+		"configPath": {
+			Key:         "configPath",
+			Value:       "",
+			Required:    false,
+			Default:     utils.GetKubeletConfPath(),
+			Description: "local path to store kubelet config",
+		},
+		"fileBasePath": {
+			Key:         "fileBasePath",
+			Value:       "",
+			Required:    false,
+			Default:     "/etc/kubernetes",
+			Description: "base path for delivered files",
+		},
 	}
 }
 
@@ -236,33 +283,26 @@ func (kp *kubeletPlugin) Execute(commands []string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := kp.generateKubeletConfig(config); err != nil {
-		return nil, err
-	}
-
-	// 对应 /etc/kubernetes/manifests，目前作用不大 待删除
-	if !utils.Exists(config["manifestDir"]) {
-		if err := os.MkdirAll(config["manifestDir"], utils.RwRR); err != nil {
-			log.Errorf("failed to create dir %s: %v", config["manifestDir"], err)
-		}
-	}
-	// 挂载卷，目前作用不大 待删除
-	config["extraVolumes"] = kp.extraVolumes(config)
-	// rm dataRootDir/cpu_manager_state
-	if err := kp.exec.ExecuteCommand("/bin/sh", "-c", fmt.Sprintf("rm -f %s/cpu_manager_state",
-		config["dataRootDir"])); err != nil {
-		log.Warnf("failed to remove cpu_manager_state, err: %v", err)
-	}
-	_ = mountList()
-
 	// 下载并安装 kubelet 二进制文件
 	if err := kp.downloadAndInstallKubeletBinary(config); err != nil {
 		return nil, err
 	}
 
-	// 渲染kubelet.service文件
-	if err := kp.renderKubeletService(config); err != nil {
-		return nil, err
+	// 处理从管理集群直接读取 KubeletConfig CR
+	if config["useDeliveredConfig"] == "true" {
+		if err := kp.readConfigFromKubeletConfigCR(config); err != nil {
+			log.Warnf("failed to read config from kubeletConfig CR:%v, fallback to generate config", err)
+			return nil, err
+		}
+	} else {
+		// 原有的kubelet.config配置生成
+		if err := kp.generateKubeletConfig(config); err != nil {
+			return nil, err
+		}
+		// 原有的渲染kubelet.service
+		if err := kp.renderKubeletService(config); err != nil {
+			return nil, err
+		}
 	}
 
 	if err := kp.ensureImages(config); err != nil {
@@ -281,7 +321,7 @@ func (kp *kubeletPlugin) Execute(commands []string) ([]string, error) {
 	if err != nil {
 		errorMsg := fmt.Sprintf("start kubelet failed, err: %v, out: %s", err, out)
 		log.Errorf(errorMsg)
-		return []string{errorMsg}, fmt.Errorf(errorMsg)
+		return []string{errorMsg}, fmt.Errorf("start kubelet failed, err: %v, out: %s", err, out)
 	}
 	// waite for kubelet start
 	_, err = isKubeletActive()
@@ -291,6 +331,282 @@ func (kp *kubeletPlugin) Execute(commands []string) ([]string, error) {
 	log.Info("kubelet started successfully")
 	return nil, nil
 }
+
+func (kp *kubeletPlugin) readConfigFromKubeletConfigCR(config map[string]string) error {
+	kubeletConfigName := config["kubeletConfigName"]
+	kubeletConfigNamespace := config["kubeletConfigNamespace"]
+	if kubeletConfigNamespace == "" {
+		kubeletConfigNamespace = "bke-system"
+	}
+
+	if kubeletConfigName == "" {
+		return fmt.Errorf("kubeletConfigName is required when useDeliveredConfig=true")
+	}
+
+	// 参照 interface.go 的 GetBKECluster 方法，使用 clientutil.NewKubernetesClient
+	c, err := clientutil.NewKubernetesClient(fmt.Sprintf("%s/%s", utils.Workspace, "config"))
+	if err != nil {
+		return fmt.Errorf("failed to create kubernetes client: %v", err)
+	}
+
+	// 定义 KubeletConfig 的 GVR (Group Version Resource)
+	gvr := schema.GroupVersionResource{
+		Group:    confv1beta1.GVK.Group,
+		Version:  confv1beta1.GVK.Version,
+		Resource: "kubeletconfigs", // 复数形式
+	}
+
+	// 使用 dynamic client 获取 KubeletConfig CR
+	unstructuredObj, err := c.DynamicClient.Resource(gvr).Namespace(kubeletConfigNamespace).Get(
+		context.Background(), kubeletConfigName, metav1.GetOptions{})
+	if err != nil {
+		return fmt.Errorf("failed to get KubeletConfig %s/%s from manager cluster: %v",
+			kubeletConfigNamespace, kubeletConfigName, err)
+	}
+
+	// 将 unstructured 对象转换为 KubeletConfig 对象
+	kubeletConfig := &confv1beta1.KubeletConfig{}
+	if err := Runtime.DefaultUnstructuredConverter.FromUnstructured(unstructuredObj.Object, kubeletConfig); err != nil {
+		return fmt.Errorf("failed to convert unstructured object to KubeletConfig: %v", err)
+	}
+
+	log.Infof("1014zqw:%v", kubeletConfig.Spec)
+
+	// 处理 KubeletConfiguration (kubelet.conf)
+	if err := kp.processKubeletConfiguration(kubeletConfig.Spec.KubeletConfig, config); err != nil {
+		return fmt.Errorf("failed to process kubelet configuration: %v", err)
+	}
+	// 处理 KubeletService (kubelet.service)
+	if kubeletConfig.Spec.KubeletService != nil {
+		log.Infof("1015zqw:%v", kubeletConfig.Spec.KubeletService.Service)
+		if err := kp.processKubeletService(&kubeletConfig.Spec.KubeletService.Service); err != nil {
+			return fmt.Errorf("failed to process kubelet service: %v", err)
+		}
+	}
+
+	return nil
+}
+
+func (kp *kubeletPlugin) processKubeletService(kubeletService *confv1beta1.KubeletService) error {
+	//处理 kubelet.service
+	if kubeletService != nil {
+		if err := generateService(kubeletService); err != nil {
+			return fmt.Errorf("generate kubelet service failed: %v", err)
+		}
+		return nil
+	}
+	return fmt.Errorf("kubelet.service is nil")
+}
+
+func generateService(service *confv1beta1.KubeletService) error {
+	generate := NewServiceData("")
+	if generate == nil {
+		return fmt.Errorf("new service in cr failed")
+	}
+	return generate.GenerateService(service)
+}
+
+type VariableSubstitutor struct {
+	config map[string]string
+	exec   exec.Executor
+}
+
+func (vs *VariableSubstitutor) Substitute(content string) (string, error) {
+	// 支持多种变量格式：
+	// ${VAR_NAME} - 简单变量替换
+	// ${EXPR:command} - 执行命令获取值
+	// ${EXPR:hostname} - 系统命令
+	// ${EXPR:hostname -I | awk '{print $1}'} - 复杂命令
+
+	re := regexp.MustCompile(`\\$\\{([^}]+)\\}`)
+	return re.ReplaceAllStringFunc(content, func(match string) string {
+		// 提取变量名
+		varName := strings.Trim(match, "${}")
+
+		// 检查是否是表达式
+		if strings.HasPrefix(varName, "EXPR:") {
+			command := strings.TrimPrefix(varName, "EXPR:")
+			value, err := vs.exec.ExecuteCommandWithOutput("sh", "-c", command)
+			if err != nil {
+				log.Warnf("failed to execute expression %s: %v", command, err)
+				return match // 返回原始字符串
+			}
+			return strings.TrimSpace(value)
+		}
+
+		// 简单变量替换
+		if value, exists := vs.config[varName]; exists {
+			return value
+		}
+
+		// 系统环境变量
+		if value := os.Getenv(varName); value != "" {
+			return value
+		}
+
+		log.Warnf("variable %s not found", varName)
+		return match // 返回原始字符串
+	}), nil
+}
+
+func (kp *kubeletPlugin) processKubeletConfiguration(kubeletConfiguration map[string]Runtime.RawExtension, config map[string]string) error {
+	if kubeletConf, exists := kubeletConfiguration["kubelet.conf"]; exists {
+		// 步骤1：解析 kubeletConf.Raw（它是包含 raw 字段的 JSON）
+		type RawConfig struct {
+			Raw string `json:"raw"` // 匹配 JSON 中的 "raw" 字段
+		}
+		var rawConfig RawConfig
+		if err := json.Unmarshal(kubeletConf.Raw, &rawConfig); err != nil {
+			return fmt.Errorf("failed to unmarshal raw config: %v", err)
+		}
+		// 此时 rawConfig.Raw 就是纯 YAML 字符串（如 "apiVersion: ... kind: ..."）
+
+		// 步骤2：变量替换（复用原有逻辑，对纯 YAML 内容替换）
+		content := rawConfig.Raw
+		if config["enableVariableSubstitution"] == "true" {
+			substitutor := &VariableSubstitutor{
+				config: config,
+				exec:   kp.exec,
+			}
+			substitutedContent, err := substitutor.Substitute(content)
+			if err != nil {
+				return fmt.Errorf("failed to substitute variables: %v", err)
+			}
+			content = substitutedContent
+		}
+
+		// 步骤3：写入纯 YAML 内容到 config.yaml（无 JSON 包装）
+		localPath := config["configPath"]
+		if localPath == "" {
+			localPath = utils.GetKubeletConfPath()
+		}
+		// 手动打开文件，确保写入后刷新到磁盘
+		file, err := os.OpenFile(localPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0644)
+		if err != nil {
+			return fmt.Errorf("failed to open config file: %v", err)
+		}
+		if _, err := file.WriteString(content); err != nil {
+			return fmt.Errorf("failed to write config content: %v", err)
+		}
+		if err := file.Sync(); err != nil { // 强制刷盘
+			return fmt.Errorf("failed to sync config to disk: %v", err)
+		}
+		err = file.Close()
+		if err != nil {
+			return err
+		} // 确保关闭
+
+		// 步骤4：检查并追加 providerID
+		providerID, providerIDExists := config["providerID"]
+		if !providerIDExists || strings.TrimSpace(providerID) == "" {
+			log.Warnf("providerID is empty, skip appending to %s", localPath)
+		} else {
+			// 传入明确的 localPath，避免路径不一致
+			if err := kp.appendProviderIDToConfYaml(config); err != nil {
+				log.Errorf("failed to append providerID to %s: %v", localPath, err)
+				return err // 按需决定是否返回错误（若为必填项则返回，否则 Warn）
+			}
+		}
+		log.Infof("successfully wrote pure YAML config to %s", localPath)
+	}
+	return nil
+}
+
+// 处理 kubelet.service
+//func (kp *kubeletPlugin) processKubeletService(kubeletService confv1beta1.KubeletServiceSpec, config map[string]string) error {
+//
+//	// 构建服务参数
+//	param := make(map[string]string)
+//
+//	// 基础参数
+//	param["hostName"] = utils.HostName()
+//	param["kubeletConfig"] = utils.GetKubeletConfPath()
+//
+//	// 从 KubeletServiceSpec 中获取参数
+//	if len(kubeletService.After) > 0 {
+//		param["after"] = strings.Join(kubeletService.After, " ")
+//	}
+//
+//	if kubeletService.RestartPolicy != "" {
+//		param["restartPolicy"] = kubeletService.RestartPolicy
+//	}
+//
+//	if kubeletService.RestartSec > 0 {
+//		param["restartSec"] = fmt.Sprintf("%d", kubeletService.RestartSec)
+//	}
+//
+//	if kubeletService.StartLimitInterval > 0 {
+//		param["startLimitInterval"] = fmt.Sprintf("%d", kubeletService.StartLimitInterval)
+//	}
+//
+//	// 环境变量
+//	if len(kubeletService.Environment) > 0 {
+//		envVars := make([]string, 0, len(kubeletService.Environment))
+//		for key, value := range kubeletService.Environment {
+//			envVars = append(envVars, fmt.Sprintf("%s=%s", key, value))
+//		}
+//		param["environment"] = strings.Join(envVars, " ")
+//	}
+//
+//	// 额外参数
+//	if len(kubeletService.ExtraArgs) > 0 {
+//		param["extraArgs"] = strings.Join(kubeletService.ExtraArgs, " ")
+//	}
+//
+//	// 运行时端点
+//	if kubeletService.RuntimeEndpoint != "" {
+//		param["runtimeEndpoint"] = kubeletService.RuntimeEndpoint
+//	} else {
+//		// 根据运行时类型设置默认值
+//		switch runtime.DetectRuntime() {
+//		case runtime.ContainerRuntimeContainerd:
+//			param["runtimeEndpoint"] = "unix:///run/containerd/containerd.sock"
+//		case runtime.ContainerRuntimeDocker:
+//			param["runtimeEndpoint"] = "unix:///var/run/cri-dockerd.sock"
+//		}
+//	}
+//
+//	// Pod 基础设施容器镜像
+//	if kubeletService.PodInfraContainerImage != "" {
+//		param["podInfraContainerImage"] = kubeletService.PodInfraContainerImage
+//	} else {
+//		// 使用默认值
+//		param["podInfraContainerImage"] = fmt.Sprintf("%s/kubernetes/pause:%s",
+//			strings.TrimRight(config["imageRepo"], "/"), bkeinit.DefaultPauseImageTag)
+//	}
+//
+//	// 渲染服务文件
+//	t, err := template.New("kubeletService").Parse(kubeletService)
+//	if err != nil {
+//		return err
+//	}
+//
+//	if !utils.Exists(utils.SystemdDir) {
+//		if err := os.MkdirAll(utils.SystemdDir, utils.RwxRxRx); err != nil {
+//			return errors.Errorf("create %q directory failed: %v", utils.SystemdDir, err)
+//		}
+//	}
+//
+//	servicePath := config["servicePath"]
+//	if servicePath == "" {
+//		servicePath = utils.GetKubeletServicePath()
+//	}
+//
+//	writer, err := os.OpenFile(servicePath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, utils.RwxRxRx)
+//	defer writer.Close()
+//	if err != nil {
+//		return errors.Errorf("open kubelet service file failed: %v", err)
+//	}
+//
+//	if err := t.Execute(writer, param); err != nil {
+//		return errors.Errorf("execute kubelet service template failed: %v", err)
+//	}
+//
+//	log.Infof("successfully rendered kubelet service from KubeletConfig CR")
+//	return nil
+//
+//	return nil
+//}
 
 func (kp *kubeletPlugin) handlerKubeletServiceParam(config map[string]string) map[string]string {
 	param := make(map[string]string)
@@ -372,6 +688,112 @@ func (kp *kubeletPlugin) generateKubeletConfigByHostOS(config map[string]string)
 			}
 		}
 	}
+	return nil
+}
+
+// 准备 YAML 格式的 providerID 行
+func getProviderIDLine(commandMap map[string]string) (string, error) {
+	providerID, exists := commandMap["providerID"]
+	if !exists || strings.TrimSpace(providerID) == "" {
+		return "", fmt.Errorf("commandMap['providerID'] is empty or missing")
+	}
+	return fmt.Sprintf("providerID: %s\n", providerID), nil // YAML 需冒号后加空格
+}
+
+// 确保配置文件所在目录存在，不存在则创建
+func ensureDirExists(filePath string) error {
+	dir := filepath.Dir(filePath)
+	if _, err := os.Stat(dir); os.IsNotExist(err) {
+		if err := os.MkdirAll(dir, 0755); err != nil { // 0755：目录常规权限
+			return fmt.Errorf("create dir %s: %w", dir, err)
+		}
+		log.Infof("created target dir: %s", dir)
+	}
+	return nil
+}
+
+// 打开配置文件（追加模式，不存在则创建）
+func openConfFile(filePath string) (*os.File, error) {
+	file, err := os.OpenFile(
+		filePath,
+		os.O_APPEND|os.O_RDWR|os.O_CREATE, // 追加+写+创建
+		0644,                              // 0644：配置文件常规权限（所有者读写，其他只读）
+	)
+	if err != nil {
+		return nil, fmt.Errorf("open file %s: %w", filePath, err)
+	}
+	return file, nil
+}
+
+// 确保文件末尾以换行符结尾（避免内容追加到同一行）
+func ensureFileEndsWithNewline(file *os.File) error {
+	fileInfo, err := file.Stat()
+	if err != nil {
+		return fmt.Errorf("get file info: %w", err)
+	}
+	if fileInfo.Size() == 0 { // 空文件无需处理换行
+		return nil
+	}
+
+	// 移动指针到文件最后1字节，检查是否为换行符
+	if _, err := file.Seek(-1, io.SeekEnd); err != nil {
+		return fmt.Errorf("seek file end: %w", err)
+	}
+
+	buf := make([]byte, 1)
+	if _, err := file.Read(buf); err != nil {
+		return fmt.Errorf("read file end: %w", err)
+	}
+
+	// 无换行符则补充
+	if buf[0] != '\n' {
+		if _, err := file.WriteString("\n"); err != nil {
+			return fmt.Errorf("write newline: %w", err)
+		}
+	}
+	return nil
+}
+
+// 将 providerID 追加到 conf.yaml 最后一行
+func (kp *kubeletPlugin) appendProviderIDToConfYaml(commandMap map[string]string) error {
+	// 步骤1：准备写入内容
+	line, err := getProviderIDLine(commandMap)
+	localPath := commandMap["configPath"]
+	if localPath == "" {
+		localPath = utils.GetKubeletConfPath()
+	}
+	if err != nil {
+		log.Errorf("prepare line failed: %v", err)
+		return err
+	}
+
+	// 步骤2：确保目录存在
+	if err := ensureDirExists(localPath); err != nil {
+		log.Errorf("ensure dir failed: %v", err)
+		return err
+	}
+
+	// 步骤3：打开文件（defer 确保关闭）
+	file, err := openConfFile(localPath)
+	if err != nil {
+		log.Errorf("open file failed: %v", err)
+		return err
+	}
+	defer file.Close()
+
+	// 步骤4：处理文件末尾换行
+	if err := ensureFileEndsWithNewline(file); err != nil {
+		log.Errorf("handle newline failed: %v", err)
+		return err
+	}
+
+	// 步骤5：追加写入
+	if _, err := file.WriteString(line); err != nil {
+		log.Errorf("append line failed: %v", err)
+		return fmt.Errorf("write line to %s: %w", localPath, err)
+	}
+
+	log.Infof("success append providerID to %s: %s", localPath, strings.TrimSpace(line))
 	return nil
 }
 
@@ -509,7 +931,6 @@ func mountList() [][]string {
 			}
 		}
 	}
-
 	return mountList
 }
 
