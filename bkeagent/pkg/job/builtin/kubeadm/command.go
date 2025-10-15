@@ -111,6 +111,18 @@ func (k *KubeadmPlugin) installKubeletCommand() error {
 		"chmod=755",
 		fmt.Sprintf("url=%s", kubeletUrl),
 	}
+
+	// bccluster CR中不填KubeletConfigRef 或者 KubeletConfigRef.Name为空就是默认的值
+	if k.boot.KubeletConfigRef != nil && k.boot.KubeletConfigRef.Name != "" {
+		command = append(command, "useDeliveredConfig=true")
+		command = append(command, fmt.Sprintf("kubeletConfigName=%s", k.boot.KubeletConfigRef.Name))
+		if k.boot.KubeletConfigRef.Namespace != "" {
+			command = append(command, fmt.Sprintf("kubeletConfigNamespace=%s", k.boot.KubeletConfigRef.Namespace))
+		} else {
+			command = append(command, fmt.Sprintf("kubeletConfigNamespace=%s", k.GableNameSpace))
+		}
+	}
+
 	kp := kubeletPlugin.New(k.k8sClient, k.exec)
 	if _, err := kp.Execute(command); err != nil {
 		return errors.Wrap(err, "failed to run kubelet plugin, when install kubelet")
