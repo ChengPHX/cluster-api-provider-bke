@@ -147,12 +147,14 @@ func (k *BKEKubernetesCertGenerator) LookUpOrGenerate() error {
 func (k *BKEKubernetesCertGenerator) NeedGenerate() (bool, error) {
 	bkeCerts := pkiutil.GetDefaultCertList()
 	bkeCerts = append(bkeCerts, pkiutil.BKEAdminKubeConfig())
+
 	for _, cert := range bkeCerts {
 		exit, err := k.lookup(cert)
 		if err != nil {
 			return false, err
 		}
 		if !exit {
+			log.Infof("need generate cert again: %v", cert.Name)
 			return true, nil
 		}
 	}
