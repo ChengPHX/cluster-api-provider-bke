@@ -33,14 +33,6 @@ func (e *EnsureCerts) Execute() (_ ctrl.Result, err error) {
 		return ctrl.Result{}, errors.Errorf("failed to generate certs, err: %v", err)
 	}
 
-	need, err := e.certsGenerator.NeedGenerate()
-	if err != nil {
-		return ctrl.Result{}, err
-	}
-	if need {
-		return ctrl.Result{}, errors.Errorf("certs need generate again, err: %v", err)
-	}
-
 	return ctrl.Result{}, nil
 }
 
