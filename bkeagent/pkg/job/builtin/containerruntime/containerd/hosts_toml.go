@@ -23,6 +23,7 @@ import (
 	bkev1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 
 	"gopkg.openfuyao.cn/bkeagent/utils"
+	"gopkg.openfuyao.cn/bkeagent/utils/log"
 )
 
 const (
@@ -94,7 +95,8 @@ func (g *HostsTOMLGenerator) GenerateHostsTOML(registryName string, config *bkev
 
 func (g *HostsTOMLGenerator) GenerateMultipleHostsTOML(registryConfigs map[string]bkev1beta1.RegistryHostConfig) error {
 	if registryConfigs == nil {
-		return fmt.Errorf("registry configs is nil")
+		log.Errorf("registry config is nil, no need to generate containerd config")
+		return nil
 	}
 
 	var errors []string
