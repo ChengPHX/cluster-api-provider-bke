@@ -472,7 +472,6 @@ func ContainerRuntimeClean(cfg *bkev1beta1.BKEConfig, extra ExtraClean) error {
 		}
 		extra.AddFileToClean("/usr/bin/containerd")
 		extra.AddFileToClean("/usr/bin/containerd-shim")
-		extra.AddFileToClean("/usr/bin/containerd-shim-shimless-v2")
 		extra.AddFileToClean("/usr/bin/containerd-shim-runc-v2")
 		extra.AddFileToClean("/usr/bin/crictl")
 		extra.AddFileToClean("/etc/crictl.yaml")
@@ -486,6 +485,7 @@ func ContainerRuntimeClean(cfg *bkev1beta1.BKEConfig, extra ExtraClean) error {
 
 		// remove containerd data
 		extra.AddDirToClean(dataRoot)
+		extra.AddDirToClean("/etc/systemd/system/containerd.service.d")
 		// cni dir
 		extra.AddDirToClean("/var/lib/cni")
 		extra.AddDirToClean("/etc/cni")

@@ -834,7 +834,9 @@ func (ep *EnvPlugin) downloadContainerd(lowLevelRuntime string, insecureRegistri
 			fmt.Sprintf("runtime=%s", lowLevelRuntime),
 			fmt.Sprintf("dataRoot=%s", dataRoot),
 			fmt.Sprintf("insecureRegistries=%s", strings.Join(insecureRegistries, ",")),
-			fmt.Sprintf("containerdConfig=%s:%s", cfg.Cluster.ContainerdConfigRef.Namespace, cfg.Cluster.ContainerdConfigRef.Name),
+		}
+		if cfg.Cluster.ContainerdConfigRef != nil {
+			command = append(command, fmt.Sprintf("containerdConfig=%s:%s", cfg.Cluster.ContainerdConfigRef.Namespace, cfg.Cluster.ContainerdConfigRef.Name))
 		}
 		cp := containerdPlugin.New(ep.exec)
 		if _, err := cp.Execute(command); err != nil {
