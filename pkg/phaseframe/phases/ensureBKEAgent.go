@@ -253,7 +253,7 @@ func (e *EnsureBKEAgent) sshPushAgent(ctx context.Context, hosts bkessh.Hosts, l
 	// push and start bkeagent
 	startCommand := bkessh.Command{
 		FileUp: []bkessh.File{
-			{Src: servicePath, Dst: "/etc/systemd/system"}, {Src: deployCACrt, Dst: deployCertDir},
+			{Src: servicePath, Dst: "/etc/systemd/system"}, // {Src: deployCACrt, Dst: deployCertDir},
 		},
 		Cmds: bkessh.Commands{
 			"mv -f /usr/local/bin/bkeagent_* /usr/local/bin/bkeagent",
