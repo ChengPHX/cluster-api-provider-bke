@@ -16,6 +16,7 @@ type BKECert struct {
 	BaseName string
 	CAName   string
 	PkiPath  string
+	IsCA     bool
 	// Some attributes will depend on the InitConfiguration, only known at runtime.
 	// These functions will be run in series, passed both the InitConfiguration and a cert Config.
 	Config CertConfig
@@ -24,8 +25,15 @@ type BKECert struct {
 // CertConfig is a wrapper around certutil.Config extending it with PublicKeyAlgorithm.
 type CertConfig struct {
 	certutil.Config
+	BaseUsages         []x509.KeyUsage
 	Validity           time.Duration
 	PublicKeyAlgorithm x509.PublicKeyAlgorithm
+
+	KeySize            int
+	Country            []string // C
+	Province           []string // ST
+	Locality           []string // L
+	OrganizationalUnit []string // OU
 }
 
 type Certificates []*BKECert
@@ -56,7 +64,9 @@ func (c *Certificates) Export(pkiDirPath string) []string {
 func GetDefaultCertList() Certificates {
 	return Certificates{
 		BKECertRootCA(),
+
 		BKECertAPIServer(),
+
 		BKECertKubeletClient(),
 		// Front Proxy certs
 		BKECertFrontProxyCA(),
@@ -75,14 +85,37 @@ func GetTargetClusterCertList() Certificates {
 		BKECertRootCA(),
 		BKECertEtcdCA(),
 		BKECertFrontProxyCA(),
+
 		// SA
 		BKECertServiceAccount(),
+
 		//certificates
 		BKECertAPIServer(),
 		BKECertKubeletClient(),
+
 		// Front Proxy certs
 		BKECertFrontProxyClient(),
 		// etcd certs
+		BKECertEtcdServer(),
+		BKECertEtcdPeer(),
+		BKECertEtcdHealthcheck(),
+		BKECertEtcdAPIClient(),
+	}
+}
+
+// GetUserCustomCerts get user custom certs
+func GetUserCustomCerts() Certificates {
+	return Certificates{
+		BKECertRootCA(),
+		BKECertAPIServer(),
+		BKECertKubeletClient(),
+
+		// Front Proxy certs
+		BKECertFrontProxyCA(),
+		BKECertFrontProxyClient(),
+
+		// etcd certs
+		BKECertEtcdCA(),
 		BKECertEtcdServer(),
 		BKECertEtcdPeer(),
 		BKECertEtcdHealthcheck(),
@@ -106,6 +139,7 @@ func GetClusterAPICertList() Certificates {
 		// certificates
 		BKECertAPIServer(),
 		BKECertKubeletClient(),
+
 		// Front Proxy certs
 		BKECertFrontProxyClient(),
 		// etcd certs

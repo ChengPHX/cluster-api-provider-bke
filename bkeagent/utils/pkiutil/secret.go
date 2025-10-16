@@ -69,7 +69,7 @@ func StoreClusterAPICert(secret *corev1.Secret, pkiPath string) error {
 		if err != nil {
 			return err
 		}
-		if err := writeCertAndKey(bkeCert, certs[0], key); err != nil {
+		if err := WriteCertAndKey(bkeCert, certs[0], key); err != nil {
 			return err
 		}
 	}
@@ -171,5 +171,44 @@ func UploadBKECertToClusterAPI(c client.Client, certSpec *BKECert, namespace, cl
 		return errors.Wrapf(err, "failed to create cert secret %q", secretName)
 	}
 	log.Infof("upload cert %q to manager cluster, cert secret %q ", certSpec.Name, secretName)
+	return nil
+}
+
+// SaveGlobalCAToSecret save local global ca to cluster secret
+func SaveGlobalCAToSecret(c client.Client, certSpec *BKECert) error {
+
+	crtFile, err := os.ReadFile(pathForCert(certSpec))
+	if err != nil {
+		return errors.Wrapf(err, "failed to read certificate %q cert file %q", certSpec.Name, pathForCert(certSpec))
+	}
+	keyFile, err := os.ReadFile(pathForKey(certSpec))
+	if err != nil {
+		return errors.Wrapf(err, "failed to read certificate %q key file %q", certSpec.Name, pathForKey(certSpec))
+	}
+
+	certSecret := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      utils.GlobalCASecretName,
+			Namespace: utils.GlobalCANamespace,
+		},
+		TypeMeta: metav1.TypeMeta{
+			Kind:       "Secret",
+			APIVersion: "v1",
+		},
+		Data: map[string][]byte{
+			TLSCrtDataName: crtFile,
+			TLSKeyDataName: keyFile,
+		},
+		Type: corev1.SecretTypeOpaque,
+	}
+
+	if err := c.Create(context.Background(), certSecret); err != nil {
+		if apierrors.IsAlreadyExists(err) {
+			log.Infof("cert secret %q already exists, skip", utils.GlobalCASecretName)
+			return nil
+		}
+		return errors.Wrapf(err, "failed to create cert secret %q", utils.GlobalCASecretName)
+	}
+	log.Infof("upload cert %q to manager cluster, cert secret %q ", utils.GlobalCANamespace, utils.GlobalCASecretName)
 	return nil
 }
