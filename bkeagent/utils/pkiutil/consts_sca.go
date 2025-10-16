@@ -152,7 +152,7 @@ const (
 	SchedulerCertAndKeyBaseName = "scheduler"
 
 	// AggregatorCommonName defines aggregator certificate and key base name
-	AggregatorCommonName = "system:kube-aggregator"
+	AggregatorCommonName = "system:aggregator"
 	// AggregatorCertAndKeyBaseName defines aggregator certificate and key base name
 	AggregatorCertAndKeyBaseName = "aggregator"
 
