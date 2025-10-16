@@ -20,7 +20,7 @@ require (
 	google.golang.org/grpc v1.72.2
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1
 	gopkg.in/yaml.v3 v3.0.1
-	gopkg.openfuyao.cn/bkeagent v0.0.5
+	gopkg.openfuyao.cn/bkeagent v0.0.7
 	gopkg.openfuyao.cn/bkecommon v0.0.18
 	gotest.tools/v3 v3.4.0
 	k8s.io/api v0.28.4
