@@ -36,7 +36,7 @@ const (
 	// TLSCrtDataName is the key used to store a TLS certificate in the secret's data field.
 	TLSCrtDataName = "tls.crt"
 	// GlobalCANamespace is the secret namespace for global-ca
-	GlobalCANamespace = "cluster-ca"
+	GlobalCANamespace = "cluster-system"
 	// GlobalCASecretName is the secret name for global-ca
 	GlobalCASecretName = "global-ca"
 )
