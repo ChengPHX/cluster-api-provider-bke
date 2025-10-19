@@ -36,7 +36,7 @@ const (
 	// TLSCrtDataName is the key used to store a TLS certificate in the secret's data field.
 	TLSCrtDataName = "tls.crt"
 	// GlobalCANamespace is the secret namespace for global-ca
-	GlobalCANamespace = "kube-system"
+	GlobalCANamespace = "cluster-ca"
 	// GlobalCASecretName is the secret name for global-ca
 	GlobalCASecretName = "global-ca"
 )
@@ -245,7 +245,7 @@ func (k *BKEKubernetesCertGenerator) fillInCertificateContent(crtBytes, keyBytes
 func (k *BKEKubernetesCertGenerator) lookup(cert *pkiutil.BKECert) (bool, error) {
 	secretName := NewCertSecretName(k.certClusterName, cert.Name)
 	k.log.Infof("LOOKUP: checking secret %s/%s for cert %s", k.certNamespace, secretName, cert.Name)
-	
+
 	secret := &corev1.Secret{}
 	err := k.client.Get(k.ctx, types.NamespacedName{Namespace: k.certNamespace, Name: secretName}, secret)
 	if err != nil {
@@ -256,21 +256,21 @@ func (k *BKEKubernetesCertGenerator) lookup(cert *pkiutil.BKECert) (bool, error)
 		k.log.Errorf("LOOKUP: failed to get secret %s/%s for cert %s: %v", k.certNamespace, secretName, cert.Name, err)
 		return false, err
 	}
-	
+
 	k.log.Infof("LOOKUP: found secret %s/%s for cert %s", k.certNamespace, secretName, cert.Name)
-	
+
 	// 检查是否是 kubeconfig 证书
 	if cert.Name == pkiutil.BKEAdminKubeConfig().Name {
 		k.log.Infof("LOOKUP: checking kubeconfig secret %s/%s", k.certNamespace, secretName)
 		k.log.Infof("LOOKUP: IsHACluster = %v", IsHACluster(k.bkeCluster))
-		
+
 		// 检查是否有 value 字段
 		if secret.Data["value"] == nil {
 			k.log.Errorf("LOOKUP: kubeconfig secret %s/%s missing 'value' field", k.certNamespace, secretName)
 			return false, nil
 		}
 		k.log.Infof("LOOKUP: kubeconfig secret %s/%s has 'value' field", k.certNamespace, secretName)
-		
+
 		// 如果是 HA 集群，检查 ha 字段
 		if IsHACluster(k.bkeCluster) {
 			if secret.Data["ha"] == nil {
@@ -280,7 +280,7 @@ func (k *BKEKubernetesCertGenerator) lookup(cert *pkiutil.BKECert) (bool, error)
 			k.log.Infof("LOOKUP: HA cluster kubeconfig secret %s/%s has 'ha' field", k.certNamespace, secretName)
 		}
 	}
-	
+
 	k.log.Infof("LOOKUP: secret %s/%s is valid for cert %s", k.certNamespace, secretName, cert.Name)
 	return true, nil
 }
@@ -312,7 +312,7 @@ func (k *BKEKubernetesCertGenerator) createCertificateSecrets() error {
 	k.log.Infof("CREATE_SECRETS: starting to create certificate secrets")
 	k.log.Infof("CREATE_SECRETS: caCertificatesContent count: %d", len(k.caCertificatesContent))
 	k.log.Infof("CREATE_SECRETS: certificatesContent count: %d", len(k.certificatesContent))
-	
+
 	// 将ca证书信息转移到certificatesContent中，方便后续统一创建
 	for certName, data := range k.caCertificatesContent {
 		k.log.Infof("CREATE_SECRETS: transferring CA cert %s to certificatesContent", certName)
@@ -322,7 +322,7 @@ func (k *BKEKubernetesCertGenerator) createCertificateSecrets() error {
 	for certName, data := range k.certificatesContent {
 		secretName := NewCertSecretName(k.certClusterName, certName)
 		k.log.Infof("CREATE_SECRETS: creating secret %s/%s for cert %s", k.certNamespace, secretName, certName)
-		
+
 		secret := &corev1.Secret{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      secretName,
@@ -521,7 +521,7 @@ func (k *BKEKubernetesCertGenerator) GenerateKubeConfig(endpoint string) error {
 	k.log.Infof("GENERATE_KUBECONFIG: starting to generate kubeconfig for cluster %s", k.certClusterName)
 	k.log.Infof("GENERATE_KUBECONFIG: endpoint = %s", endpoint)
 	k.log.Infof("GENERATE_KUBECONFIG: IsHACluster = %v", IsHACluster(k.bkeCluster))
-	
+
 	err := kubeconfig.CreateSecretWithOwner(k.ctx, k.client, util.ObjectKey(k.bkeCluster), endpoint, metav1.OwnerReference{
 		APIVersion: bkev1beta1.GroupVersion.String(),
 		Kind:       "BKECluster",
@@ -540,7 +540,7 @@ func (k *BKEKubernetesCertGenerator) GenerateKubeConfig(endpoint string) error {
 		// 登一秒 太快了get不到
 		k.log.Infof("GENERATE_KUBECONFIG: waiting 1 second before processing HA kubeconfig")
 		time.Sleep(1 * time.Second)
-		
+
 		secretName := NewCertSecretName(k.certClusterName, "kubeconfig")
 		k.log.Infof("GENERATE_KUBECONFIG: getting kubeconfig secret %s/%s", k.certNamespace, secretName)
 		secret := &corev1.Secret{}
@@ -549,21 +549,21 @@ func (k *BKEKubernetesCertGenerator) GenerateKubeConfig(endpoint string) error {
 			return errors.Errorf("failed to get secret %q: %v", utils.ClientObjNS(secret), err)
 		}
 		k.log.Infof("GENERATE_KUBECONFIG: successfully retrieved kubeconfig secret %s/%s", k.certNamespace, secretName)
-		
+
 		kubeconfigBytes, ok := secret.Data["value"]
 		if !ok {
 			k.log.Errorf("GENERATE_KUBECONFIG: kubeconfig secret %s/%s missing 'value' field", k.certNamespace, secretName)
 			return errors.Errorf("failed to find kubeconfig data %q in secret %q", "value", utils.ClientObjNS(secret))
 		}
 		k.log.Infof("GENERATE_KUBECONFIG: found 'value' field in kubeconfig secret %s/%s", k.certNamespace, secretName)
-		
+
 		kubeconfig, err := clientcmd.Load(kubeconfigBytes)
 		if err != nil {
 			k.log.Errorf("GENERATE_KUBECONFIG: failed to load kubeconfig from secret %s/%s: %v", k.certNamespace, secretName, err)
 			return errors.Errorf("failed to load kubeconfig: %v", err)
 		}
 		k.log.Infof("GENERATE_KUBECONFIG: successfully loaded kubeconfig from secret %s/%s", k.certNamespace, secretName)
-		
+
 		newEndpoint := fmt.Sprintf("https://%s:%d", constant.MasterHADomain, k.bkeCluster.Spec.ControlPlaneEndpoint.Port)
 		k.log.Infof("GENERATE_KUBECONFIG: updating kubeconfig endpoint to %s", newEndpoint)
 		kubeconfig.Clusters[k.certClusterName].Server = newEndpoint
@@ -574,7 +574,7 @@ func (k *BKEKubernetesCertGenerator) GenerateKubeConfig(endpoint string) error {
 			return errors.Errorf("failed to write kubeconfig: %v", err)
 		}
 		k.log.Infof("GENERATE_KUBECONFIG: successfully wrote kubeconfig")
-		
+
 		secret.Data["ha"] = kubeconfigBytes
 		k.log.Infof("GENERATE_KUBECONFIG: adding 'ha' field to kubeconfig secret %s/%s", k.certNamespace, secretName)
 		if err := k.client.Update(k.ctx, secret); err != nil {
