@@ -246,43 +246,61 @@ func (k *BKEKubernetesCertGenerator) lookup(cert *pkiutil.BKECert) (bool, error)
 	secretName := NewCertSecretName(k.certClusterName, cert.Name)
 	k.log.Infof("LOOKUP: checking secret %s/%s for cert %s", k.certNamespace, secretName, cert.Name)
 
-	secret := &corev1.Secret{}
-	err := k.client.Get(k.ctx, types.NamespacedName{Namespace: k.certNamespace, Name: secretName}, secret)
-	if err != nil {
-		if apierrors.IsNotFound(err) {
-			k.log.Infof("LOOKUP: secret %s/%s not found for cert %s", k.certNamespace, secretName, cert.Name)
-			return false, nil
-		}
-		k.log.Errorf("LOOKUP: failed to get secret %s/%s for cert %s: %v", k.certNamespace, secretName, cert.Name, err)
-		return false, err
-	}
-
-	k.log.Infof("LOOKUP: found secret %s/%s for cert %s", k.certNamespace, secretName, cert.Name)
-
-	// 检查是否是 kubeconfig 证书
-	if cert.Name == pkiutil.BKEAdminKubeConfig().Name {
-		k.log.Infof("LOOKUP: checking kubeconfig secret %s/%s", k.certNamespace, secretName)
-		k.log.Infof("LOOKUP: IsHACluster = %v", IsHACluster(k.bkeCluster))
-
-		// 检查是否有 value 字段
-		if secret.Data["value"] == nil {
-			k.log.Errorf("LOOKUP: kubeconfig secret %s/%s missing 'value' field", k.certNamespace, secretName)
-			return false, nil
-		}
-		k.log.Infof("LOOKUP: kubeconfig secret %s/%s has 'value' field", k.certNamespace, secretName)
-
-		// 如果是 HA 集群，检查 ha 字段
-		if IsHACluster(k.bkeCluster) {
-			if secret.Data["ha"] == nil {
-				k.log.Errorf("LOOKUP: HA cluster kubeconfig secret %s/%s missing 'ha' field", k.certNamespace, secretName)
+	// 对于kubeconfig，添加重试机制来处理HA字段的竞态条件
+	maxRetries := 3
+	retryDelay := 2 * time.Second
+	
+	for attempt := 0; attempt < maxRetries; attempt++ {
+		secret := &corev1.Secret{}
+		err := k.client.Get(k.ctx, types.NamespacedName{Namespace: k.certNamespace, Name: secretName}, secret)
+		if err != nil {
+			if apierrors.IsNotFound(err) {
+				k.log.Infof("LOOKUP: secret %s/%s not found for cert %s", k.certNamespace, secretName, cert.Name)
 				return false, nil
 			}
-			k.log.Infof("LOOKUP: HA cluster kubeconfig secret %s/%s has 'ha' field", k.certNamespace, secretName)
+			k.log.Errorf("LOOKUP: failed to get secret %s/%s for cert %s: %v", k.certNamespace, secretName, cert.Name, err)
+			return false, err
 		}
+
+		k.log.Infof("LOOKUP: found secret %s/%s for cert %s", k.certNamespace, secretName, cert.Name)
+
+		// 检查是否是 kubeconfig 证书
+		if cert.Name == pkiutil.BKEAdminKubeConfig().Name {
+			k.log.Infof("LOOKUP: checking kubeconfig secret %s/%s", k.certNamespace, secretName)
+			k.log.Infof("LOOKUP: IsHACluster = %v", IsHACluster(k.bkeCluster))
+
+			// 检查是否有 value 字段
+			if secret.Data["value"] == nil {
+				k.log.Errorf("LOOKUP: kubeconfig secret %s/%s missing 'value' field", k.certNamespace, secretName)
+				return false, nil
+			}
+			k.log.Infof("LOOKUP: kubeconfig secret %s/%s has 'value' field", k.certNamespace, secretName)
+
+			// 如果是 HA 集群，检查 ha 字段
+			if IsHACluster(k.bkeCluster) {
+				if secret.Data["ha"] == nil {
+					if attempt < maxRetries-1 {
+						k.log.Warnf("LOOKUP: HA cluster kubeconfig secret %s/%s missing 'ha' field, retrying in %v (attempt %d/%d)", 
+							k.certNamespace, secretName, retryDelay, attempt+1, maxRetries)
+						time.Sleep(retryDelay)
+						continue
+					}
+					k.log.Errorf("LOOKUP: HA cluster kubeconfig secret %s/%s missing 'ha' field after %d attempts", 
+						k.certNamespace, secretName, maxRetries)
+					return false, nil
+				}
+				k.log.Infof("LOOKUP: HA cluster kubeconfig secret %s/%s has 'ha' field", k.certNamespace, secretName)
+			}
+		}
+
+		k.log.Infof("LOOKUP: secret %s/%s is valid for cert %s", k.certNamespace, secretName, cert.Name)
+		return true, nil
 	}
 
-	k.log.Infof("LOOKUP: secret %s/%s is valid for cert %s", k.certNamespace, secretName, cert.Name)
-	return true, nil
+	// 如果所有重试都失败了
+	k.log.Errorf("LOOKUP: failed to validate secret %s/%s for cert %s after %d attempts", 
+		k.certNamespace, secretName, cert.Name, maxRetries)
+	return false, nil
 }
 
 func (k *BKEKubernetesCertGenerator) loadCaCertContent() error {
