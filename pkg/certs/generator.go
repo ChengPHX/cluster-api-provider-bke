@@ -249,8 +249,9 @@ func (k *BKEKubernetesCertGenerator) lookup(cert *pkiutil.BKECert) (bool, error)
 	// 对于kubeconfig，添加重试机制来处理HA字段的竞态条件
 	maxRetries := 3
 	retryDelay := 2 * time.Second
-	
-	for attempt := 0; attempt < maxRetries; attempt++ {
+
+	for attempt := 1; attempt <= maxRetries; attempt++ {
+		k.log.Infof("LOOKUP: %d attempt to find secret %s/%s for cert %s", attempt, k.certNamespace, secretName, cert.Name)
 		secret := &corev1.Secret{}
 		err := k.client.Get(k.ctx, types.NamespacedName{Namespace: k.certNamespace, Name: secretName}, secret)
 		if err != nil {
@@ -280,12 +281,12 @@ func (k *BKEKubernetesCertGenerator) lookup(cert *pkiutil.BKECert) (bool, error)
 			if IsHACluster(k.bkeCluster) {
 				if secret.Data["ha"] == nil {
 					if attempt < maxRetries-1 {
-						k.log.Warnf("LOOKUP: HA cluster kubeconfig secret %s/%s missing 'ha' field, retrying in %v (attempt %d/%d)", 
+						k.log.Warnf("LOOKUP: HA cluster kubeconfig secret %s/%s missing 'ha' field, retrying in %v (attempt %d/%d)",
 							k.certNamespace, secretName, retryDelay, attempt+1, maxRetries)
 						time.Sleep(retryDelay)
 						continue
 					}
-					k.log.Errorf("LOOKUP: HA cluster kubeconfig secret %s/%s missing 'ha' field after %d attempts", 
+					k.log.Errorf("LOOKUP: HA cluster kubeconfig secret %s/%s missing 'ha' field after %d attempts",
 						k.certNamespace, secretName, maxRetries)
 					return false, nil
 				}
@@ -298,7 +299,7 @@ func (k *BKEKubernetesCertGenerator) lookup(cert *pkiutil.BKECert) (bool, error)
 	}
 
 	// 如果所有重试都失败了
-	k.log.Errorf("LOOKUP: failed to validate secret %s/%s for cert %s after %d attempts", 
+	k.log.Errorf("LOOKUP: failed to validate secret %s/%s for cert %s after %d attempts",
 		k.certNamespace, secretName, cert.Name, maxRetries)
 	return false, nil
 }
