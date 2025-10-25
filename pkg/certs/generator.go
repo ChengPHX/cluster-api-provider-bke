@@ -39,6 +39,10 @@ const (
 	GlobalCANamespace = "kube-system"
 	// GlobalCASecretName is the secret name for global-ca
 	GlobalCASecretName = "global-ca"
+	// CertConfigMapName is the ConfigMap name for certificate configuration
+	CertConfigMapName = "cluster-cert-config"
+	// CertConfigMapNamespace is the ConfigMap namespace for certificate configuration
+	CertConfigMapNamespace = "kube-system"
 )
 
 type BKEKubernetesCertGenerator struct {
@@ -697,4 +701,22 @@ func (k *BKEKubernetesCertGenerator) SetCertsCAName() {
 			}
 		}
 	}
+}
+
+func (k *BKEKubernetesCertGenerator) LoadConfigForCerts() {
+	loader := NewCertConfigLoader(k.ctx, k.client, k.bkeCluster, k.log)
+	configData, err := loader.LoadConfigMapData()
+	if err != nil {
+		k.log.Warnf("Failed to load certificate configuration from ConfigMap: %v", err)
+		return
+	}
+
+	if k.bkeCerts != nil {
+		if err := loader.ApplyConfigToCerts(k.bkeCerts, configData, k.certClusterName); err != nil {
+			k.log.Warnf("Failed to apply certificate configuration: %v", err)
+			return
+		}
+	}
+
+	k.log.Infof("Successfully loaded and applied certificate configuration from ConfigMap")
 }
