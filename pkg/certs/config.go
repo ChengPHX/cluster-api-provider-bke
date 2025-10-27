@@ -2,10 +2,12 @@ package certs
 
 import (
 	"context"
+	"crypto/x509"
 	"encoding/json"
 	"net"
 	"strings"
 	"text/template"
+	"time"
 
 	"github.com/pkg/errors"
 	"go.uber.org/zap"
@@ -22,17 +24,23 @@ import (
 type CertPolicy struct {
 	Signing struct {
 		Default struct {
-			Expiry string `json:"expiry"`
+			Usages       []string `json:"usages,omitempty"`
+			Expiry       string   `json:"expiry,omitempty"`
+			CAConstraint *struct {
+				IsCA           bool `json:"is_ca,omitempty"`
+				MaxPathLen     int  `json:"max_path_len,omitempty"`
+				MaxPathLenZero bool `json:"max_path_len_zero,omitempty"`
+			} `json:"ca_constraint,omitempty"`
 		} `json:"default"`
 		Profiles map[string]struct {
-			Usages       []string `json:"usages"`
-			Expiry       string   `json:"expiry"`
+			Usages       []string `json:"usages,omitempty"`
+			Expiry       string   `json:"expiry,omitempty"`
 			CAConstraint *struct {
-				IsCA           bool `json:"is_ca"`
-				MaxPathLen     int  `json:"max_path_len"`
-				MaxPathLenZero bool `json:"max_path_len_zero"`
+				IsCA           bool `json:"is_ca,omitempty"`
+				MaxPathLen     int  `json:"max_path_len,omitempty"`
+				MaxPathLenZero bool `json:"max_path_len_zero,omitempty"`
 			} `json:"ca_constraint,omitempty"`
-		} `json:"profiles"`
+		} `json:"profiles,omitempty"`
 	} `json:"signing"`
 }
 
@@ -49,6 +57,10 @@ type CertCSR struct {
 		Size int    `json:"size"`
 	} `json:"key"`
 	Hosts []string `json:"hosts"`
+
+	// Note: Usages and Validity should be defined in sign-policy.json or cluster-ca-policy.json profiles
+	// The profile is automatically matched by certificate BaseName
+	// Key algorithm is already defined in Key.Algo above
 }
 
 // CertConfigData holds all certificate configuration data from ConfigMap
@@ -69,10 +81,13 @@ type CertConfigData struct {
 	EtcdPeerCSR               CertCSR    `json:"etcd-peer-csr"`
 	KubeletCSR                CertCSR    `json:"kubelet-csr"`
 	// KubeConfig CSR templates
-	AdminKubeConfigCSR        CertCSR    `json:"admin-kubeconfig-csr"`
-	KubeletKubeConfigCSR      CertCSR    `json:"kubelet-kubeconfig-csr"`
+	AdminKubeConfigCSR             CertCSR `json:"admin-kubeconfig-csr"`
+	KubeletKubeConfigCSR           CertCSR `json:"kubelet-kubeconfig-csr"`
 	ControllerManagerKubeConfigCSR CertCSR `json:"controller-manager-kubeconfig-csr"`
-	SchedulerKubeConfigCSR   CertCSR    `json:"scheduler-kubeconfig-csr"`
+	SchedulerKubeConfigCSR         CertCSR `json:"scheduler-kubeconfig-csr"`
+
+	// AvailableKeys tracks which configurations are available in the ConfigMap
+	AvailableKeys map[string]bool
 }
 
 // CertConfigLoader handles loading certificate configuration from ConfigMap
@@ -97,7 +112,9 @@ func NewCertConfigLoader(ctx context.Context, client client.Client, bkeCluster *
 func (l *CertConfigLoader) LoadConfigMapData() (*CertConfigData, error) {
 	configMap, err := l.getCertConfigMap()
 	if err != nil {
-		return nil, err
+		// If ConfigMap doesn't exist, return empty config with all keys marked as unavailable
+		l.log.Warnf("ConfigMap not found, will use default certificate logic")
+		return &CertConfigData{AvailableKeys: make(map[string]bool)}, nil
 	}
 
 	return l.parseConfigMapData(configMap)
@@ -125,36 +142,41 @@ func (l *CertConfigLoader) getCertConfigMap() (*corev1.ConfigMap, error) {
 
 // parseConfigMapData parses JSON data from ConfigMap into CertConfigData
 func (l *CertConfigLoader) parseConfigMapData(configMap *corev1.ConfigMap) (*CertConfigData, error) {
-	configData := &CertConfigData{}
+	configData := &CertConfigData{
+		AvailableKeys: make(map[string]bool),
+	}
 
 	// Define mapping between ConfigMap keys and target fields
 	configMappings := map[string]interface{}{
-		"cluster-ca-policy.json":            &configData.ClusterCAPolicy,
-		"cluster-ca-csr.json":               &configData.ClusterCACSR,
-		"sign-policy.json":                  &configData.SignPolicy,
-		"apiserver-csr.json":                &configData.APIServerCSR,
-		"apiserver-etcd-client-csr.json":    &configData.APIServerEtcdClientCSR,
-		"front-proxy-client-csr.json":       &configData.FrontProxyClientCSR,
-		"apiserver-kubelet-client-csr.json": &configData.APIServerKubeletClientCSR,
-		"controller-manager-csr.json":       &configData.ControllerManagerCSR,
-		"scheduler-csr.json":                &configData.SchedulerCSR,
-		"front-proxy-ca-csr.json":           &configData.FrontProxyCACSR,
-		"etcd-ca-csr.json":                  &configData.EtcdCACSR,
-		"etcd-server-csr.json":              &configData.EtcdServerCSR,
-		"etcd-healthcheck-client-csr.json":  &configData.EtcdHealthcheckClientCSR,
-		"etcd-peer-csr.json":                &configData.EtcdPeerCSR,
-		"kubelet-csr.json":                  &configData.KubeletCSR,
+		ConfigKeyClusterCAPolicy:           &configData.ClusterCAPolicy,
+		ConfigKeyClusterCACSR:              &configData.ClusterCACSR,
+		ConfigKeySignPolicy:                &configData.SignPolicy,
+		ConfigKeyAPIServerCSR:              &configData.APIServerCSR,
+		ConfigKeyAPIServerEtcdClientCSR:    &configData.APIServerEtcdClientCSR,
+		ConfigKeyFrontProxyClientCSR:       &configData.FrontProxyClientCSR,
+		ConfigKeyAPIServerKubeletClientCSR: &configData.APIServerKubeletClientCSR,
+		ConfigKeyControllerManagerCSR:      &configData.ControllerManagerCSR,
+		ConfigKeySchedulerCSR:              &configData.SchedulerCSR,
+		ConfigKeyFrontProxyCACSR:           &configData.FrontProxyCACSR,
+		ConfigKeyEtcdCACSR:                 &configData.EtcdCACSR,
+		ConfigKeyEtcdServerCSR:             &configData.EtcdServerCSR,
+		ConfigKeyEtcdHealthcheckClientCSR:  &configData.EtcdHealthcheckClientCSR,
+		ConfigKeyEtcdPeerCSR:               &configData.EtcdPeerCSR,
+		ConfigKeyKubeletCSR:                &configData.KubeletCSR,
 		// KubeConfig CSR templates
-		"admin-kubeconfig-csr.json":         &configData.AdminKubeConfigCSR,
-		"kubelet-kubeconfig-csr.json":       &configData.KubeletKubeConfigCSR,
-		"controller-manager-kubeconfig-csr.json": &configData.ControllerManagerKubeConfigCSR,
-		"scheduler-kubeconfig-csr.json":     &configData.SchedulerKubeConfigCSR,
+		ConfigKeyAdminKubeConfigCSR:             &configData.AdminKubeConfigCSR,
+		ConfigKeyKubeletKubeConfigCSR:           &configData.KubeletKubeConfigCSR,
+		ConfigKeyControllerManagerKubeConfigCSR: &configData.ControllerManagerKubeConfigCSR,
+		ConfigKeySchedulerKubeConfigCSR:         &configData.SchedulerKubeConfigCSR,
 	}
 
 	// Parse all configurations using a loop
 	for key, target := range configMappings {
 		if err := l.parseJSONFromConfigMap(configMap, key, target); err != nil {
-			return nil, err
+			l.log.Warnf("Failed to parse key %s from ConfigMap: %v", key, err)
+			configData.AvailableKeys[key] = false
+		} else {
+			configData.AvailableKeys[key] = true
 		}
 	}
 
@@ -174,8 +196,12 @@ func (l *CertConfigLoader) parseJSONFromConfigMap(configMap *corev1.ConfigMap, k
 // ApplyConfigToCerts applies the loaded configuration to certificates
 func (l *CertConfigLoader) ApplyConfigToCerts(certs pkiutil.Certificates, configData *CertConfigData, clusterName string) error {
 	for i, cert := range certs {
-		if err := l.applyConfigToCert(certs[i], configData, clusterName); err != nil {
+		skip, err := l.applyConfigToCert(certs[i], configData, clusterName)
+		if err != nil {
 			return errors.Wrapf(err, "failed to apply config to cert %s", cert.Name)
+		}
+		if skip {
+			l.log.Infof("Skipping cert %s (%s) - no configuration found in ConfigMap, will use default logic", cert.Name, cert.BaseName)
 		}
 	}
 
@@ -183,68 +209,81 @@ func (l *CertConfigLoader) ApplyConfigToCerts(certs pkiutil.Certificates, config
 }
 
 // applyConfigToCert applies configuration to a specific certificate
-func (l *CertConfigLoader) applyConfigToCert(cert *pkiutil.BKECert, configData *CertConfigData, clusterName string) error {
+// Returns (skip, error), where skip=true means the config is not available
+func (l *CertConfigLoader) applyConfigToCert(cert *pkiutil.BKECert, configData *CertConfigData, clusterName string) (bool, error) {
 	// Apply CSR template based on certificate type
-	csr, err := l.getCSRForCert(cert, configData)
+	csr, skip, err := l.getCSRForCert(cert, configData)
 	if err != nil {
-		return err
+		return false, err
+	}
+	if skip {
+		return true, nil
 	}
 
 	// Process template variables in hosts
 	processedHosts, err := l.processTemplateHosts(csr.Hosts, clusterName)
 	if err != nil {
-		return err
+		return false, err
 	}
 
 	// Apply CSR configuration to certificate
-	l.applyCSRToCert(cert, csr, processedHosts)
+	l.applyCSRToCert(cert, csr, processedHosts, configData, cert.BaseName)
 
-	return nil
+	return false, nil
 }
 
 // getCSRForCert returns the appropriate CSR template for the certificate
-func (l *CertConfigLoader) getCSRForCert(cert *pkiutil.BKECert, configData *CertConfigData) (*CertCSR, error) {
-	// Define mapping between certificate types and their corresponding CSR fields
-	certTypeToCSR := map[string]*CertCSR{
+// Returns (csr, skip, error), where skip=true means config is not available
+func (l *CertConfigLoader) getCSRForCert(cert *pkiutil.BKECert, configData *CertConfigData) (*CertCSR, bool, error) {
+	// Define mapping between certificate types and their corresponding CSR fields and ConfigMap keys
+	certTypeToCSR := map[string]struct {
+		csr *CertCSR
+		key string
+	}{
 		// 集群根CA证书
-		pkiutil.CACertAndKeyBaseName: &configData.ClusterCACSR,
+		pkiutil.CACertAndKeyBaseName: {&configData.ClusterCACSR, ConfigKeyClusterCACSR},
 
 		// APIServer服务端证书，作为client访问Etcd，访问FrontProxy，访问kubelet的证书
-		pkiutil.APIServerCertAndKeyBaseName:              &configData.APIServerCSR,
-		pkiutil.APIServerEtcdClientCertAndKeyBaseName:    &configData.APIServerEtcdClientCSR,
-		pkiutil.FrontProxyClientCertAndKeyBaseName:       &configData.FrontProxyClientCSR,
-		pkiutil.APIServerKubeletClientCertAndKeyBaseName: &configData.APIServerKubeletClientCSR,
+		pkiutil.APIServerCertAndKeyBaseName:              {&configData.APIServerCSR, ConfigKeyAPIServerCSR},
+		pkiutil.APIServerEtcdClientCertAndKeyBaseName:    {&configData.APIServerEtcdClientCSR, ConfigKeyAPIServerEtcdClientCSR},
+		pkiutil.FrontProxyClientCertAndKeyBaseName:       {&configData.FrontProxyClientCSR, ConfigKeyFrontProxyClientCSR},
+		pkiutil.APIServerKubeletClientCertAndKeyBaseName: {&configData.APIServerKubeletClientCSR, ConfigKeyAPIServerKubeletClientCSR},
 
 		// 4个KubeConfig
 		// Admin KubeConfig
-		pkiutil.AdminKubeConfigFileName: &configData.AdminKubeConfigCSR,
+		pkiutil.AdminKubeConfigFileName: {&configData.AdminKubeConfigCSR, ConfigKeyAdminKubeConfigCSR},
 		// Kubelet 作为client访问APIServer的 KubeConfig
-		pkiutil.KubeletKubeConfigFileName: &configData.KubeletKubeConfigCSR,
+		pkiutil.KubeletKubeConfigFileName: {&configData.KubeletKubeConfigCSR, ConfigKeyKubeletKubeConfigCSR},
 		// ControllerManager 作为client访问APIServer的 KubeConfig
-		pkiutil.ControllerManagerKubeConfigFileName: &configData.ControllerManagerKubeConfigCSR,
+		pkiutil.ControllerManagerKubeConfigFileName: {&configData.ControllerManagerKubeConfigCSR, ConfigKeyControllerManagerKubeConfigCSR},
 		// Scheduler 作为client访问APIServer的 KubeConfig
-		pkiutil.SchedulerKubeConfigFileName: &configData.SchedulerKubeConfigCSR,
+		pkiutil.SchedulerKubeConfigFileName: {&configData.SchedulerKubeConfigCSR, ConfigKeySchedulerKubeConfigCSR},
 
 		// FrontProxy的根CA证书，它只需要签发client证书给APIServer使用，kube-apiserver 内置的 front-proxy（Aggregator）不需要单独的服务端证书
-		pkiutil.FrontProxyCACertAndKeyBaseName: &configData.FrontProxyCACSR,
+		pkiutil.FrontProxyCACertAndKeyBaseName: {&configData.FrontProxyCACSR, ConfigKeyFrontProxyCACSR},
 
 		// Etcd 根CA证书
-		pkiutil.EtcdCACertAndKeyBaseName: &configData.EtcdCACSR,
+		pkiutil.EtcdCACertAndKeyBaseName: {&configData.EtcdCACSR, ConfigKeyEtcdCACSR},
 		// Etcd 挂载作为服务端的server证书，还有peer证书和healthcheck证书
-		pkiutil.EtcdServerCertAndKeyBaseName:            &configData.EtcdServerCSR,
-		pkiutil.EtcdHealthcheckClientCertAndKeyBaseName: &configData.EtcdHealthcheckClientCSR,
-		pkiutil.EtcdPeerCertAndKeyBaseName:              &configData.EtcdPeerCSR,
+		pkiutil.EtcdServerCertAndKeyBaseName:            {&configData.EtcdServerCSR, ConfigKeyEtcdServerCSR},
+		pkiutil.EtcdHealthcheckClientCertAndKeyBaseName: {&configData.EtcdHealthcheckClientCSR, ConfigKeyEtcdHealthcheckClientCSR},
+		pkiutil.EtcdPeerCertAndKeyBaseName:              {&configData.EtcdPeerCSR, ConfigKeyEtcdPeerCSR},
 
 		// kubelet证书，还缺一个作为server的证书，启动serverTLSBootstrap可以自己生成
-		//pkiutil.KubeletCertAndKeyBaseName: &configData.KubeletCSR,
+		//pkiutil.KubeletCertAndKeyBaseName: {&configData.KubeletCSR, ConfigKeyKubeletCSR},
 	}
 
 	// Look up the CSR template for the certificate type
-	if csr, exists := certTypeToCSR[cert.BaseName]; exists {
-		return csr, nil
+	if mapping, exists := certTypeToCSR[cert.BaseName]; exists {
+		// Check if configuration exists in ConfigMap
+		if available, ok := configData.AvailableKeys[mapping.key]; ok && available {
+			return mapping.csr, false, nil
+		}
+		// Configuration not available, skip this cert
+		return mapping.csr, true, nil
 	}
 
-	return nil, errors.Errorf("unknown certificate type: %s", cert.BaseName)
+	return nil, false, errors.Errorf("unknown certificate type: %s", cert.BaseName)
 }
 
 // processTemplateHosts processes template variables in host list
@@ -292,7 +331,7 @@ func (l *CertConfigLoader) getTemplateData(clusterName string) map[string]interf
 }
 
 // applyCSRToCert applies CSR configuration to certificate
-func (l *CertConfigLoader) applyCSRToCert(cert *pkiutil.BKECert, csr *CertCSR, hosts []string) {
+func (l *CertConfigLoader) applyCSRToCert(cert *pkiutil.BKECert, csr *CertCSR, hosts []string, configData *CertConfigData, certBaseName string) {
 	// Apply basic CSR fields
 	cert.Config.Config.CommonName = csr.CN
 	cert.Config.Config.Organization = []string{csr.O}
@@ -303,6 +342,85 @@ func (l *CertConfigLoader) applyCSRToCert(cert *pkiutil.BKECert, csr *CertCSR, h
 
 	// Apply hosts to AltNames with deduplication
 	l.applyHostsToAltNames(cert, hosts)
+
+	// Apply extended certificate configuration fields from sign-policy or cluster-ca-policy
+	l.applyExtendedConfig(cert, csr, configData, certBaseName)
+}
+
+// applyExtendedConfig applies extended certificate configuration fields from sign-policy or cluster-ca-policy
+func (l *CertConfigLoader) applyExtendedConfig(cert *pkiutil.BKECert, csr *CertCSR, configData *CertConfigData, certBaseName string) {
+	// Apply key configuration
+	if csr.Key.Size > 0 {
+		cert.Config.KeySize = csr.Key.Size
+	}
+	if csr.Key.Algo != "" {
+		cert.Config.PublicKeyAlgorithm = l.parsePublicKeyAlgorithm(csr.Key.Algo)
+	}
+
+	// Get policy based on certificate type
+	policy := l.getPolicyForCert(certBaseName, configData)
+
+	// Apply policy configuration (usages, expiry, CA constraints)
+	l.applyPolicyToCert(cert, policy, certBaseName)
+}
+
+// getPolicyForCert returns the appropriate policy (ClusterCA or Sign) for the certificate
+func (l *CertConfigLoader) getPolicyForCert(certBaseName string, configData *CertConfigData) *CertPolicy {
+	if l.isClusterCACertificate(certBaseName) {
+		return &configData.ClusterCAPolicy
+	}
+	return &configData.SignPolicy
+}
+
+// applyPolicyToCert applies policy configuration (usages, expiry, CA constraints) to the certificate
+func (l *CertConfigLoader) applyPolicyToCert(cert *pkiutil.BKECert, policy *CertPolicy, certBaseName string) {
+	// Try to find profile by BaseName, fall back to default
+	var usages []string
+	var expiry string
+	var isCA bool
+
+	if certBaseName != "" && policy.Signing.Profiles != nil {
+		if profile, exists := policy.Signing.Profiles[certBaseName]; exists {
+			l.log.Debugf("Using profile '%s' for certificate '%s'", certBaseName, certBaseName)
+			usages = profile.Usages
+			expiry = profile.Expiry
+			if profile.CAConstraint != nil {
+				isCA = profile.CAConstraint.IsCA
+			}
+			l.applyProfileConfig(cert, usages, expiry, isCA)
+			return
+		}
+	}
+
+	// Use default
+	l.log.Debugf("Using default profile for certificate '%s'", certBaseName)
+	usages = policy.Signing.Default.Usages
+	expiry = policy.Signing.Default.Expiry
+	if policy.Signing.Default.CAConstraint != nil {
+		isCA = policy.Signing.Default.CAConstraint.IsCA
+	}
+	l.applyProfileConfig(cert, usages, expiry, isCA)
+}
+
+// applyProfileConfig applies a profile's configuration to the certificate
+func (l *CertConfigLoader) applyProfileConfig(cert *pkiutil.BKECert, usages []string, expiry string, isCA bool) {
+	// Apply usages
+	if len(usages) > 0 {
+		cert.Config.Config.Usages = l.parseExtKeyUsages(usages)
+		cert.Config.BaseUsages = l.parseKeyUsages(usages)
+	}
+	// Apply expiry
+	if expiry != "" {
+		cert.Config.Validity = l.parseDuration(expiry)
+	}
+	// Apply CA constraint
+	cert.IsCA = isCA
+}
+
+// isCACertificate checks if the certificate is a CA certificate
+func (l *CertConfigLoader) isClusterCACertificate(certBaseName string) bool {
+
+	return certBaseName == pkiutil.CACertAndKeyBaseName
 }
 
 // applyHostsToAltNames applies hosts to AltNames with deduplication
@@ -364,4 +482,75 @@ func (l *CertConfigLoader) parseIPAddress(host string) net.IP {
 		return ip
 	}
 	return nil
+}
+
+// parsePublicKeyAlgorithm converts string to x509.PublicKeyAlgorithm
+func (l *CertConfigLoader) parsePublicKeyAlgorithm(algo string) x509.PublicKeyAlgorithm {
+	switch strings.ToLower(algo) {
+	case "rsa":
+		return x509.RSA
+	case "ecdsa", "ec":
+		return x509.ECDSA
+	case "ed25519":
+		return x509.Ed25519
+	default:
+		return x509.RSA // Default to RSA
+	}
+}
+
+// parseKeyUsages converts string slice to []x509.KeyUsage (basic key usage)
+func (l *CertConfigLoader) parseKeyUsages(usages []string) []x509.KeyUsage {
+	result := make([]x509.KeyUsage, 0, len(usages))
+
+	// Map of string to x509.KeyUsage (basic key usage)
+	usageMap := map[string]x509.KeyUsage{
+		"digital signature": x509.KeyUsageDigitalSignature,
+		"key encipherment":  x509.KeyUsageKeyEncipherment,
+		"key agreement":     x509.KeyUsageKeyAgreement,
+		"cert sign":         x509.KeyUsageCertSign,
+		"crl sign":          x509.KeyUsageCRLSign,
+		"encipher only":     x509.KeyUsageEncipherOnly,
+		"decipher only":     x509.KeyUsageDecipherOnly,
+	}
+
+	for _, usage := range usages {
+		if ku, exists := usageMap[strings.ToLower(usage)]; exists {
+			result = append(result, ku)
+		}
+	}
+
+	return result
+}
+
+// parseExtKeyUsages converts string slice to []x509.ExtKeyUsage (extended key usage)
+func (l *CertConfigLoader) parseExtKeyUsages(usages []string) []x509.ExtKeyUsage {
+	result := make([]x509.ExtKeyUsage, 0, len(usages))
+
+	// Map of string to x509.ExtKeyUsage (extended key usage)
+	extUsageMap := map[string]x509.ExtKeyUsage{
+		"any":          x509.ExtKeyUsageAny,
+		"server auth":  x509.ExtKeyUsageServerAuth,
+		"client auth":  x509.ExtKeyUsageClientAuth,
+		"code signing": x509.ExtKeyUsageCodeSigning,
+	}
+
+	for _, usage := range usages {
+		if extKu, exists := extUsageMap[strings.ToLower(usage)]; exists {
+			result = append(result, extKu)
+		}
+	}
+
+	return result
+}
+
+// parseDuration converts duration string to time.Duration
+func (l *CertConfigLoader) parseDuration(durationStr string) time.Duration {
+	// Parse duration like "24h", "1h30m", "8760h" (1 year)
+	duration, err := time.ParseDuration(durationStr)
+	if err != nil {
+		l.log.Warnf("Failed to parse duration %s: %v", durationStr, err)
+		// Return default 1 year if parsing fails
+		return 8760 * time.Hour
+	}
+	return duration
 }

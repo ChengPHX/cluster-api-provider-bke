@@ -102,6 +102,11 @@ func (k *BKEKubernetesCertGenerator) LookUpOrGenerate() error {
 	if err := k.prepareBkeCerts(false); err != nil {
 		return err
 	}
+	if k.isUserCustomCA {
+		// Load custom configuration from ConfigMap if available
+		k.LoadConfigForCerts()
+	}
+
 	var needCreateSecret = false
 	// 生成ca证书，以及其他证书
 	for _, cert := range k.bkeCerts {
