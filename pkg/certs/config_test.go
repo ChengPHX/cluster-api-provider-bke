@@ -1,0 +1,707 @@
+package certs
+
+import (
+	"context"
+	"crypto/x509"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"go.uber.org/zap/zaptest"
+	"gopkg.openfuyao.cn/bkeagent/utils/pkiutil"
+	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+
+	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+)
+
+// createTestConfigMap creates a ConfigMap with certificate configurations for testing
+func createTestConfigMap() *corev1.ConfigMap {
+	return &corev1.ConfigMap{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      CertConfigMapName,
+			Namespace: CertConfigMapNamespace,
+		},
+		Data: map[string]string{
+			ConfigKeyClusterCAPolicy:                getClusterCAPolicyJSON(),
+			ConfigKeyClusterCACSR:                   getClusterCACSRJSON(),
+			ConfigKeySignPolicy:                     getSignPolicyJSON(),
+			ConfigKeyAPIServerCSR:                   getAPIServerCSRJSON(),
+			ConfigKeyAPIServerEtcdClientCSR:         getAPIServerEtcdClientCSRJSON(),
+			ConfigKeyFrontProxyClientCSR:            getFrontProxyClientCSRJSON(),
+			ConfigKeyAPIServerKubeletClientCSR:      getAPIServerKubeletClientCSRJSON(),
+			ConfigKeyControllerManagerCSR:           getControllerManagerCSRJSON(),
+			ConfigKeySchedulerCSR:                   getSchedulerCSRJSON(),
+			ConfigKeyFrontProxyCACSR:                getFrontProxyCACSRJSON(),
+			ConfigKeyEtcdCACSR:                      getEtcdCACSRJSON(),
+			ConfigKeyEtcdServerCSR:                  getEtcdServerCSRJSON(),
+			ConfigKeyEtcdHealthcheckClientCSR:       getEtcdHealthcheckClientCSRJSON(),
+			ConfigKeyEtcdPeerCSR:                    getEtcdPeerCSRJSON(),
+			ConfigKeyKubeletCSR:                     getKubeletCSRJSON(),
+			ConfigKeyAdminKubeConfigCSR:             getAdminKubeConfigCSRJSON(),
+			ConfigKeyKubeletKubeConfigCSR:           getKubeletKubeConfigCSRJSON(),
+			ConfigKeyControllerManagerKubeConfigCSR: getControllerManagerKubeConfigCSRJSON(),
+			ConfigKeySchedulerKubeConfigCSR:         getSchedulerKubeConfigCSRJSON(),
+		},
+	}
+}
+
+// createTestBKECluster creates a BKECluster for testing
+func createTestBKECluster() *bkev1beta1.BKECluster {
+	return &bkev1beta1.BKECluster{
+		Spec: confv1beta1.BKEClusterSpec{
+			ControlPlaneEndpoint: confv1beta1.APIEndpoint{
+				Host: "192.168.1.100",
+				Port: 6443,
+			},
+		},
+	}
+}
+
+// TestLoadConfigMapData tests loading configuration from ConfigMap
+func TestLoadConfigMapData(t *testing.T) {
+	// Setup
+	logger := zaptest.NewLogger(t)
+	defer logger.Sync()
+	ctx := context.Background()
+
+	bkeCluster := createTestBKECluster()
+	configMap := createTestConfigMap()
+
+	// Create fake client with ConfigMap
+	client := fake.NewClientBuilder().
+		WithObjects(configMap).
+		Build()
+
+	// Create loader
+	loader := NewCertConfigLoader(ctx, client, bkeCluster, logger.Sugar())
+
+	// Test loading
+	configData, err := loader.LoadConfigMapData()
+	assert.NoError(t, err)
+	assert.NotNil(t, configData)
+
+	// Verify loaded configurations
+	assert.True(t, configData.AvailableKeys[ConfigKeyClusterCAPolicy])
+	assert.True(t, configData.AvailableKeys[ConfigKeyClusterCACSR])
+	assert.True(t, configData.AvailableKeys[ConfigKeySignPolicy])
+	assert.True(t, configData.AvailableKeys[ConfigKeyAPIServerCSR])
+	assert.True(t, configData.AvailableKeys[ConfigKeyAdminKubeConfigCSR])
+
+	// Verify policy structure
+	assert.NotEmpty(t, configData.ClusterCAPolicy.Signing.Default.Usages)
+	assert.Equal(t, "87600h", configData.ClusterCAPolicy.Signing.Default.Expiry)
+	assert.True(t, configData.ClusterCAPolicy.Signing.Default.CAConstraint.IsCA)
+
+	assert.NotEmpty(t, configData.SignPolicy.Signing.Default.Usages)
+	assert.Equal(t, "8760h", configData.SignPolicy.Signing.Default.Expiry)
+
+	// Verify profiles
+	apiserverProfile, exists := configData.SignPolicy.Signing.Profiles["apiserver"]
+	assert.True(t, exists)
+	assert.Contains(t, apiserverProfile.Usages, "server auth")
+}
+
+// setupTestLoader creates a test loader with fake client
+func setupTestLoader(t *testing.T) (*CertConfigLoader, *CertConfigData) {
+	logger := zaptest.NewLogger(t)
+	defer logger.Sync()
+	ctx := context.Background()
+
+	bkeCluster := createTestBKECluster()
+	configMap := createTestConfigMap()
+
+	client := fake.NewClientBuilder().
+		WithObjects(configMap).
+		Build()
+
+	loader := NewCertConfigLoader(ctx, client, bkeCluster, logger.Sugar())
+
+	configData, err := loader.LoadConfigMapData()
+	assert.NoError(t, err)
+	assert.NotNil(t, configData)
+
+	return loader, configData
+}
+
+// getTestCertificates returns all test certificates
+func getTestCertificates() pkiutil.Certificates {
+	bkeCerts := pkiutil.GetUserCustomCerts()
+	bkeCerts = append(bkeCerts, pkiutil.BKEAdminKubeConfig())
+	return bkeCerts
+}
+
+// TestApplyConfigToCerts tests applying configuration to certificates
+func TestApplyConfigToCerts(t *testing.T) {
+	loader, configData := setupTestLoader(t)
+	bkeCerts := getTestCertificates()
+
+	err := loader.ApplyConfigToCerts(bkeCerts, configData, "test-cluster")
+	assert.NoError(t, err)
+
+	printAllCertificates(t, bkeCerts)
+}
+
+// printAllCertificates prints all certificate configurations
+func printAllCertificates(t *testing.T, certs pkiutil.Certificates) {
+	t.Log("\n=== All Certificate Configurations ===")
+	for i := range certs {
+		cert := certs[i]
+		t.Logf("\nCertificate #%d: %s (%s)", i+1, cert.Name, cert.BaseName)
+		t.Logf("  CN: %s", cert.Config.Config.CommonName)
+		t.Logf("  O: %v", cert.Config.Config.Organization)
+		t.Logf("  C: %v", cert.Config.Country)
+		t.Logf("  ST: %v", cert.Config.Province)
+		t.Logf("  L: %v", cert.Config.Locality)
+		t.Logf("  OU: %v", cert.Config.OrganizationalUnit)
+		t.Logf("  IsCA: %v", cert.IsCA)
+		t.Logf("  KeySize: %d", cert.Config.KeySize)
+		t.Logf("  PublicKeyAlgorithm: %v", cert.Config.PublicKeyAlgorithm)
+		t.Logf("  Validity: %v", cert.Config.Validity)
+		t.Logf("  KeyUsages: %v", cert.Config.BaseUsages)
+		t.Logf("  ExtKeyUsage: %v", cert.Config.Config.Usages)
+		t.Logf("  DNSNames: %v", cert.Config.AltNames.DNSNames)
+		t.Logf("  IPs: %v", cert.Config.AltNames.IPs)
+	}
+	t.Log("=== End of Certificate Configurations ===\n")
+}
+
+// findCertByName finds a certificate by BaseName
+func findCertByName(certs pkiutil.Certificates, name string) *pkiutil.BKECert {
+	for i := range certs {
+		if certs[i].BaseName == name {
+			return certs[i]
+		}
+	}
+	return nil
+}
+
+// TestCACertificate tests Cluster CA certificate configuration
+func TestCACertificate(t *testing.T) {
+	loader, configData := setupTestLoader(t)
+	bkeCerts := getTestCertificates()
+
+	err := loader.ApplyConfigToCerts(bkeCerts, configData, "test-cluster")
+	assert.NoError(t, err)
+
+	caCert := findCertByName(bkeCerts, pkiutil.CACertAndKeyBaseName)
+	if caCert != nil {
+		assert.Equal(t, "kubernetes", caCert.Config.Config.CommonName)
+		assert.Equal(t, []string{"system:masters"}, caCert.Config.Config.Organization)
+		assert.Contains(t, caCert.Config.AltNames.DNSNames, "kubernetes")
+	}
+}
+
+// TestAPIServerCertificate tests API Server certificate configuration
+func TestAPIServerCertificate(t *testing.T) {
+	loader, configData := setupTestLoader(t)
+	bkeCerts := getTestCertificates()
+
+	err := loader.ApplyConfigToCerts(bkeCerts, configData, "test-cluster")
+	assert.NoError(t, err)
+
+	apiserverCert := findCertByName(bkeCerts, pkiutil.APIServerCertAndKeyBaseName)
+	if apiserverCert != nil {
+		assert.Equal(t, "kube-apiserver", apiserverCert.Config.Config.CommonName)
+		assert.Contains(t, apiserverCert.Config.AltNames.DNSNames, "test-cluster")
+		assert.Contains(t, apiserverCert.Config.Config.Usages, x509.ExtKeyUsageServerAuth)
+	}
+}
+
+// TestComponentCertificates tests component certificates
+func TestComponentCertificates(t *testing.T) {
+	loader, configData := setupTestLoader(t)
+	bkeCerts := getTestCertificates()
+
+	err := loader.ApplyConfigToCerts(bkeCerts, configData, "test-cluster")
+	assert.NoError(t, err)
+
+	// Controller Manager
+	cmCert := findCertByName(bkeCerts, pkiutil.ControllerManagerCertAndKeyBaseName)
+	if cmCert != nil {
+		assert.Equal(t, "system:kube-controller-manager", cmCert.Config.Config.CommonName)
+	}
+
+	// Scheduler
+	schedulerCert := findCertByName(bkeCerts, pkiutil.SchedulerCertAndKeyBaseName)
+	if schedulerCert != nil {
+		assert.Equal(t, "system:kube-scheduler", schedulerCert.Config.Config.CommonName)
+	}
+}
+
+// TestClientCertificates tests client certificates
+func TestClientCertificates(t *testing.T) {
+	loader, configData := setupTestLoader(t)
+	bkeCerts := getTestCertificates()
+
+	err := loader.ApplyConfigToCerts(bkeCerts, configData, "test-cluster")
+	assert.NoError(t, err)
+
+	// API Server etcd client
+	etcdClientCert := findCertByName(bkeCerts, pkiutil.APIServerEtcdClientCertAndKeyBaseName)
+	if etcdClientCert != nil {
+		assert.Equal(t, "kube-apiserver-etcd-client", etcdClientCert.Config.Config.CommonName)
+		assert.Contains(t, etcdClientCert.Config.Config.Usages, x509.ExtKeyUsageClientAuth)
+	}
+
+	// Front Proxy Client
+	frontProxyCert := findCertByName(bkeCerts, pkiutil.FrontProxyClientCertAndKeyBaseName)
+	if frontProxyCert != nil {
+		assert.Equal(t, "front-proxy-client", frontProxyCert.Config.Config.CommonName)
+		assert.Contains(t, frontProxyCert.Config.Config.Usages, x509.ExtKeyUsageClientAuth)
+	}
+}
+
+// TestKubeConfigCertificates tests kubeconfig certificates
+func TestKubeConfigCertificates(t *testing.T) {
+	loader, configData := setupTestLoader(t)
+	bkeCerts := getTestCertificates()
+
+	err := loader.ApplyConfigToCerts(bkeCerts, configData, "test-cluster")
+	assert.NoError(t, err)
+
+	// Admin KubeConfig
+	adminKubeConfigCert := findCertByName(bkeCerts, pkiutil.AdminKubeConfigFileName)
+	if adminKubeConfigCert != nil {
+		assert.Equal(t, "kubernetes-admin", adminKubeConfigCert.Config.Config.CommonName)
+		assert.Contains(t, adminKubeConfigCert.Config.Config.Usages, x509.ExtKeyUsageClientAuth)
+	}
+}
+
+// TestEtcdCertificates tests etcd certificates
+func TestEtcdCertificates(t *testing.T) {
+	loader, configData := setupTestLoader(t)
+	bkeCerts := getTestCertificates()
+
+	err := loader.ApplyConfigToCerts(bkeCerts, configData, "test-cluster")
+	assert.NoError(t, err)
+
+	// etcd Server
+	etcdServerCert := findCertByName(bkeCerts, pkiutil.EtcdServerCertAndKeyBaseName)
+	if etcdServerCert != nil {
+		assert.Equal(t, "etcd-server", etcdServerCert.Config.Config.CommonName)
+		assert.Contains(t, etcdServerCert.Config.Config.Usages, x509.ExtKeyUsageServerAuth)
+	}
+
+	// etcd Healthcheck Client
+	etcdHealthcheckCert := findCertByName(bkeCerts, pkiutil.EtcdHealthcheckClientCertAndKeyBaseName)
+	if etcdHealthcheckCert != nil {
+		assert.Equal(t, "kube-etcd-healthcheck-client", etcdHealthcheckCert.Config.Config.CommonName)
+	}
+
+	// etcd Peer
+	etcdPeerCert := findCertByName(bkeCerts, pkiutil.EtcdPeerCertAndKeyBaseName)
+	if etcdPeerCert != nil {
+		assert.Equal(t, "etcd-peer", etcdPeerCert.Config.Config.CommonName)
+	}
+}
+
+// getClusterCAPolicyJSON returns cluster CA policy configuration
+func getClusterCAPolicyJSON() string {
+	return `{
+		"signing": {
+			"default": {
+				"usages": ["cert sign", "crl sign"],
+				"expiry": "87600h",
+				"ca_constraint": {
+					"is_ca": true,
+					"max_path_len": 0
+				}
+			},
+			"profiles": {
+				"ca": {
+					"usages": ["cert sign", "crl sign"],
+					"expiry": "87600h",
+					"ca_constraint": {
+						"is_ca": true,
+						"max_path_len_zero": true
+					}
+				}
+			}
+		}
+	}`
+}
+
+// getSignPolicyJSON returns signing policy configuration
+func getSignPolicyJSON() string {
+	return `{
+	  "signing": {
+		"default": {
+		  "usages": ["digital signature", "key encipherment"],
+		  "expiry": "8760h"
+		},
+		"profiles": {
+		  "ca": {
+			"usages": ["cert sign", "crl sign"],
+			"expiry": "87600h",
+			"ca_constraint": {
+			  "is_ca": true,
+			  "max_path_len": 0
+			}
+		  },
+		  "apiserver": {
+			"usages": ["digital signature", "key encipherment", "server auth"],
+			"expiry": "8760h"
+		  },
+		  "apiserver-etcd-client": {
+			"usages": ["digital signature", "key encipherment", "client auth"],
+			"expiry": "8760h"
+		  },
+		  "apiserver-kubelet-client": {
+			"usages": ["digital signature", "key encipherment", "client auth"],
+			"expiry": "8760h"
+		  },
+		  "front-proxy-client": {
+			"usages": ["digital signature", "key encipherment", "client auth"],
+			"expiry": "8760h"
+		  },
+		  "front-proxy-ca": {
+			"usages": ["cert sign", "crl sign"],
+			"expiry": "87600h",
+			"ca_constraint": {
+			  "is_ca": true,
+			  "max_path_len": 1
+			}
+		  },
+		  "etcd/ca": {
+			"usages": ["cert sign", "crl sign"],
+			"expiry": "87600h",
+			"ca_constraint": {
+			  "is_ca": true,
+			  "max_path_len": 1
+			}
+		  },
+		  "etcd/server": {
+			"usages": ["digital signature", "key encipherment", "server auth", "client auth"],
+			"expiry": "8760h"
+		  },
+		  "etcd/peer": {
+			"usages": ["digital signature", "key encipherment", "server auth", "client auth"],
+			"expiry": "8760h"
+		  },
+		  "etcd/healthcheck-client": {
+			"usages": ["digital signature", "key encipherment", "client auth"],
+			"expiry": "8760h"
+		  },
+		  "controller-manager": {
+			"usages": ["digital signature", "key encipherment", "client auth"],
+			"expiry": "8760h"
+		  },
+		  "scheduler": {
+			"usages": ["digital signature", "key encipherment", "client auth"],
+			"expiry": "8760h"
+		  },
+		  "kubelet": {
+			"usages": ["digital signature", "key encipherment", "server auth", "client auth"],
+			"expiry": "8760h"
+		  },
+		  "admin": {
+			"usages": ["digital signature", "key encipherment", "client auth"],
+			"expiry": "8760h"
+		  },
+		  "kubeconfig": {
+			"usages": ["digital signature", "key encipherment", "client auth"],
+			"expiry": "8760h"
+		  }
+		}
+	  }
+	}`
+}
+
+// getClusterCACSRJSON returns cluster CA CSR configuration
+func getClusterCACSRJSON() string {
+	return `{
+		"CN": "kubernetes",
+		"O": "system:masters",
+		"C": "CN",
+		"ST": "Beijing",
+		"L": "Beijing",
+		"OU": "Kubernetes",
+		"key": {
+			"algo": "rsa",
+			"size": 2048
+		},
+		"hosts": ["kubernetes", "kubernetes.default"]
+	}`
+}
+
+// getAPIServerCSRJSON returns API server CSR configuration
+func getAPIServerCSRJSON() string {
+	return `{
+		"CN": "kube-apiserver",
+		"O": "system:masters",
+		"C": "CN",
+		"ST": "Beijing",
+		"L": "Beijing",
+		"OU": "Kubernetes",
+		"key": {
+			"algo": "rsa",
+			"size": 2048
+		},
+		"hosts": [
+			"kubernetes",
+			"kubernetes.default",
+			"kubernetes.default.svc",
+			"kubernetes.default.svc.cluster.local",
+			"10.0.0.1",
+			"{{.ClusterName}}",
+			"{{.AdvertiseAddress}}"
+		]
+	}`
+}
+
+// getAPIServerEtcdClientCSRJSON returns API server etcd client CSR configuration
+func getAPIServerEtcdClientCSRJSON() string {
+	return `{
+		"CN": "kube-apiserver-etcd-client",
+		"O": "system:masters",
+		"C": "CN",
+		"ST": "Beijing",
+		"L": "Beijing",
+		"OU": "Kubernetes",
+		"key": {
+			"algo": "rsa",
+			"size": 2048
+		},
+		"hosts": []
+	}`
+}
+
+// getFrontProxyClientCSRJSON returns front proxy client CSR configuration
+func getFrontProxyClientCSRJSON() string {
+	return `{
+		"CN": "front-proxy-client",
+		"O": "system:masters",
+		"C": "CN",
+		"ST": "Beijing",
+		"L": "Beijing",
+		"OU": "Kubernetes",
+		"key": {
+			"algo": "rsa",
+			"size": 2048
+		},
+		"hosts": []
+	}`
+}
+
+// getAPIServerKubeletClientCSRJSON returns API server kubelet client CSR configuration
+func getAPIServerKubeletClientCSRJSON() string {
+	return `{
+		"CN": "kube-apiserver-kubelet-client",
+		"O": "system:masters",
+		"C": "CN",
+		"ST": "Beijing",
+		"L": "Beijing",
+		"OU": "Kubernetes",
+		"key": {
+			"algo": "rsa",
+			"size": 2048
+		},
+		"hosts": []
+	}`
+}
+
+// getControllerManagerCSRJSON returns controller manager CSR configuration
+func getControllerManagerCSRJSON() string {
+	return `{
+		"CN": "system:kube-controller-manager",
+		"O": "system:kube-controller-manager",
+		"C": "CN",
+		"ST": "Beijing",
+		"L": "Beijing",
+		"OU": "Kubernetes",
+		"key": {
+			"algo": "rsa",
+			"size": 2048
+		},
+		"hosts": []
+	}`
+}
+
+// getSchedulerCSRJSON returns scheduler CSR configuration
+func getSchedulerCSRJSON() string {
+	return `{
+		"CN": "system:kube-scheduler",
+		"O": "system:kube-scheduler",
+		"C": "CN",
+		"ST": "Beijing",
+		"L": "Beijing",
+		"OU": "Kubernetes",
+		"key": {
+			"algo": "rsa",
+			"size": 2048
+		},
+		"hosts": []
+	}`
+}
+
+// getFrontProxyCACSRJSON returns front proxy CA CSR configuration
+func getFrontProxyCACSRJSON() string {
+	return `{
+		"CN": "front-proxy-ca",
+		"O": "system:masters",
+		"C": "CN",
+		"ST": "Beijing",
+		"L": "Beijing",
+		"OU": "Kubernetes",
+		"key": {
+			"algo": "rsa",
+			"size": 2048
+		},
+		"hosts": []
+	}`
+}
+
+// getEtcdCACSRJSON returns etcd CA CSR configuration
+func getEtcdCACSRJSON() string {
+	return `{
+		"CN": "etcd-ca",
+		"O": "system:masters",
+		"C": "CN",
+		"ST": "Beijing",
+		"L": "Beijing",
+		"OU": "Kubernetes",
+		"key": {
+			"algo": "rsa",
+			"size": 2048
+		},
+		"hosts": []
+	}`
+}
+
+// getEtcdServerCSRJSON returns etcd server CSR configuration
+func getEtcdServerCSRJSON() string {
+	return `{
+		"CN": "etcd-server",
+		"O": "system:masters",
+		"C": "CN",
+		"ST": "Beijing",
+		"L": "Beijing",
+		"OU": "Kubernetes",
+		"key": {
+			"algo": "rsa",
+			"size": 2048
+		},
+		"hosts": ["localhost", "127.0.0.1"]
+	}`
+}
+
+// getEtcdHealthcheckClientCSRJSON returns etcd healthcheck client CSR configuration
+func getEtcdHealthcheckClientCSRJSON() string {
+	return `{
+		"CN": "kube-etcd-healthcheck-client",
+		"O": "system:masters",
+		"C": "CN",
+		"ST": "Beijing",
+		"L": "Beijing",
+		"OU": "Kubernetes",
+		"key": {
+			"algo": "rsa",
+			"size": 2048
+		},
+		"hosts": []
+	}`
+}
+
+// getEtcdPeerCSRJSON returns etcd peer CSR configuration
+func getEtcdPeerCSRJSON() string {
+	return `{
+		"CN": "etcd-peer",
+		"O": "system:masters",
+		"C": "CN",
+		"ST": "Beijing",
+		"L": "Beijing",
+		"OU": "Kubernetes",
+		"key": {
+			"algo": "rsa",
+			"size": 2048
+		},
+		"hosts": []
+	}`
+}
+
+// getKubeletCSRJSON returns kubelet CSR configuration
+func getKubeletCSRJSON() string {
+	return `{
+		"CN": "system:node:test-node",
+		"O": "system:nodes",
+		"C": "CN",
+		"ST": "Beijing",
+		"L": "Beijing",
+		"OU": "Kubernetes",
+		"key": {
+			"algo": "rsa",
+			"size": 2048
+		},
+		"hosts": []
+	}`
+}
+
+// getAdminKubeConfigCSRJSON returns admin kubeconfig CSR configuration
+func getAdminKubeConfigCSRJSON() string {
+	return `{
+		"CN": "kubernetes-admin",
+		"O": "system:masters",
+		"C": "CN",
+		"ST": "Beijing",
+		"L": "Beijing",
+		"OU": "Kubernetes",
+		"key": {
+			"algo": "rsa",
+			"size": 2048
+		},
+		"hosts": []
+	}`
+}
+
+// getKubeletKubeConfigCSRJSON returns kubelet kubeconfig CSR configuration
+func getKubeletKubeConfigCSRJSON() string {
+	return `{
+		"CN": "system:node:test-node",
+		"O": "system:nodes",
+		"C": "CN",
+		"ST": "Beijing",
+		"L": "Beijing",
+		"OU": "Kubernetes",
+		"key": {
+			"algo": "rsa",
+			"size": 2048
+		},
+		"hosts": []
+	}`
+}
+
+// getControllerManagerKubeConfigCSRJSON returns controller manager kubeconfig CSR configuration
+func getControllerManagerKubeConfigCSRJSON() string {
+	return `{
+		"CN": "system:kube-controller-manager",
+		"O": "system:kube-controller-manager",
+		"C": "CN",
+		"ST": "Beijing",
+		"L": "Beijing",
+		"OU": "Kubernetes",
+		"key": {
+			"algo": "rsa",
+			"size": 2048
+		},
+		"hosts": []
+	}`
+}
+
+// getSchedulerKubeConfigCSRJSON returns scheduler kubeconfig CSR configuration
+func getSchedulerKubeConfigCSRJSON() string {
+	return `{
+		"CN": "system:kube-scheduler",
+		"O": "system:kube-scheduler",
+		"C": "CN",
+		"ST": "Beijing",
+		"L": "Beijing",
+		"OU": "Kubernetes",
+		"key": {
+			"algo": "rsa",
+			"size": 2048
+		},
+		"hosts": []
+	}`
+}

@@ -24,7 +24,7 @@ var bkeCluster = &bkev1beta1.BKECluster{
 		Namespace: "default",
 		UID:       "test",
 	},
-	Spec: bkev1beta1.BKEClusterSpec{
+	Spec: confv1beta1.BKEClusterSpec{
 		ClusterConfig: &confv1beta1.BKEConfig{
 			Cluster: confv1beta1.Cluster{
 				ControlPlane: confv1beta1.ControlPlane{
