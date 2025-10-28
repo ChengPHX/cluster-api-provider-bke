@@ -1,3 +1,15 @@
+/******************************************************************
+ * Copyright (c) 2024 Bocloud Technologies Co., Ltd.
+ * installer is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain n copy of Mulan PSL v2 at:
+ *          http://license.coscl.org.cn/MulanPSL2
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
+ ******************************************************************/
+
 package phases
 
 import (
@@ -67,10 +79,6 @@ func (e *EnsureWorkerJoin) NeedExecute(old *bkev1beta1.BKECluster, new *bkev1bet
 func (e *EnsureWorkerJoin) reconcileWorkerJoin() error {
 
 	ctx, c, bkeCluster, _, log := e.Ctx.Untie()
-	//if !bkeCluster.Status.AgentStatus.Ready() {
-	//	log.Error(utils.WorkerJoinFailedReason, "Agent is not ready")
-	//	return errors.New("agent is not ready")
-	//}
 
 	if conditions.IsFalse(e.Ctx.Cluster, clusterv1.ControlPlaneInitializedCondition) {
 		log.Warn(constant.MasterNotInitReason, "master is not initialized, skip join worker nodes process")
@@ -80,6 +88,11 @@ func (e *EnsureWorkerJoin) reconcileWorkerJoin() error {
 	nodes := phaseutil.GetNeedJoinWorkerNodes(bkeCluster)
 	exceptJoinNodes := bkenode.Nodes{}
 	for _, node := range nodes {
+		// 检查是否需要跳过该节点
+		if bkeCluster.GetNodeStateNeedSkip(node.IP) {
+			log.Info("WorkerSkip", "Node is marked as skip, skip join node. node: %v", phaseutil.NodeInfo(node))
+			continue
+		}
 		if !bkeCluster.GetNodeStateFlag(node.IP, bkev1beta1.NodeEnvFlag) || !bkeCluster.GetNodeStateFlag(node.IP, bkev1beta1.NodeAgentReadyFlag) {
 			continue
 		}
@@ -101,15 +114,6 @@ func (e *EnsureWorkerJoin) reconcileWorkerJoin() error {
 		if _, err := phaseutil.NodeToMachine(ctx, c, bkeCluster, node); err == nil {
 			log.Warn(constant.WorkerJoinedReason, "Node already exists, skip join node. node: %v", node.Hostname)
 			bkeCluster.MarkNodeStateFlag(node.IP, bkev1beta1.NodeBootFlag)
-			//// 如果节点已经存在，但不存在于集群状态中，需要将节点添加到集群状态中
-			//statusNodes := bkenode.Nodes(bkeCluster.Status.ClusterConfig.Nodes)
-			//if statusNodes.Filter(bkenode.FilterOptions{"IP": node.IP}).Length() == 0 {
-			//	bkeCluster.Status.ClusterConfig.Nodes = append(bkeCluster.Status.ClusterConfig.Nodes, node)
-			//	if err = mergecluster.SyncStatusUntilComplete(c, bkeCluster); err != nil {
-			//		log.Error(utils.WorkerJoinedReason, "Sync status failed. err: %v", err)
-			//		return err
-			//	}
-			//}
 		} else {
 			nodesInfos = append(nodesInfos, phaseutil.NodeInfo(node))
 			nodesCount++
@@ -255,7 +259,19 @@ func (e *EnsureWorkerJoin) waitWorkerJoin() error {
 	}
 
 	if errors.Is(err, wait.ErrWaitTimeout) && len(failed) > 0 {
-		return errors.Errorf("Time out wait worker join failed, failed nodes: %v", failed)
+		// 设置失败节点的NeedSkip为true
+		for _, node := range failedNodes {
+			for _, nodeState := range e.Ctx.BKECluster.Status.NodesStatus {
+				if nodeState.Node.IP == node.IP {
+					e.Ctx.BKECluster.SetNodeStateNeedSkip(node.IP, true)
+					break
+				}
+			}
+		}
+		log.Warn("WorkerSkip", "Time out wait worker join failed, failed nodes: %d", len(failed))
+		for _, node := range failed {
+			log.Warn("WorkerSkip", "failed node: %v", node)
+		}
 	}
 
 	if err != nil {
