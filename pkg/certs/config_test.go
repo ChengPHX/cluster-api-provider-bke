@@ -24,25 +24,23 @@ func createTestConfigMap() *corev1.ConfigMap {
 			Namespace: CertConfigMapNamespace,
 		},
 		Data: map[string]string{
-			ConfigKeyClusterCAPolicy:                getClusterCAPolicyJSON(),
-			ConfigKeyClusterCACSR:                   getClusterCACSRJSON(),
-			ConfigKeySignPolicy:                     getSignPolicyJSON(),
-			ConfigKeyAPIServerCSR:                   getAPIServerCSRJSON(),
-			ConfigKeyAPIServerEtcdClientCSR:         getAPIServerEtcdClientCSRJSON(),
-			ConfigKeyFrontProxyClientCSR:            getFrontProxyClientCSRJSON(),
-			ConfigKeyAPIServerKubeletClientCSR:      getAPIServerKubeletClientCSRJSON(),
-			ConfigKeyControllerManagerCSR:           getControllerManagerCSRJSON(),
-			ConfigKeySchedulerCSR:                   getSchedulerCSRJSON(),
-			ConfigKeyFrontProxyCACSR:                getFrontProxyCACSRJSON(),
-			ConfigKeyEtcdCACSR:                      getEtcdCACSRJSON(),
-			ConfigKeyEtcdServerCSR:                  getEtcdServerCSRJSON(),
-			ConfigKeyEtcdHealthcheckClientCSR:       getEtcdHealthcheckClientCSRJSON(),
-			ConfigKeyEtcdPeerCSR:                    getEtcdPeerCSRJSON(),
-			ConfigKeyKubeletCSR:                     getKubeletCSRJSON(),
-			ConfigKeyAdminKubeConfigCSR:             getAdminKubeConfigCSRJSON(),
-			ConfigKeyKubeletKubeConfigCSR:           getKubeletKubeConfigCSRJSON(),
-			ConfigKeyControllerManagerKubeConfigCSR: getControllerManagerKubeConfigCSRJSON(),
-			ConfigKeySchedulerKubeConfigCSR:         getSchedulerKubeConfigCSRJSON(),
+			ConfigKeyClusterCAPolicy:           getClusterCAPolicyJSON(),
+			ConfigKeyClusterCACSR:              getClusterCACSRJSON(),
+			ConfigKeySignPolicy:                getSignPolicyJSON(),
+			ConfigKeyAPIServerCSR:              getAPIServerCSRJSON(),
+			ConfigKeyAPIServerEtcdClientCSR:    getAPIServerEtcdClientCSRJSON(),
+			ConfigKeyFrontProxyClientCSR:       getFrontProxyClientCSRJSON(),
+			ConfigKeyAPIServerKubeletClientCSR: getAPIServerKubeletClientCSRJSON(),
+			ConfigKeyFrontProxyCACSR:           getFrontProxyCACSRJSON(),
+			ConfigKeyEtcdCACSR:                 getEtcdCACSRJSON(),
+			ConfigKeyEtcdServerCSR:             getEtcdServerCSRJSON(),
+			ConfigKeyEtcdHealthcheckClientCSR:  getEtcdHealthcheckClientCSRJSON(),
+			ConfigKeyEtcdPeerCSR:               getEtcdPeerCSRJSON(),
+			ConfigKeyKubeletCSR:                getKubeletCSRJSON(),
+			ConfigKeyAdminKubeConfigCSR:        getAdminKubeConfigCSRJSON(),
+			ConfigKeyKubeletKubeConfigCSR:      getKubeletKubeConfigCSRJSON(),
+			ConfigKeyControllerManagerCSR:      getControllerManagerCSRJSON(),
+			ConfigKeySchedulerCSR:              getSchedulerCSRJSON(),
 		},
 	}
 }
@@ -660,40 +658,6 @@ func getKubeletKubeConfigCSRJSON() string {
 	return `{
 		"CN": "system:node:test-node",
 		"O": "system:nodes",
-		"C": "CN",
-		"ST": "Beijing",
-		"L": "Beijing",
-		"OU": "Kubernetes",
-		"key": {
-			"algo": "rsa",
-			"size": 2048
-		},
-		"hosts": []
-	}`
-}
-
-// getControllerManagerKubeConfigCSRJSON returns controller manager kubeconfig CSR configuration
-func getControllerManagerKubeConfigCSRJSON() string {
-	return `{
-		"CN": "system:kube-controller-manager",
-		"O": "system:kube-controller-manager",
-		"C": "CN",
-		"ST": "Beijing",
-		"L": "Beijing",
-		"OU": "Kubernetes",
-		"key": {
-			"algo": "rsa",
-			"size": 2048
-		},
-		"hosts": []
-	}`
-}
-
-// getSchedulerKubeConfigCSRJSON returns scheduler kubeconfig CSR configuration
-func getSchedulerKubeConfigCSRJSON() string {
-	return `{
-		"CN": "system:kube-scheduler",
-		"O": "system:kube-scheduler",
 		"C": "CN",
 		"ST": "Beijing",
 		"L": "Beijing",

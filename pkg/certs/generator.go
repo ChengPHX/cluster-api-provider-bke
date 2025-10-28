@@ -710,18 +710,43 @@ func (k *BKEKubernetesCertGenerator) SetCertsCAName() {
 
 func (k *BKEKubernetesCertGenerator) LoadConfigForCerts() {
 	loader := NewCertConfigLoader(k.ctx, k.client, k.bkeCluster, k.log)
+	// 1) Try load from ConfigMap
 	configData, err := loader.LoadConfigMapData()
 	if err != nil {
 		k.log.Warnf("Failed to load certificate configuration from ConfigMap: %v", err)
-		return
 	}
 
-	if k.bkeCerts != nil {
+	// Determine if ConfigMap provided any usable keys
+	hasConfig := false
+	if configData != nil {
+		for _, ok := range configData.AvailableKeys {
+			if ok {
+				hasConfig = true
+				break
+			}
+		}
+	}
+
+	// 2) Fallback to local files if ConfigMap missing or empty
+	if !hasConfig {
+		k.log.Infof("No ConfigMap config found. Trying local files under /etc/kubernetes/certs/config ...")
+		if localData, ferr := loader.LoadLocalConfigData(); ferr != nil {
+			k.log.Warnf("Failed to load local certificate configuration: %v", ferr)
+			return
+		} else if localData == nil {
+			k.log.Infof("Local certificate configuration not found. Using default cert logic.")
+			return
+		} else {
+			configData = localData
+			k.log.Infof("Loaded certificate configuration from local files.")
+		}
+	}
+
+	if k.bkeCerts != nil && configData != nil {
 		if err := loader.ApplyConfigToCerts(k.bkeCerts, configData, k.certClusterName); err != nil {
 			k.log.Warnf("Failed to apply certificate configuration: %v", err)
 			return
 		}
+		k.log.Infof("Successfully loaded and applied certificate configuration")
 	}
-
-	k.log.Infof("Successfully loaded and applied certificate configuration from ConfigMap")
 }
