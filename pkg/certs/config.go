@@ -5,6 +5,8 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"net"
+	"os"
+	"path/filepath"
 	"strings"
 	"text/template"
 	"time"
@@ -19,6 +21,8 @@ import (
 
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 )
+
+const configDir = "/etc/kubernetes/certs/config"
 
 // CertPolicy represents a certificate signing policy
 type CertPolicy struct {
@@ -148,26 +152,29 @@ func (l *CertConfigLoader) parseConfigMapData(configMap *corev1.ConfigMap) (*Cer
 
 	// Define mapping between ConfigMap keys and target fields
 	configMappings := map[string]interface{}{
-		ConfigKeyClusterCAPolicy:           &configData.ClusterCAPolicy,
-		ConfigKeyClusterCACSR:              &configData.ClusterCACSR,
-		ConfigKeySignPolicy:                &configData.SignPolicy,
+		ConfigKeyClusterCAPolicy: &configData.ClusterCAPolicy,
+		ConfigKeyClusterCACSR:    &configData.ClusterCACSR,
+		ConfigKeySignPolicy:      &configData.SignPolicy,
+
 		ConfigKeyAPIServerCSR:              &configData.APIServerCSR,
 		ConfigKeyAPIServerEtcdClientCSR:    &configData.APIServerEtcdClientCSR,
 		ConfigKeyFrontProxyClientCSR:       &configData.FrontProxyClientCSR,
 		ConfigKeyAPIServerKubeletClientCSR: &configData.APIServerKubeletClientCSR,
-		ConfigKeyControllerManagerCSR:      &configData.ControllerManagerCSR,
-		ConfigKeySchedulerCSR:              &configData.SchedulerCSR,
-		ConfigKeyFrontProxyCACSR:           &configData.FrontProxyCACSR,
-		ConfigKeyEtcdCACSR:                 &configData.EtcdCACSR,
-		ConfigKeyEtcdServerCSR:             &configData.EtcdServerCSR,
-		ConfigKeyEtcdHealthcheckClientCSR:  &configData.EtcdHealthcheckClientCSR,
-		ConfigKeyEtcdPeerCSR:               &configData.EtcdPeerCSR,
-		ConfigKeyKubeletCSR:                &configData.KubeletCSR,
+
+		ConfigKeyFrontProxyCACSR: &configData.FrontProxyCACSR,
+
+		ConfigKeyEtcdCACSR:                &configData.EtcdCACSR,
+		ConfigKeyEtcdServerCSR:            &configData.EtcdServerCSR,
+		ConfigKeyEtcdHealthcheckClientCSR: &configData.EtcdHealthcheckClientCSR,
+		ConfigKeyEtcdPeerCSR:              &configData.EtcdPeerCSR,
+
+		ConfigKeyKubeletCSR: &configData.KubeletCSR,
+
 		// KubeConfig CSR templates
-		ConfigKeyAdminKubeConfigCSR:             &configData.AdminKubeConfigCSR,
-		ConfigKeyKubeletKubeConfigCSR:           &configData.KubeletKubeConfigCSR,
-		ConfigKeyControllerManagerKubeConfigCSR: &configData.ControllerManagerKubeConfigCSR,
-		ConfigKeySchedulerKubeConfigCSR:         &configData.SchedulerKubeConfigCSR,
+		ConfigKeyAdminKubeConfigCSR:   &configData.AdminKubeConfigCSR,
+		ConfigKeyKubeletKubeConfigCSR: &configData.KubeletKubeConfigCSR,
+		ConfigKeyControllerManagerCSR: &configData.ControllerManagerCSR,
+		ConfigKeySchedulerCSR:         &configData.SchedulerCSR,
 	}
 
 	// Parse all configurations using a loop
@@ -553,4 +560,83 @@ func (l *CertConfigLoader) parseDuration(durationStr string) time.Duration {
 		return 8760 * time.Hour
 	}
 	return duration
+}
+
+// LoadLocalConfigData reads JSON files from /etc/kubernetes/certs/config and builds CertConfigData
+func (l *CertConfigLoader) LoadLocalConfigData() (*CertConfigData, error) {
+	l.log.Infof("Attempting to load certificate configuration from local directory: %s", configDir)
+
+	info, err := os.Stat(configDir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			l.log.Infof("Directory %s does not exist", configDir)
+			return nil, nil
+		}
+		l.log.Warnf("Failed to stat directory %s: %v", configDir, err)
+		return nil, err
+	}
+	if !info.IsDir() {
+		l.log.Warnf("Path %s exists but is not a directory", configDir)
+		return nil, nil
+	}
+
+	l.log.Infof("Found configuration directory %s", configDir)
+
+	// Helper to read file content if exists
+	readJSON := func(filename string) (string, bool) {
+		path := filepath.Join(configDir, filename)
+		b, err := os.ReadFile(path)
+		if err != nil || len(b) == 0 {
+			return "", false
+		}
+		return string(b), true
+	}
+
+	cfg := &CertConfigData{AvailableKeys: make(map[string]bool)}
+	mappings := map[string]interface{}{
+		ConfigKeyClusterCAPolicy:           &cfg.ClusterCAPolicy,
+		ConfigKeyClusterCACSR:              &cfg.ClusterCACSR,
+		ConfigKeySignPolicy:                &cfg.SignPolicy,
+		ConfigKeyAPIServerCSR:              &cfg.APIServerCSR,
+		ConfigKeyAPIServerEtcdClientCSR:    &cfg.APIServerEtcdClientCSR,
+		ConfigKeyFrontProxyClientCSR:       &cfg.FrontProxyClientCSR,
+		ConfigKeyAPIServerKubeletClientCSR: &cfg.APIServerKubeletClientCSR,
+		ConfigKeyFrontProxyCACSR:           &cfg.FrontProxyCACSR,
+		ConfigKeyEtcdCACSR:                 &cfg.EtcdCACSR,
+		ConfigKeyEtcdServerCSR:             &cfg.EtcdServerCSR,
+		ConfigKeyEtcdHealthcheckClientCSR:  &cfg.EtcdHealthcheckClientCSR,
+		ConfigKeyEtcdPeerCSR:               &cfg.EtcdPeerCSR,
+		ConfigKeyKubeletCSR:                &cfg.KubeletCSR,
+		ConfigKeyAdminKubeConfigCSR:        &cfg.AdminKubeConfigCSR,
+		ConfigKeyKubeletKubeConfigCSR:      &cfg.KubeletKubeConfigCSR,
+		ConfigKeyControllerManagerCSR:      &cfg.ControllerManagerCSR,
+		ConfigKeySchedulerCSR:              &cfg.SchedulerCSR,
+	}
+
+	hasData := false
+	loadedCount := 0
+	for fileKey, target := range mappings {
+		if content, ok := readJSON(fileKey); ok {
+			l.log.Debugf("Found configuration file: %s", fileKey)
+			if err := json.Unmarshal([]byte(content), target); err != nil {
+				l.log.Warnf("Failed to parse local file %s: %v", fileKey, err)
+				cfg.AvailableKeys[fileKey] = false
+				continue
+			}
+			cfg.AvailableKeys[fileKey] = true
+			hasData = true
+			loadedCount++
+			l.log.Debugf("Successfully parsed configuration from file: %s", fileKey)
+		} else {
+			cfg.AvailableKeys[fileKey] = false
+		}
+	}
+
+	if !hasData {
+		l.log.Infof("No valid configuration files found in %s", configDir)
+		return nil, nil
+	}
+
+	l.log.Infof("Successfully loaded %d configuration file(s) from local directory", loadedCount)
+	return cfg, nil
 }
