@@ -1141,6 +1141,8 @@ spec:
                         type: string
                       stateCode:
                         type: integer
+                      nodeSkip:
+                        type: bool
                     type: object
                   type: array
                 openFuyaoVersion:
