@@ -24,23 +24,26 @@ func createTestConfigMap() *corev1.ConfigMap {
 			Namespace: CertConfigMapNamespace,
 		},
 		Data: map[string]string{
-			ConfigKeyClusterCAPolicy:           getClusterCAPolicyJSON(),
-			ConfigKeyClusterCACSR:              getClusterCACSRJSON(),
-			ConfigKeySignPolicy:                getSignPolicyJSON(),
+			ConfigKeyClusterCAPolicy: getClusterCAPolicyJSON(),
+			ConfigKeyClusterCACSR:    getClusterCACSRJSON(),
+			ConfigKeySignPolicy:      getSignPolicyJSON(),
+
 			ConfigKeyAPIServerCSR:              getAPIServerCSRJSON(),
 			ConfigKeyAPIServerEtcdClientCSR:    getAPIServerEtcdClientCSRJSON(),
 			ConfigKeyFrontProxyClientCSR:       getFrontProxyClientCSRJSON(),
 			ConfigKeyAPIServerKubeletClientCSR: getAPIServerKubeletClientCSRJSON(),
-			ConfigKeyFrontProxyCACSR:           getFrontProxyCACSRJSON(),
-			ConfigKeyEtcdCACSR:                 getEtcdCACSRJSON(),
-			ConfigKeyEtcdServerCSR:             getEtcdServerCSRJSON(),
-			ConfigKeyEtcdHealthcheckClientCSR:  getEtcdHealthcheckClientCSRJSON(),
-			ConfigKeyEtcdPeerCSR:               getEtcdPeerCSRJSON(),
-			ConfigKeyKubeletCSR:                getKubeletCSRJSON(),
-			ConfigKeyAdminKubeConfigCSR:        getAdminKubeConfigCSRJSON(),
-			ConfigKeyKubeletKubeConfigCSR:      getKubeletKubeConfigCSRJSON(),
-			ConfigKeyControllerManagerCSR:      getControllerManagerCSRJSON(),
-			ConfigKeySchedulerCSR:              getSchedulerCSRJSON(),
+
+			ConfigKeyFrontProxyCACSR: getFrontProxyCACSRJSON(),
+
+			ConfigKeyEtcdCACSR:                getEtcdCACSRJSON(),
+			ConfigKeyEtcdServerCSR:            getEtcdServerCSRJSON(),
+			ConfigKeyEtcdHealthcheckClientCSR: getEtcdHealthcheckClientCSRJSON(),
+			ConfigKeyEtcdPeerCSR:              getEtcdPeerCSRJSON(),
+
+			ConfigKeyAdminKubeConfigCSR:   getAdminKubeConfigCSRJSON(),
+			ConfigKeyKubeletKubeConfigCSR: getKubeletKubeConfigCSRJSON(),
+			ConfigKeyControllerManagerCSR: getControllerManagerCSRJSON(),
+			ConfigKeySchedulerCSR:         getSchedulerCSRJSON(),
 		},
 	}
 }

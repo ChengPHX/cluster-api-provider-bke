@@ -69,26 +69,29 @@ type CertCSR struct {
 
 // CertConfigData holds all certificate configuration data from ConfigMap
 type CertConfigData struct {
-	ClusterCAPolicy           CertPolicy `json:"cluster-ca-policy"`
-	ClusterCACSR              CertCSR    `json:"cluster-ca-csr"`
-	SignPolicy                CertPolicy `json:"sign-policy"`
-	APIServerCSR              CertCSR    `json:"apiserver-csr"`
-	APIServerEtcdClientCSR    CertCSR    `json:"apiserver-etcd-client-csr"`
-	FrontProxyClientCSR       CertCSR    `json:"front-proxy-client-csr"`
-	APIServerKubeletClientCSR CertCSR    `json:"apiserver-kubelet-client-csr"`
-	ControllerManagerCSR      CertCSR    `json:"controller-manager-csr"`
-	SchedulerCSR              CertCSR    `json:"scheduler-csr"`
-	FrontProxyCACSR           CertCSR    `json:"front-proxy-ca-csr"`
-	EtcdCACSR                 CertCSR    `json:"etcd-ca-csr"`
-	EtcdServerCSR             CertCSR    `json:"etcd-server-csr"`
-	EtcdHealthcheckClientCSR  CertCSR    `json:"etcd-healthcheck-client-csr"`
-	EtcdPeerCSR               CertCSR    `json:"etcd-peer-csr"`
-	KubeletCSR                CertCSR    `json:"kubelet-csr"`
+	ClusterCAPolicy CertPolicy `json:"cluster-ca-policy"`
+	ClusterCACSR    CertCSR    `json:"cluster-ca-csr"`
+	SignPolicy      CertPolicy `json:"sign-policy"`
+
+	APIServerCSR              CertCSR `json:"apiserver-csr"`
+	APIServerEtcdClientCSR    CertCSR `json:"apiserver-etcd-client-csr"`
+	FrontProxyClientCSR       CertCSR `json:"front-proxy-client-csr"`
+	APIServerKubeletClientCSR CertCSR `json:"apiserver-kubelet-client-csr"`
+
+	FrontProxyCACSR CertCSR `json:"front-proxy-ca-csr"`
+
+	EtcdCACSR                CertCSR `json:"etcd-ca-csr"`
+	EtcdServerCSR            CertCSR `json:"etcd-server-csr"`
+	EtcdHealthcheckClientCSR CertCSR `json:"etcd-healthcheck-client-csr"`
+	EtcdPeerCSR              CertCSR `json:"etcd-peer-csr"`
+
+	//KubeletCSR                CertCSR    `json:"kubelet-csr"`
+
 	// KubeConfig CSR templates
-	AdminKubeConfigCSR             CertCSR `json:"admin-kubeconfig-csr"`
-	KubeletKubeConfigCSR           CertCSR `json:"kubelet-kubeconfig-csr"`
-	ControllerManagerKubeConfigCSR CertCSR `json:"controller-manager-kubeconfig-csr"`
-	SchedulerKubeConfigCSR         CertCSR `json:"scheduler-kubeconfig-csr"`
+	AdminKubeConfigCSR   CertCSR `json:"admin-kubeconfig-csr"`
+	KubeletKubeConfigCSR CertCSR `json:"kubelet-kubeconfig-csr"`
+	ControllerManagerCSR CertCSR `json:"controller-manager-csr"`
+	SchedulerCSR         CertCSR `json:"scheduler-csr"`
 
 	// AvailableKeys tracks which configurations are available in the ConfigMap
 	AvailableKeys map[string]bool
@@ -168,7 +171,7 @@ func (l *CertConfigLoader) parseConfigMapData(configMap *corev1.ConfigMap) (*Cer
 		ConfigKeyEtcdHealthcheckClientCSR: &configData.EtcdHealthcheckClientCSR,
 		ConfigKeyEtcdPeerCSR:              &configData.EtcdPeerCSR,
 
-		ConfigKeyKubeletCSR: &configData.KubeletCSR,
+		//ConfigKeyKubeletCSR: &configData.KubeletCSR,
 
 		// KubeConfig CSR templates
 		ConfigKeyAdminKubeConfigCSR:   &configData.AdminKubeConfigCSR,
@@ -262,9 +265,9 @@ func (l *CertConfigLoader) getCSRForCert(cert *pkiutil.BKECert, configData *Cert
 		// Kubelet 作为client访问APIServer的 KubeConfig
 		pkiutil.KubeletKubeConfigFileName: {&configData.KubeletKubeConfigCSR, ConfigKeyKubeletKubeConfigCSR},
 		// ControllerManager 作为client访问APIServer的 KubeConfig
-		pkiutil.ControllerManagerKubeConfigFileName: {&configData.ControllerManagerKubeConfigCSR, ConfigKeyControllerManagerKubeConfigCSR},
+		pkiutil.ControllerManagerKubeConfigFileName: {&configData.ControllerManagerCSR, ConfigKeyControllerManagerCSR},
 		// Scheduler 作为client访问APIServer的 KubeConfig
-		pkiutil.SchedulerKubeConfigFileName: {&configData.SchedulerKubeConfigCSR, ConfigKeySchedulerKubeConfigCSR},
+		pkiutil.SchedulerKubeConfigFileName: {&configData.SchedulerCSR, ConfigKeySchedulerCSR},
 
 		// FrontProxy的根CA证书，它只需要签发client证书给APIServer使用，kube-apiserver 内置的 front-proxy（Aggregator）不需要单独的服务端证书
 		pkiutil.FrontProxyCACertAndKeyBaseName: {&configData.FrontProxyCACSR, ConfigKeyFrontProxyCACSR},
@@ -594,23 +597,26 @@ func (l *CertConfigLoader) LoadLocalConfigData() (*CertConfigData, error) {
 
 	cfg := &CertConfigData{AvailableKeys: make(map[string]bool)}
 	mappings := map[string]interface{}{
-		ConfigKeyClusterCAPolicy:           &cfg.ClusterCAPolicy,
-		ConfigKeyClusterCACSR:              &cfg.ClusterCACSR,
-		ConfigKeySignPolicy:                &cfg.SignPolicy,
+		ConfigKeyClusterCAPolicy: &cfg.ClusterCAPolicy,
+		ConfigKeyClusterCACSR:    &cfg.ClusterCACSR,
+		ConfigKeySignPolicy:      &cfg.SignPolicy,
+
 		ConfigKeyAPIServerCSR:              &cfg.APIServerCSR,
 		ConfigKeyAPIServerEtcdClientCSR:    &cfg.APIServerEtcdClientCSR,
 		ConfigKeyFrontProxyClientCSR:       &cfg.FrontProxyClientCSR,
 		ConfigKeyAPIServerKubeletClientCSR: &cfg.APIServerKubeletClientCSR,
-		ConfigKeyFrontProxyCACSR:           &cfg.FrontProxyCACSR,
-		ConfigKeyEtcdCACSR:                 &cfg.EtcdCACSR,
-		ConfigKeyEtcdServerCSR:             &cfg.EtcdServerCSR,
-		ConfigKeyEtcdHealthcheckClientCSR:  &cfg.EtcdHealthcheckClientCSR,
-		ConfigKeyEtcdPeerCSR:               &cfg.EtcdPeerCSR,
-		ConfigKeyKubeletCSR:                &cfg.KubeletCSR,
-		ConfigKeyAdminKubeConfigCSR:        &cfg.AdminKubeConfigCSR,
-		ConfigKeyKubeletKubeConfigCSR:      &cfg.KubeletKubeConfigCSR,
-		ConfigKeyControllerManagerCSR:      &cfg.ControllerManagerCSR,
-		ConfigKeySchedulerCSR:              &cfg.SchedulerCSR,
+
+		ConfigKeyFrontProxyCACSR: &cfg.FrontProxyCACSR,
+
+		ConfigKeyEtcdCACSR:                &cfg.EtcdCACSR,
+		ConfigKeyEtcdServerCSR:            &cfg.EtcdServerCSR,
+		ConfigKeyEtcdHealthcheckClientCSR: &cfg.EtcdHealthcheckClientCSR,
+		ConfigKeyEtcdPeerCSR:              &cfg.EtcdPeerCSR,
+
+		ConfigKeyAdminKubeConfigCSR:   &cfg.AdminKubeConfigCSR,
+		ConfigKeyKubeletKubeConfigCSR: &cfg.KubeletKubeConfigCSR,
+		ConfigKeyControllerManagerCSR: &cfg.ControllerManagerCSR,
+		ConfigKeySchedulerCSR:         &cfg.SchedulerCSR,
 	}
 
 	hasData := false
