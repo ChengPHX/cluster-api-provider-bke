@@ -20,12 +20,6 @@ const (
 	// ConfigKeyAPIServerKubeletClientCSR is the ConfigMap key for API server's kubelet client certificate signing request
 	ConfigKeyAPIServerKubeletClientCSR = "apiserver-kubelet-client-csr.json"
 
-	// Component certificate configuration keys
-	// ConfigKeyControllerManagerCSR is the ConfigMap key for controller manager certificate signing request
-	ConfigKeyControllerManagerCSR = "controller-manager-csr.json"
-	// ConfigKeySchedulerCSR is the ConfigMap key for scheduler certificate signing request
-	ConfigKeySchedulerCSR = "scheduler-csr.json"
-
 	// Front Proxy CA certificate configuration key
 	// ConfigKeyFrontProxyCACSR is the ConfigMap key for front-proxy CA certificate signing request
 	ConfigKeyFrontProxyCACSR = "front-proxy-ca-csr.json"
@@ -49,8 +43,8 @@ const (
 	ConfigKeyAdminKubeConfigCSR = "admin-kubeconfig-csr.json"
 	// ConfigKeyKubeletKubeConfigCSR is the ConfigMap key for kubelet kubeconfig certificate signing request
 	ConfigKeyKubeletKubeConfigCSR = "kubelet-kubeconfig-csr.json"
-	// ConfigKeyControllerManagerKubeConfigCSR is the ConfigMap key for controller manager kubeconfig certificate signing request
-	ConfigKeyControllerManagerKubeConfigCSR = "controller-manager-kubeconfig-csr.json"
-	// ConfigKeySchedulerKubeConfigCSR is the ConfigMap key for scheduler kubeconfig certificate signing request
-	ConfigKeySchedulerKubeConfigCSR = "scheduler-kubeconfig-csr.json"
+	// ConfigKeyControllerManagerCSR is the ConfigMap key for controller manager certificate signing request
+	ConfigKeyControllerManagerCSR = "controller-manager-csr.json"
+	// ConfigKeySchedulerCSR is the ConfigMap key for scheduler certificate signing request
+	ConfigKeySchedulerCSR = "scheduler-csr.json"
 )

@@ -730,8 +730,8 @@ func (k *BKEKubernetesCertGenerator) LoadConfigForCerts() {
 	// 2) Fallback to local files if ConfigMap missing or empty
 	if !hasConfig {
 		k.log.Infof("No ConfigMap config found. Trying local files under /etc/kubernetes/certs/config ...")
-		if localData, ferr := loader.LoadLocalConfigData(); ferr != nil {
-			k.log.Warnf("Failed to load local certificate configuration: %v", ferr)
+		if localData, err := loader.LoadLocalConfigData(); err != nil {
+			k.log.Warnf("Failed to load local certificate configuration: %v", err)
 			return
 		} else if localData == nil {
 			k.log.Infof("Local certificate configuration not found. Using default cert logic.")
