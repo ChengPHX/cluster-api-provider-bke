@@ -114,3 +114,20 @@ func GetNodeIPFromCommandWaitResult(result string) string {
 	}
 	return nodeIP
 }
+
+func GetNotSkipFailedNode(bkeCluster *bkev1beta1.BKECluster, failedNodesInfo []string) int {
+	nodesStatus := bkeCluster.Status.NodesStatus
+	notSkipCnt := 0
+	for _, node := range failedNodesInfo {
+		nodeIP := GetNodeIPFromCommandWaitResult(node)
+		for i, nodeState := range nodesStatus {
+			if nodeState.Node.IP == nodeIP {
+				if !nodesStatus[i].NeedSkip {
+					notSkipCnt += 1
+				}
+				break
+			}
+		}
+	}
+	return notSkipCnt
+}

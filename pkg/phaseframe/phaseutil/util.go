@@ -102,6 +102,9 @@ func GetNeedPushAgentNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nod
 		if bkeCluster.GetNodeStateFlag(nodeStatus.Node.IP, bkev1beta1.NodeDeletingFlag) {
 			continue
 		}
+		if nodeStatus.NeedSkip {
+			continue
+		}
 		if !bkeCluster.GetNodeStateFlag(nodeStatus.Node.IP, bkev1beta1.NodeAgentPushedFlag) {
 			nodes = append(nodes, nodeStatus.Node)
 		}
@@ -141,6 +144,9 @@ func GetNeedInitEnvNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes
 		if bkeCluster.GetNodeStateFlag(nodeStatus.Node.IP, bkev1beta1.NodeDeletingFlag) {
 			continue
 		}
+		if nodeStatus.NeedSkip {
+			continue
+		}
 		if !bkeCluster.GetNodeStateFlag(nodeStatus.Node.IP, bkev1beta1.NodeEnvFlag) {
 			nodes = append(nodes, nodeStatus.Node)
 		}
@@ -170,6 +176,9 @@ func GetNeedJoinNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes) {
 			continue
 		}
 		if bkeCluster.GetNodeStateFlag(nodeStatus.Node.IP, bkev1beta1.NodeDeletingFlag) {
+			continue
+		}
+		if nodeStatus.NeedSkip {
 			continue
 		}
 		// 没有标记boot和init的节点
