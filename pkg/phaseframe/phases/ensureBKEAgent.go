@@ -157,6 +157,7 @@ func (e *EnsureBKEAgent) pushAgent() error {
 	for nodeIP, errInfos := range failedNodesWithErr {
 		failedNodeIPs = append(failedNodeIPs, nodeIP)
 		bkeCluster.SetNodeStateWithMessage(nodeIP, bkev1beta1.NodeInitFailed, fmt.Sprintf("Failed push bkeagent, err: %v", errInfos))
+		bkeCluster.SetSkipNodeError(nodeIP)
 		log.Error(constant.BKEAgentNotReadyReason, errInfos.Error())
 	}
 
@@ -190,9 +191,8 @@ func (e *EnsureBKEAgent) pushAgent() error {
 		}
 	}
 
-	if bkeCluster.Status.ClusterHealthState == bkev1beta1.Deploying && len(failedNodeIPs) > 0 {
-		return errors.Errorf("At Deploying state, all nodes need push success, retry later. failed nodes: %v", failedNodeIPs)
-	}
+	// 逻辑调整，安装过程中忽略worker节点失败的情况，继续后面的安装流程
+	log.Info(constant.BKEAgentUpdatingReason, "at push bkeagent state, failed nodes: %v", failedNodeIPs)
 
 	return nil
 }
@@ -331,6 +331,7 @@ func (e *EnsureBKEAgent) pingAgent() error {
 		bkeCluster.SetNodeStateWithMessage(nodeIP, bkev1beta1.NodeInitFailed, fmt.Sprintf("Failed ping bkeagent"))
 		// ping agent failed，unmask agentFlag
 		bkeCluster.UnmarkNodeState(nodeIP, bkev1beta1.NodeAgentPushedFlag)
+		bkeCluster.SetSkipNodeError(nodeIP)
 	}
 
 	for _, node := range successNodesInfo {
@@ -382,7 +383,11 @@ func (e *EnsureBKEAgent) pingAgent() error {
 	}
 
 	if bkeCluster.Status.ClusterHealthState == bkev1beta1.Deploying && len(failedNodesInfo) > 0 {
-		return errors.Errorf("At Deploying state, all nodes agent need ping success, retry later. failed nodes: %v", failedNodesInfo)
+		log.Info(constant.BKEAgentUpdatingReason, "at ping bkeagent state, failed nodes: %v", failedNodesInfo)
+		// 操作异常处理： 允许跳过worker节点，但不允许跳过master节点
+		if needCountFailed := phaseutil.GetNotSkipFailedNode(bkeCluster, failedNodesInfo); needCountFailed > 0 {
+			return errors.Errorf("At Deploying state, not skip nodes agent need ping success, retry later. failed nodes: %v", needCountFailed)
+		}
 	}
 
 	if len(successNodesInfo) == 0 {

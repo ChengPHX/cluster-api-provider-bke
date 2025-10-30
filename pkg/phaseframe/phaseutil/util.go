@@ -76,6 +76,9 @@ func IsEtcdNode(node *confv1beta1.Node) bool {
 func GetBKENodesFromNodesStatus(nodesStatus confv1beta1.NodesStates) bkenode.Nodes {
 	bkeNodes := bkenode.Nodes{}
 	for _, nodeStatus := range nodesStatus {
+		if nodeStatus.NeedSkip {
+			continue
+		}
 		bkeNodes = append(bkeNodes, nodeStatus.Node)
 	}
 	return bkeNodes
@@ -100,6 +103,9 @@ func GetNeedPushAgentNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nod
 			continue
 		}
 		if bkeCluster.GetNodeStateFlag(nodeStatus.Node.IP, bkev1beta1.NodeDeletingFlag) {
+			continue
+		}
+		if nodeStatus.NeedSkip {
 			continue
 		}
 		if !bkeCluster.GetNodeStateFlag(nodeStatus.Node.IP, bkev1beta1.NodeAgentPushedFlag) {
@@ -141,6 +147,9 @@ func GetNeedInitEnvNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes
 		if bkeCluster.GetNodeStateFlag(nodeStatus.Node.IP, bkev1beta1.NodeDeletingFlag) {
 			continue
 		}
+		if nodeStatus.NeedSkip {
+			continue
+		}
 		if !bkeCluster.GetNodeStateFlag(nodeStatus.Node.IP, bkev1beta1.NodeEnvFlag) {
 			nodes = append(nodes, nodeStatus.Node)
 		}
@@ -170,6 +179,9 @@ func GetNeedJoinNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes) {
 			continue
 		}
 		if bkeCluster.GetNodeStateFlag(nodeStatus.Node.IP, bkev1beta1.NodeDeletingFlag) {
+			continue
+		}
+		if nodeStatus.NeedSkip {
 			continue
 		}
 		// 没有标记boot和init的节点
