@@ -122,7 +122,7 @@ func (bc *BKECluster) SetNodeStateNeedSkip(nodeIP string, needSkip bool) {
 	nodesStatus := bc.Status.NodesStatus.DeepCopy()
 	for i, nodeState := range nodesStatus {
 		if nodeState.Node.IP == nodeIP {
-			nodesStatus[i].NodeSkip = needSkip
+			nodesStatus[i].NeedSkip = needSkip
 		}
 	}
 	bc.Status.NodesStatus = nodesStatus
