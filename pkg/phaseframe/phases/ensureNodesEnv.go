@@ -165,6 +165,7 @@ func (e *EnsureNodesEnv) CheckOrInitNodesEnv() (_ ctrl.Result, err error) {
 	for _, node := range failedNodes {
 		nodeIP := phaseutil.GetNodeIPFromCommandWaitResult(node)
 		bkeCluster.SetNodeStateWithMessage(nodeIP, bkev1beta1.NodeInitFailed, "Failed to check k8s env")
+		bkeCluster.SetSkipNodeError(nodeIP)
 	}
 
 	commandErrs, err := phaseutil.LogCommandFailed(*envCommand.Command, failedNodes, log, constant.NodesEnvNotReadyReason)
@@ -187,7 +188,11 @@ func (e *EnsureNodesEnv) CheckOrInitNodesEnv() (_ ctrl.Result, err error) {
 	e.initClusterExtra()
 
 	if bkeCluster.Status.ClusterHealthState == bkev1beta1.Deploying && len(failedNodes) > 0 {
-		return ctrl.Result{}, errors.Errorf("At Deploying state, all nodes need init env success, retry later. failed nodes: %v, err: %v", failedNodes, err)
+		log.Info(constant.NodesEnvUpdatingReason, "at init env state, failed nodes: %v, err: %v", failedNodes, err)
+		// 操作异常处理： 允许跳过worker节点，但不允许跳过master节点
+		if needCountFailed := phaseutil.GetNotSkipFailedNode(bkeCluster, failedNodes); needCountFailed > 0 {
+			return ctrl.Result{}, errors.Errorf("At Deploying state, not skip nodes agent need init env success, retry later. failed nodes: %v", needCountFailed)
+		}
 	}
 
 	log.Info(constant.NodesEnvCheckingReason, "The env check is complete")
