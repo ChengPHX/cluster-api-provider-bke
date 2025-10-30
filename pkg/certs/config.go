@@ -436,40 +436,62 @@ func (l *CertConfigLoader) isClusterCACertificate(certBaseName string) bool {
 
 // applyHostsToAltNames applies hosts to AltNames with deduplication
 func (l *CertConfigLoader) applyHostsToAltNames(cert *pkiutil.BKECert, hosts []string) {
-	// Create maps for deduplication
+	ipSet, dnsSet := l.buildAltNameSets(cert)
+	l.addHostsToSets(hosts, ipSet, dnsSet)
+	l.addF5IPToSet(ipSet)
+	l.assignSetsToCert(cert, ipSet, dnsSet)
+}
+
+func (l *CertConfigLoader) buildAltNameSets(cert *pkiutil.BKECert) (map[string]net.IP, map[string]bool) {
 	ipSet := make(map[string]net.IP)
 	dnsSet := make(map[string]bool)
-
-	// Add existing IPs and DNS names to sets for deduplication
 	for _, ip := range cert.Config.AltNames.IPs {
 		ipSet[ip.String()] = ip
 	}
 	for _, dns := range cert.Config.AltNames.DNSNames {
 		dnsSet[dns] = true
 	}
+	return ipSet, dnsSet
+}
 
-	// Process hosts from CSR template
+func (l *CertConfigLoader) addHostsToSets(hosts []string, ipSet map[string]net.IP, dnsSet map[string]bool) {
 	for _, host := range hosts {
 		if l.isIPAddress(host) {
-			if ip := l.parseIPAddress(host); ip != nil {
-				ipStr := ip.String()
-				if _, exists := ipSet[ipStr]; !exists {
-					ipSet[ipStr] = ip
-				}
+			ip := l.parseIPAddress(host)
+			if ip == nil {
+				continue
 			}
-		} else {
-			if !dnsSet[host] {
-				dnsSet[host] = true
+			ipStr := ip.String()
+			if _, exists := ipSet[ipStr]; !exists {
+				ipSet[ipStr] = ip
+			}
+			continue
+		}
+		if !dnsSet[host] {
+			dnsSet[host] = true
+		}
+	}
+}
+
+func (l *CertConfigLoader) addF5IPToSet(ipSet map[string]net.IP) {
+	if l.bkeCluster == nil || l.bkeCluster.Spec.ClusterConfig.CustomExtra == nil {
+		return
+	}
+	if v, ok := l.bkeCluster.Spec.ClusterConfig.CustomExtra["f5LoadBalanceIP"]; ok && v != "" {
+		if ip := l.parseIPAddress(v); ip != nil {
+			ipStr := ip.String()
+			if _, exists := ipSet[ipStr]; !exists {
+				ipSet[ipStr] = ip
 			}
 		}
 	}
+}
 
-	// Convert sets back to slices
+func (l *CertConfigLoader) assignSetsToCert(cert *pkiutil.BKECert, ipSet map[string]net.IP, dnsSet map[string]bool) {
 	cert.Config.AltNames.IPs = make([]net.IP, 0, len(ipSet))
 	for _, ip := range ipSet {
 		cert.Config.AltNames.IPs = append(cert.Config.AltNames.IPs, ip)
 	}
-
 	cert.Config.AltNames.DNSNames = make([]string, 0, len(dnsSet))
 	for dns := range dnsSet {
 		cert.Config.AltNames.DNSNames = append(cert.Config.AltNames.DNSNames, dns)
