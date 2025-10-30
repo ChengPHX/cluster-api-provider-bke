@@ -48,3 +48,20 @@ const (
 	// ConfigKeySchedulerCSR is the ConfigMap key for scheduler certificate signing request
 	ConfigKeySchedulerCSR = "scheduler-csr.json"
 )
+
+const (
+	// GlobalCANamespace is the secret namespace for global-ca
+	GlobalCANamespace = "kube-system"
+	// GlobalCASecretName is the secret name for global-ca
+	GlobalCASecretName = "global-ca"
+	// CertConfigMapName is the ConfigMap name for certificate configuration
+	CertConfigMapName = "cluster-cert-config"
+	// CertConfigMapNamespace is the ConfigMap namespace for certificate configuration
+	CertConfigMapNamespace = "kube-system"
+
+	// Default global CA local file paths (fallback when Secret missing)
+	// GlobalCACertPath is the path for global-ca.crt
+	GlobalCACertPath = "/etc/kubernetes/pki/global-ca.crt"
+	// GlobalCAKeyPath is the path for global-ca.key
+	GlobalCAKeyPath = "/etc/kubernetes/pki/global-ca.key"
+)

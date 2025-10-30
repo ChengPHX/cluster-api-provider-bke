@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/x509"
 	"fmt"
+	"os"
 	"reflect"
 	"strings"
 	"time"
@@ -35,14 +36,6 @@ const (
 
 	// TLSCrtDataName is the key used to store a TLS certificate in the secret's data field.
 	TLSCrtDataName = "tls.crt"
-	// GlobalCANamespace is the secret namespace for global-ca
-	GlobalCANamespace = "kube-system"
-	// GlobalCASecretName is the secret name for global-ca
-	GlobalCASecretName = "global-ca"
-	// CertConfigMapName is the ConfigMap name for certificate configuration
-	CertConfigMapName = "cluster-cert-config"
-	// CertConfigMapNamespace is the ConfigMap namespace for certificate configuration
-	CertConfigMapNamespace = "kube-system"
 )
 
 type BKEKubernetesCertGenerator struct {
@@ -644,54 +637,92 @@ func IsHACluster(bkeCluster *bkev1beta1.BKECluster) bool {
 
 // LoadGlobalCA load global CA certs and key from secret
 func (k *BKEKubernetesCertGenerator) LoadGlobalCA() (map[string][]byte, error) {
-	// 尝试从管理集群或引导节点的 Secret 中获取用户提供的全局 CA
+	if data, found, err := k.tryLoadGlobalCAFromSecret(); err != nil || found {
+		return data, err
+	}
+	localData, err := k.loadLocalGlobalCA()
+	if err != nil || localData == nil {
+		return nil, err
+	}
+	if err := k.createGlobalCASecret(localData); err != nil && !apierrors.IsAlreadyExists(err) {
+		return nil, err
+	}
+	k.isUserCustomCA = true
+	return localData, nil
+}
+
+func (k *BKEKubernetesCertGenerator) tryLoadGlobalCAFromSecret() (map[string][]byte, bool, error) {
 	secret := &corev1.Secret{}
 	err := k.client.Get(k.ctx, types.NamespacedName{Namespace: GlobalCANamespace, Name: GlobalCASecretName}, secret)
-
 	if err != nil {
 		if apierrors.IsNotFound(err) {
-			k.log.Infof("global CA secret %s/%s not found, will use self-signed CA", GlobalCANamespace, GlobalCASecretName)
-			return nil, nil
+			k.log.Infof("global CA secret %s/%s not found", GlobalCANamespace, GlobalCASecretName)
+			return nil, false, nil
 		}
-		return nil, errors.Errorf("failed to get global CA secret %s/%s: %v", GlobalCANamespace, GlobalCASecretName, err)
+		return nil, false, errors.Errorf("failed to get global CA secret %s/%s: %v", GlobalCANamespace, GlobalCASecretName, err)
 	}
-
-	// 验证 Secret 中是否包含必要的证书数据
-	if secret.Data == nil {
-		k.log.Warnf("global CA secret %s/%s has no data, will use self-signed CA", GlobalCANamespace, GlobalCASecretName)
-		return nil, nil
+	if err := k.validateGlobalCASecret(secret); err != nil {
+		k.log.Warnf("invalid global CA secret %s/%s: %v", GlobalCANamespace, GlobalCASecretName, err)
+		return nil, false, nil
 	}
-
-	crtBytes, hasCert := secret.Data[TLSCrtDataName]
-	keyBytes, hasKey := secret.Data[TLSKeyDataName]
-
-	if !hasCert || !hasKey {
-		k.log.Warnf("global CA secret %s/%s missing data, will use self-signed CA", GlobalCANamespace, GlobalCASecretName)
-		return nil, nil
-	}
-
-	if len(crtBytes) == 0 || len(keyBytes) == 0 {
-		k.log.Warnf("global CA secret %s/%s has empty data, will use self-signed CA", GlobalCANamespace, GlobalCASecretName)
-		return nil, nil
-	}
-
-	// 验证证书格式是否正确
-	_, err = pkiutil.ParseCertsPEM(crtBytes)
-	if err != nil {
-		k.log.Warnf("global CA secret %s/%s has invalid certificate format: %v", GlobalCANamespace, GlobalCASecretName, err)
-		return nil, nil
-	}
-
-	_, err = pkiutil.ParsePrivateKeyPEM(keyBytes)
-	if err != nil {
-		k.log.Warnf("global CA secret %s/%s has invalid private key format: %v", GlobalCANamespace, GlobalCASecretName, err)
-		return nil, nil
-	}
-
 	k.log.Infof("found valid global CA in secret %s/%s", GlobalCANamespace, GlobalCASecretName)
 	k.isUserCustomCA = true
+	return secret.Data, true, nil
+}
 
-	return secret.Data, nil
+func (k *BKEKubernetesCertGenerator) validateGlobalCASecret(secret *corev1.Secret) error {
+	if secret.Data == nil {
+		return errors.Errorf("secret has no data")
+	}
+	crtBytes, hasCert := secret.Data[TLSCrtDataName]
+	keyBytes, hasKey := secret.Data[TLSKeyDataName]
+	if !hasCert || !hasKey || len(crtBytes) == 0 || len(keyBytes) == 0 {
+		return errors.Errorf("secret missing certificate or key")
+	}
+	if _, err := pkiutil.ParseCertsPEM(crtBytes); err != nil {
+		return errors.Errorf("invalid certificate: %v", err)
+	}
+	if _, err := pkiutil.ParsePrivateKeyPEM(keyBytes); err != nil {
+		return errors.Errorf("invalid private key: %v", err)
+	}
+	return nil
+}
+
+func (k *BKEKubernetesCertGenerator) loadLocalGlobalCA() (map[string][]byte, error) {
+	crtBytes, err := os.ReadFile(GlobalCACertPath)
+	if err != nil || len(crtBytes) == 0 {
+		k.log.Infof("global CA cert file not found or empty: %s", GlobalCACertPath)
+		return nil, nil
+	}
+	keyBytes, err := os.ReadFile(GlobalCAKeyPath)
+	if err != nil || len(keyBytes) == 0 {
+		k.log.Infof("global CA key file not found or empty: %s", GlobalCAKeyPath)
+		return nil, nil
+	}
+	if _, err := pkiutil.ParseCertsPEM(crtBytes); err != nil {
+		return nil, errors.Errorf("invalid local CA certificate: %v", err)
+	}
+	if _, err := pkiutil.ParsePrivateKeyPEM(keyBytes); err != nil {
+		return nil, errors.Errorf("invalid local CA key: %v", err)
+	}
+	return map[string][]byte{TLSCrtDataName: crtBytes, TLSKeyDataName: keyBytes}, nil
+}
+
+func (k *BKEKubernetesCertGenerator) createGlobalCASecret(data map[string][]byte) error {
+	secret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Namespace: GlobalCANamespace, Name: GlobalCASecretName}, Data: data, Type: agentutils.BKESecretType}
+	if k.bkeCluster != nil {
+		controllerRef := metav1.NewControllerRef(k.bkeCluster, k.bkeCluster.GroupVersionKind())
+		secret.SetOwnerReferences([]metav1.OwnerReference{*controllerRef})
+	}
+	if err := k.client.Create(k.ctx, secret); err != nil {
+		if apierrors.IsAlreadyExists(err) {
+			k.log.Infof("global CA secret %s/%s already exists", GlobalCANamespace, GlobalCASecretName)
+			return err
+		}
+		return errors.Errorf("failed to create global CA secret %s/%s: %v", GlobalCANamespace, GlobalCASecretName, err)
+	}
+	k.log.Infof("created global CA secret %s/%s from local files", GlobalCANamespace, GlobalCASecretName)
+	return nil
 }
 
 // SetCertsCAName set the CAName for the certs which are not self-signing
@@ -710,43 +741,64 @@ func (k *BKEKubernetesCertGenerator) SetCertsCAName() {
 
 func (k *BKEKubernetesCertGenerator) LoadConfigForCerts() {
 	loader := NewCertConfigLoader(k.ctx, k.client, k.bkeCluster, k.log)
-	// 1) Try load from ConfigMap
-	configData, err := loader.LoadConfigMapData()
+
+	cfg, err := loader.LoadConfigMapData()
 	if err != nil {
 		k.log.Warnf("Failed to load certificate configuration from ConfigMap: %v", err)
 	}
 
-	// Determine if ConfigMap provided any usable keys
-	hasConfig := false
-	if configData != nil {
-		for _, ok := range configData.AvailableKeys {
-			if ok {
-				hasConfig = true
-				break
-			}
-		}
+	if !k.hasAnyConfig(cfg) {
+		cfg = k.loadFromLocalAndPersist(loader)
 	}
+	if !k.canApplyConfig(cfg) {
+		return
+	}
+	k.applyConfig(loader, cfg)
+}
 
-	// 2) Fallback to local files if ConfigMap missing or empty
-	if !hasConfig {
-		k.log.Infof("No ConfigMap config found. Trying local files under /etc/kubernetes/certs/config ...")
-		if localData, err := loader.LoadLocalConfigData(); err != nil {
-			k.log.Warnf("Failed to load local certificate configuration: %v", err)
-			return
-		} else if localData == nil {
-			k.log.Infof("Local certificate configuration not found. Using default cert logic.")
-			return
-		} else {
-			configData = localData
-			k.log.Infof("Loaded certificate configuration from local files.")
+func (k *BKEKubernetesCertGenerator) hasAnyConfig(cfg *CertConfigData) bool {
+	if cfg == nil {
+		return false
+	}
+	for _, ok := range cfg.AvailableKeys {
+		if ok {
+			return true
 		}
 	}
+	return false
+}
 
-	if k.bkeCerts != nil && configData != nil {
-		if err := loader.ApplyConfigToCerts(k.bkeCerts, configData, k.certClusterName); err != nil {
-			k.log.Warnf("Failed to apply certificate configuration: %v", err)
-			return
-		}
-		k.log.Infof("Successfully loaded and applied certificate configuration")
+func (k *BKEKubernetesCertGenerator) loadFromLocalAndPersist(loader *CertConfigLoader) *CertConfigData {
+	k.log.Infof("No ConfigMap config found. Trying local files under /etc/kubernetes/certs/config ...")
+	localData, err := loader.LoadLocalConfigData()
+	if err != nil {
+		k.log.Warnf("Failed to load local certificate configuration: %v", err)
+		return nil
 	}
+	if localData == nil {
+		k.log.Infof("Local certificate configuration not found. Using default cert logic.")
+		return nil
+	}
+	k.log.Infof("Loaded certificate configuration from local files.")
+	if err := loader.SaveConfigMapData(localData); err != nil {
+		k.log.Warnf("Failed to save local certificate configuration into ConfigMap: %v", err)
+	} else {
+		k.log.Infof("Saved local certificate configuration into ConfigMap %s/%s", CertConfigMapNamespace, CertConfigMapName)
+	}
+	return localData
+}
+
+func (k *BKEKubernetesCertGenerator) canApplyConfig(cfg *CertConfigData) bool {
+	if k.bkeCerts == nil {
+		return false
+	}
+	return cfg != nil
+}
+
+func (k *BKEKubernetesCertGenerator) applyConfig(loader *CertConfigLoader, cfg *CertConfigData) {
+	if err := loader.ApplyConfigToCerts(k.bkeCerts, cfg, k.certClusterName); err != nil {
+		k.log.Warnf("Failed to apply certificate configuration: %v", err)
+		return
+	}
+	k.log.Infof("Successfully loaded and applied certificate configuration")
 }
