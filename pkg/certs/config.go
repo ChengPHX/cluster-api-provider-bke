@@ -16,6 +16,7 @@ import (
 	"gopkg.openfuyao.cn/bkeagent/utils/pkiutil"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -569,34 +570,55 @@ func (l *CertConfigLoader) parseDuration(durationStr string) time.Duration {
 func (l *CertConfigLoader) LoadLocalConfigData() (*CertConfigData, error) {
 	l.log.Infof("Attempting to load certificate configuration from local directory: %s", configDir)
 
+	if ok, err := l.ensureLocalConfigDir(); err != nil || !ok {
+		return nil, err
+	}
+
+	cfg := &CertConfigData{AvailableKeys: make(map[string]bool)}
+	mappings := l.localFileMappings(cfg)
+
+	hasData, loadedCount := l.readAndParseLocalFiles(mappings, cfg)
+	if !hasData {
+		l.log.Infof("No valid configuration files found in %s", configDir)
+		return nil, nil
+	}
+
+	l.log.Infof("Successfully loaded %d configuration file(s) from local directory", loadedCount)
+	return cfg, nil
+}
+
+// ensureLocalConfigDir checks the local directory exists and is a directory
+func (l *CertConfigLoader) ensureLocalConfigDir() (bool, error) {
 	info, err := os.Stat(configDir)
 	if err != nil {
 		if os.IsNotExist(err) {
 			l.log.Infof("Directory %s does not exist", configDir)
-			return nil, nil
+			return false, nil
 		}
 		l.log.Warnf("Failed to stat directory %s: %v", configDir, err)
-		return nil, err
+		return false, err
 	}
 	if !info.IsDir() {
 		l.log.Warnf("Path %s exists but is not a directory", configDir)
-		return nil, nil
+		return false, nil
 	}
-
 	l.log.Infof("Found configuration directory %s", configDir)
+	return true, nil
+}
 
-	// Helper to read file content if exists
-	readJSON := func(filename string) (string, bool) {
-		path := filepath.Join(configDir, filename)
-		b, err := os.ReadFile(path)
-		if err != nil || len(b) == 0 {
-			return "", false
-		}
-		return string(b), true
+// readLocalJSON reads a local JSON file content
+func (l *CertConfigLoader) readLocalJSON(filename string) (string, bool) {
+	path := filepath.Join(configDir, filename)
+	b, err := os.ReadFile(path)
+	if err != nil || len(b) == 0 {
+		return "", false
 	}
+	return string(b), true
+}
 
-	cfg := &CertConfigData{AvailableKeys: make(map[string]bool)}
-	mappings := map[string]interface{}{
+// localFileMappings returns the filename to target mapping for local files
+func (l *CertConfigLoader) localFileMappings(cfg *CertConfigData) map[string]interface{} {
+	return map[string]interface{}{
 		ConfigKeyClusterCAPolicy: &cfg.ClusterCAPolicy,
 		ConfigKeyClusterCACSR:    &cfg.ClusterCACSR,
 		ConfigKeySignPolicy:      &cfg.SignPolicy,
@@ -618,11 +640,14 @@ func (l *CertConfigLoader) LoadLocalConfigData() (*CertConfigData, error) {
 		ConfigKeyControllerManagerCSR: &cfg.ControllerManagerCSR,
 		ConfigKeySchedulerCSR:         &cfg.SchedulerCSR,
 	}
+}
 
+// readAndParseLocalFiles iterates files, parses JSON, and updates availability
+func (l *CertConfigLoader) readAndParseLocalFiles(mappings map[string]interface{}, cfg *CertConfigData) (bool, int) {
 	hasData := false
 	loadedCount := 0
 	for fileKey, target := range mappings {
-		if content, ok := readJSON(fileKey); ok {
+		if content, ok := l.readLocalJSON(fileKey); ok {
 			l.log.Debugf("Found configuration file: %s", fileKey)
 			if err := json.Unmarshal([]byte(content), target); err != nil {
 				l.log.Warnf("Failed to parse local file %s: %v", fileKey, err)
@@ -637,12 +662,87 @@ func (l *CertConfigLoader) LoadLocalConfigData() (*CertConfigData, error) {
 			cfg.AvailableKeys[fileKey] = false
 		}
 	}
+	return hasData, loadedCount
+}
 
-	if !hasData {
-		l.log.Infof("No valid configuration files found in %s", configDir)
-		return nil, nil
+// SaveConfigMapData saves the provided configuration into the Kubernetes ConfigMap
+func (l *CertConfigLoader) SaveConfigMapData(cfg *CertConfigData) error {
+	if cfg == nil {
+		return nil
 	}
+	data := l.buildConfigMapData(cfg)
+	if len(data) == 0 {
+		l.log.Infof("No data to save into ConfigMap")
+		return nil
+	}
+	return l.upsertCertConfigMap(data)
+}
 
-	l.log.Infof("Successfully loaded %d configuration file(s) from local directory", loadedCount)
-	return cfg, nil
+func (l *CertConfigLoader) buildConfigMapData(cfg *CertConfigData) map[string]string {
+	data := make(map[string]string)
+	add := func(key string, v interface{}) {
+		if ok, exists := cfg.AvailableKeys[key]; exists && ok {
+			config, err := json.Marshal(v)
+			if err != nil {
+				l.log.Warnf("Failed to marshal key %s for ConfigMap save: %v", key, err)
+				return
+			}
+			data[key] = string(config)
+		}
+	}
+	add(ConfigKeyClusterCAPolicy, cfg.ClusterCAPolicy)
+	add(ConfigKeyClusterCACSR, cfg.ClusterCACSR)
+	add(ConfigKeySignPolicy, cfg.SignPolicy)
+	add(ConfigKeyAPIServerCSR, cfg.APIServerCSR)
+	add(ConfigKeyAPIServerEtcdClientCSR, cfg.APIServerEtcdClientCSR)
+	add(ConfigKeyFrontProxyClientCSR, cfg.FrontProxyClientCSR)
+	add(ConfigKeyAPIServerKubeletClientCSR, cfg.APIServerKubeletClientCSR)
+	add(ConfigKeyFrontProxyCACSR, cfg.FrontProxyCACSR)
+	add(ConfigKeyEtcdCACSR, cfg.EtcdCACSR)
+	add(ConfigKeyEtcdServerCSR, cfg.EtcdServerCSR)
+	add(ConfigKeyEtcdHealthcheckClientCSR, cfg.EtcdHealthcheckClientCSR)
+	add(ConfigKeyEtcdPeerCSR, cfg.EtcdPeerCSR)
+	add(ConfigKeyAdminKubeConfigCSR, cfg.AdminKubeConfigCSR)
+	add(ConfigKeyKubeletKubeConfigCSR, cfg.KubeletKubeConfigCSR)
+	add(ConfigKeyControllerManagerCSR, cfg.ControllerManagerCSR)
+	add(ConfigKeySchedulerCSR, cfg.SchedulerCSR)
+	return data
+}
+
+func (l *CertConfigLoader) upsertCertConfigMap(data map[string]string) error {
+	cm := &corev1.ConfigMap{}
+	err := l.client.Get(l.ctx, types.NamespacedName{Namespace: CertConfigMapNamespace, Name: CertConfigMapName}, cm)
+	if err != nil {
+		if apierrors.IsNotFound(err) {
+			return l.createCertConfigMap(data)
+		}
+		return errors.Errorf("failed to get ConfigMap %s/%s: %v", CertConfigMapNamespace, CertConfigMapName, err)
+	}
+	if cm.Data == nil {
+		cm.Data = map[string]string{}
+	}
+	for k, v := range data {
+		cm.Data[k] = v
+	}
+	if err := l.client.Update(l.ctx, cm); err != nil {
+		return errors.Errorf("failed to update ConfigMap %s/%s: %v", CertConfigMapNamespace, CertConfigMapName, err)
+	}
+	l.log.Infof("Updated certificate configuration ConfigMap %s/%s", CertConfigMapNamespace, CertConfigMapName)
+	return nil
+}
+
+func (l *CertConfigLoader) createCertConfigMap(data map[string]string) error {
+	cm := &corev1.ConfigMap{}
+	cm.Namespace = CertConfigMapNamespace
+	cm.Name = CertConfigMapName
+	cm.Data = data
+	if l.bkeCluster != nil {
+		controllerRef := metav1.NewControllerRef(l.bkeCluster, l.bkeCluster.GroupVersionKind())
+		cm.SetOwnerReferences([]metav1.OwnerReference{*controllerRef})
+	}
+	if err := l.client.Create(l.ctx, cm); err != nil {
+		return errors.Errorf("failed to create ConfigMap %s/%s: %v", CertConfigMapNamespace, CertConfigMapName, err)
+	}
+	l.log.Infof("Created certificate configuration ConfigMap %s/%s", CertConfigMapNamespace, CertConfigMapName)
+	return nil
 }
