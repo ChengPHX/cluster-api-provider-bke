@@ -113,8 +113,8 @@ func (e *EnsureWorkerJoin) reconcileWorkerJoin() error {
 	log.Info(constant.WorkerJoiningReason, "Start join worker nodes process")
 	log.Info(constant.WorkerJoiningReason, "Check whether the node has been associated with a Machine to avoid duplicate creation")
 	// step 1 get machine ,to avoid duplicate creation
-	nodesInfos, nodesCount, err2, done := e.getJoinableNodesInfo(exceptJoinNodes)
-	if done {
+	nodesInfos, nodesCount, err2 := e.getJoinableNodesInfo(exceptJoinNodes)
+	if err2 != nil {
 		return err2
 	}
 
@@ -171,10 +171,10 @@ func (e *EnsureWorkerJoin) reconcileWorkerJoin() error {
 	return nil
 }
 
-func (e *EnsureWorkerJoin) getJoinableNodesInfo(exceptJoinNodes bkenode.Nodes) ([]string, int, error, bool) {
+func (e *EnsureWorkerJoin) getJoinableNodesInfo(exceptJoinNodes bkenode.Nodes) ([]string, int, error) {
 	ctx, c, bkeCluster, _, log := e.Ctx.Untie()
 
-	nodesInfos := []string{}
+	var nodesInfos []string
 	nodesCount := 0
 	for _, node := range exceptJoinNodes {
 		// 正常应该是找不到关联的machine的
@@ -190,11 +190,11 @@ func (e *EnsureWorkerJoin) getJoinableNodesInfo(exceptJoinNodes bkenode.Nodes) (
 	if nodesCount == 0 {
 		log.Info(constant.WorkerJoinedReason, "All nodes have been joined, skip join node.")
 		if err := mergecluster.SyncStatusUntilComplete(c, bkeCluster); err != nil {
-			return nil, 0, err, true
+			return nil, 0, err
 		}
-		return nil, 0, nil, true
+		return nil, 0, nil
 	}
-	return nodesInfos, nodesCount, nil, false
+	return nodesInfos, nodesCount, nil
 }
 
 func (e *EnsureWorkerJoin) waitWorkerJoin() error {
@@ -298,7 +298,8 @@ func (e *EnsureWorkerJoin) pollWorkerJoinStatus(ctxTimeout context.Context) (*sy
 		success := 0
 		successJoinNode.Range(func(key, value interface{}) bool { success++; return true })
 		if success != len(e.nodesToJoin) {
-			if pollCount%10 == 0 {
+			const logFrequency = 10
+			if pollCount%logFrequency == 0 {
 				log.Info(constant.WorkerJoiningReason, "Wait worker join. success: %d, total: %d", success, len(e.nodesToJoin))
 			}
 			return false, nil
