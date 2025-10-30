@@ -76,6 +76,24 @@ func (e *EnsureWorkerJoin) NeedExecute(old *bkev1beta1.BKECluster, new *bkev1bet
 	return true
 }
 
+func (e *EnsureWorkerJoin) getExceptJoinNodes() bkenode.Nodes {
+	_, _, bkeCluster, _, log := e.Ctx.Untie()
+	nodes := phaseutil.GetNeedJoinWorkerNodes(bkeCluster)
+	exceptJoinNodes := bkenode.Nodes{}
+	for _, node := range nodes {
+		// 检查是否需要跳过该节点
+		if bkeCluster.GetNodeStateNeedSkip(node.IP) {
+			log.Info(constant.WorkerNodeSkipReason, "Node is marked as skip, skip join node. node: %v", phaseutil.NodeInfo(node))
+			continue
+		}
+		if !bkeCluster.GetNodeStateFlag(node.IP, bkev1beta1.NodeEnvFlag) || !bkeCluster.GetNodeStateFlag(node.IP, bkev1beta1.NodeAgentReadyFlag) {
+			continue
+		}
+		exceptJoinNodes = append(exceptJoinNodes, node)
+	}
+	return exceptJoinNodes
+}
+
 func (e *EnsureWorkerJoin) reconcileWorkerJoin() error {
 
 	ctx, c, bkeCluster, _, log := e.Ctx.Untie()
@@ -85,19 +103,7 @@ func (e *EnsureWorkerJoin) reconcileWorkerJoin() error {
 		return nil
 	}
 
-	nodes := phaseutil.GetNeedJoinWorkerNodes(bkeCluster)
-	exceptJoinNodes := bkenode.Nodes{}
-	for _, node := range nodes {
-		// 检查是否需要跳过该节点
-		if bkeCluster.GetNodeStateNeedSkip(node.IP) {
-			log.Info("WorkerSkip", "Node is marked as skip, skip join node. node: %v", phaseutil.NodeInfo(node))
-			continue
-		}
-		if !bkeCluster.GetNodeStateFlag(node.IP, bkev1beta1.NodeEnvFlag) || !bkeCluster.GetNodeStateFlag(node.IP, bkev1beta1.NodeAgentReadyFlag) {
-			continue
-		}
-		exceptJoinNodes = append(exceptJoinNodes, node)
-	}
+	exceptJoinNodes := e.getExceptJoinNodes()
 	if exceptJoinNodes.Length() == 0 {
 		return nil
 	}
