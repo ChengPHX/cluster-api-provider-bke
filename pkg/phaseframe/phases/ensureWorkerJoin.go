@@ -221,8 +221,8 @@ func (e *EnsureWorkerJoin) waitWorkerJoin() error {
 	// get failed node
 	failedNodes := bkenode.Nodes{}
 	successNodes := bkenode.Nodes{}
-	success := []string{}
-	failed := []string{}
+	var success []string
+	var failed []string
 	for i, node := range e.nodesToJoin {
 		if _, ok := successJoinNode.Load(i); !ok {
 			failedNodes = append(failedNodes, node)
