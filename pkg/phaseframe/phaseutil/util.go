@@ -76,6 +76,9 @@ func IsEtcdNode(node *confv1beta1.Node) bool {
 func GetBKENodesFromNodesStatus(nodesStatus confv1beta1.NodesStates) bkenode.Nodes {
 	bkeNodes := bkenode.Nodes{}
 	for _, nodeStatus := range nodesStatus {
+		if nodeStatus.NeedSkip {
+			continue
+		}
 		bkeNodes = append(bkeNodes, nodeStatus.Node)
 	}
 	return bkeNodes
