@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"net"
+
 	"github.com/pkg/errors"
 	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
 	backupPlugin "gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/backup"
@@ -23,7 +25,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	kerrors "k8s.io/apimachinery/pkg/util/errors"
 	"k8s.io/apimachinery/pkg/util/wait"
-	"net"
 	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
 	"sigs.k8s.io/cluster-api/util/conditions"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -910,7 +911,7 @@ func (e *EnsureClusterManage) initBocloudClusterEnv() error {
 		errInfo := fmt.Sprintf("failed to init bocloud cluster env on flow nodes %q, err: %v", failed, err)
 		condition.ConditionMark(bkeCluster, bkev1beta1.BocloudClusterEnvInitCondition, confv1beta1.ConditionFalse, constant.BocloudClusterEnvInitFailedReason, errInfo)
 		log.Error(constant.CommandExecFailedReason, errInfo)
-		return errors.Errorf(errInfo)
+		return errors.New(errInfo)
 	}
 
 	condition.ConditionMark(bkeCluster, bkev1beta1.BocloudClusterEnvInitCondition, confv1beta1.ConditionTrue, constant.BocloudClusterEnvInitSuccessReason, "init bocloud cluster env success")
