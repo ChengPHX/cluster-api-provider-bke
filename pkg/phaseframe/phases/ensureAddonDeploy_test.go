@@ -34,7 +34,6 @@ import (
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/command"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/phaseframe"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/config"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
 )
@@ -136,9 +135,6 @@ func initClusterFun() {
 	}
 }
 func InitinitPhaseContextFun() {
-	// Disable metrics in test environment to avoid nil pointer errors
-	config.MetricsAddr = "0"
-
 	GenClient()
 
 	initLog = &v1beta1.BKELogger{
