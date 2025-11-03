@@ -108,6 +108,26 @@ func (bc *BKECluster) GetNodeStateFlag(nodeIP string, flag int) bool {
 
 }
 
+func (bc *BKECluster) GetNodeStateNeedSkip(nodeIP string) bool {
+	nodesStatus := bc.Status.NodesStatus.DeepCopy()
+	for _, nodeState := range nodesStatus {
+		if nodeState.Node.IP == nodeIP {
+			return nodeState.NeedSkip
+		}
+	}
+	return false
+}
+
+func (bc *BKECluster) SetNodeStateNeedSkip(nodeIP string, needSkip bool) {
+	nodesStatus := bc.Status.NodesStatus.DeepCopy()
+	for i, nodeState := range nodesStatus {
+		if nodeState.Node.IP == nodeIP {
+			nodesStatus[i].NeedSkip = needSkip
+		}
+	}
+	bc.Status.NodesStatus = nodesStatus
+}
+
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status
 // +kubebuilder:resource:shortName=bc
