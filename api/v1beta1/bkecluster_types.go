@@ -14,10 +14,7 @@ package v1beta1
 
 import (
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
-	"gopkg.openfuyao.cn/bkecommon/cluster/node"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils"
 )
 
 func (bc *BKECluster) GetNodeState(nodeIP string) confv1beta1.NodeStates {
@@ -37,20 +34,6 @@ func (bc *BKECluster) SetNodeStateWithMessage(nodeIP string, state confv1beta1.N
 			nodesStatus[i].Message = msg
 			// 这个code只是标记这个节点的状态需要在更新时进行记录，无其他作用，会在被记录后由statusManager移除
 			nodesStatus[i].StateCode |= NodeStateNeedRecord
-			break
-		}
-	}
-	bc.Status.NodesStatus = nodesStatus
-}
-
-func (bc *BKECluster) SetSkipNodeError(nodeIP string) {
-	nodesStatus := bc.Status.NodesStatus.DeepCopy()
-	for i, nodeState := range nodesStatus {
-		if nodeState.Node.IP == nodeIP {
-			// just set worker node needSkip
-			if utils.ContainsString(nodesStatus[i].Node.Role, node.WorkerNodeRole) {
-				nodesStatus[i].NeedSkip = true
-			}
 			break
 		}
 	}
@@ -133,16 +116,6 @@ func (bc *BKECluster) GetNodeStateNeedSkip(nodeIP string) bool {
 		}
 	}
 	return false
-}
-
-func (bc *BKECluster) SetNodeStateNeedSkip(nodeIP string, needSkip bool) {
-	nodesStatus := bc.Status.NodesStatus.DeepCopy()
-	for i, nodeState := range nodesStatus {
-		if nodeState.Node.IP == nodeIP {
-			nodesStatus[i].NeedSkip = needSkip
-		}
-	}
-	bc.Status.NodesStatus = nodesStatus
 }
 
 // +kubebuilder:object:root=true

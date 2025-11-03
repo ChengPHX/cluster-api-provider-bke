@@ -27,6 +27,12 @@ func (c *Client) CheckClusterHealth(cluster *bkev1beta1.BKECluster, currentVersi
 	}
 	errs := []error{}
 	for _, node := range nodeLi.Items {
+		nodeIP := GetNodeIP(&node)
+		if cluster.GetNodeStateNeedSkip(nodeIP) {
+			log.Debugf("node %q (IP: %s) health check skipped due to needskip=true", node.Name, nodeIP)
+			continue
+		}
+
 		if NodeReady(&node) {
 			cluster.SetNodeStateWithMessage(GetNodeIP(&node), bkev1beta1.NodeReady, "")
 		}
