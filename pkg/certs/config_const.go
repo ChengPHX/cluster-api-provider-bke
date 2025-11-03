@@ -64,4 +64,6 @@ const (
 	GlobalCACertPath = "/etc/kubernetes/pki/global-ca.crt"
 	// GlobalCAKeyPath is the path for global-ca.key
 	GlobalCAKeyPath = "/etc/kubernetes/pki/global-ca.key"
+
+	KubeConfigCertName = "kubeconfig"
 )

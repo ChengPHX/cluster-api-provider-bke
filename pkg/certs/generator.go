@@ -176,7 +176,7 @@ func (k *BKEKubernetesCertGenerator) prepareBkeCerts(isVerify bool) error {
 			k.bkeCerts = pkiutil.GetDefaultCertList()
 		}
 	}
-
+	k.prepareBKEKubeConfigs()
 	// Append the BKE admin kubeconfig certificate if needed.
 	if k.needCreateKubeConfig {
 		k.bkeCerts = append(k.bkeCerts, pkiutil.BKEAdminKubeConfig())
@@ -214,6 +214,17 @@ func (k *BKEKubernetesCertGenerator) prepareBkeCerts(isVerify bool) error {
 		}
 	}
 	return nil
+}
+
+func (k *BKEKubernetesCertGenerator) prepareBKEKubeConfigs() {
+	bkeKubeConfigs := pkiutil.GetKubeConfigs()
+	for i, kubeConfig := range bkeKubeConfigs {
+		if kubeConfig.Name == "kubeconfig" {
+			bkeKubeConfigs[i].Name = "admin"
+		}
+		bkeKubeConfigs[i].CAName = "ca"
+	}
+	k.bkeCerts = append(k.bkeCerts, bkeKubeConfigs...)
 }
 
 func (k *BKEKubernetesCertGenerator) getExtraAltNames() []string {
@@ -268,7 +279,7 @@ func (k *BKEKubernetesCertGenerator) lookup(cert *pkiutil.BKECert) (bool, error)
 		k.log.Infof("LOOKUP: found secret %s/%s for cert %s", k.certNamespace, secretName, cert.Name)
 
 		// 检查是否是 kubeconfig 证书
-		if cert.Name == pkiutil.BKEAdminKubeConfig().Name {
+		if cert.Name == KubeConfigCertName {
 			k.log.Infof("LOOKUP: checking kubeconfig secret %s/%s", k.certNamespace, secretName)
 			k.log.Infof("LOOKUP: IsHACluster = %v", IsHACluster(k.bkeCluster))
 
@@ -502,7 +513,7 @@ func (k *BKEKubernetesCertGenerator) VerifyCertificateSans() error {
 	}
 
 	for _, cert := range k.bkeCerts {
-		if cert.Name == "kubeconfig" {
+		if cert.Name == KubeConfigCertName {
 			continue
 		}
 		secretName := NewCertSecretName(k.certClusterName, cert.Name)
