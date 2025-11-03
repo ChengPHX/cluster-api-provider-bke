@@ -25,6 +25,7 @@ const (
 	BootstrapKubeConfigDir = "/etc/rancher/k3s/k3s.yaml"
 	ConcurrencyEnvKey      = "CONCURRENCY"
 	DefaultConcurrency     = 10
+	WorkerNodeSkipReason   = "FailedWorkerNodeSkip"
 )
 
 // GetLocalKubeConfigObjectKey returns the client.ObjectKey of local kube config.
