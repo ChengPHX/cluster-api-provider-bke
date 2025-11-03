@@ -438,7 +438,13 @@ func (l *CertConfigLoader) isClusterCACertificate(certBaseName string) bool {
 func (l *CertConfigLoader) applyHostsToAltNames(cert *pkiutil.BKECert, hosts []string) {
 	ipSet, dnsSet := l.buildAltNameSets(cert)
 	l.addHostsToSets(hosts, ipSet, dnsSet)
-	l.addF5IPToSet(ipSet)
+	if cert.BaseName == pkiutil.EtcdServerCertAndKeyBaseName ||
+		cert.BaseName == pkiutil.EtcdPeerCertAndKeyBaseName ||
+		cert.BaseName == pkiutil.APIServerCertAndKeyBaseName ||
+		cert.BaseName == pkiutil.SchedulerKubeConfigFileName ||
+		cert.BaseName == pkiutil.ControllerManagerKubeConfigFileName {
+		l.addF5IPToSet(ipSet)
+	}
 	l.assignSetsToCert(cert, ipSet, dnsSet)
 }
 
