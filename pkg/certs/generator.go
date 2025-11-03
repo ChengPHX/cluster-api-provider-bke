@@ -690,19 +690,29 @@ func (k *BKEKubernetesCertGenerator) validateGlobalCASecret(secret *corev1.Secre
 
 func (k *BKEKubernetesCertGenerator) loadLocalGlobalCA() (map[string][]byte, error) {
 	crtBytes, err := os.ReadFile(GlobalCACertPath)
-	if err != nil || len(crtBytes) == 0 {
-		k.log.Infof("global CA cert file not found or empty: %s", GlobalCACertPath)
+	if err != nil {
+		k.log.Warnf("global CA cert file read error: path=%s, error=%v", GlobalCACertPath, err)
+		return nil, nil
+	}
+	if len(crtBytes) == 0 {
+		k.log.Warnf("global CA cert file is empty: path=%s", GlobalCACertPath)
 		return nil, nil
 	}
 	keyBytes, err := os.ReadFile(GlobalCAKeyPath)
-	if err != nil || len(keyBytes) == 0 {
-		k.log.Infof("global CA key file not found or empty: %s", GlobalCAKeyPath)
+	if err != nil {
+		k.log.Warnf("global CA key file read error: path=%s, error=%v", GlobalCAKeyPath, err)
+		return nil, nil
+	}
+	if len(keyBytes) == 0 {
+		k.log.Warnf("global CA key file is empty: path=%s", GlobalCAKeyPath)
 		return nil, nil
 	}
 	if _, err := pkiutil.ParseCertsPEM(crtBytes); err != nil {
+		k.log.Errorf("invalid local CA certificate: path=%s, error=%v", GlobalCACertPath, err)
 		return nil, errors.Errorf("invalid local CA certificate: %v", err)
 	}
 	if _, err := pkiutil.ParsePrivateKeyPEM(keyBytes); err != nil {
+		k.log.Errorf("invalid local CA key: path=%s, error=%v", GlobalCAKeyPath, err)
 		return nil, errors.Errorf("invalid local CA key: %v", err)
 	}
 	return map[string][]byte{TLSCrtDataName: crtBytes, TLSKeyDataName: keyBytes}, nil
