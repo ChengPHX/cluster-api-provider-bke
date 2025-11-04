@@ -35,8 +35,6 @@ require (
 	sigs.k8s.io/controller-runtime v0.15.0
 )
 
-replace gopkg.openfuyao.cn/bkecommon => ../bkecommon
-
 require (
 	github.com/Azure/go-ansiterm v0.0.0-20250102033503-faa5f7b0171c // indirect
 	github.com/MakeNowJust/heredoc v1.0.0 // indirect
