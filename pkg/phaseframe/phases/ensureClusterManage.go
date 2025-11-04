@@ -3,10 +3,9 @@ package phases
 import (
 	"context"
 	"fmt"
+	"net"
 	"strings"
 	"time"
-
-	"net"
 
 	"github.com/pkg/errors"
 	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"

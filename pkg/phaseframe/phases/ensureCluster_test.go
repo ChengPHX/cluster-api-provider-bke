@@ -11,7 +11,6 @@
  * See the Mulan PSL v2 for more details.
  *
  */
-
 package phases
 
 import (
@@ -213,13 +212,15 @@ func verifyNodeSkipBehavior(t *testing.T, cluster *v1beta1.BKECluster) {
 	shouldSkip2 := cluster.GetNodeStateNeedSkip(testSkipNodeIP)
 
 	if !shouldSkip1 {
-		t.Errorf("Expected node %s to be skipped (needskip=true), but GetNodeStateNeedSkip returned false", testNodeIP)
+		t.Errorf("Expected node %s to be skipped (needskip=true), "+
+			"but GetNodeStateNeedSkip returned false", testNodeIP)
 	} else {
 		t.Logf("✓ Node %s correctly identified as needing skip", testNodeIP)
 	}
 
 	if shouldSkip2 {
-		t.Errorf("Expected node %s not to be skipped (needskip=false), but GetNodeStateNeedSkip returned true", testSkipNodeIP)
+		t.Errorf("Expected node %s not to be skipped (needskip=false), "+
+			"but GetNodeStateNeedSkip returned true", testSkipNodeIP)
 	} else {
 		t.Logf("✓ Node %s correctly identified as NOT needing skip", testSkipNodeIP)
 	}
