@@ -7,6 +7,7 @@ import (
 
 	"github.com/pkg/errors"
 	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
+	"gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	kerrors "k8s.io/apimachinery/pkg/util/errors"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -113,4 +114,27 @@ func GetNodeIPFromCommandWaitResult(result string) string {
 		nodeIP = nodeInfo[1]
 	}
 	return nodeIP
+}
+
+func GetNotSkipFailedNode(bkeCluster *bkev1beta1.BKECluster, failedNodesInfo []string) int {
+	nodesStatus := bkeCluster.Status.NodesStatus
+	nodeStatusByIP := make(map[string]*v1beta1.NodeState, len(nodesStatus))
+	for i := range nodesStatus {
+		node := &nodesStatus[i]
+		if node.Node.IP != "" {
+			nodeStatusByIP[node.Node.IP] = node
+		}
+	}
+
+	notSkipCnt := 0
+	for _, node := range failedNodesInfo {
+		nodeIP := GetNodeIPFromCommandWaitResult(node)
+		if nodeState, exists := nodeStatusByIP[nodeIP]; exists {
+			if !nodeState.NeedSkip {
+				notSkipCnt++
+			}
+		}
+	}
+
+	return notSkipCnt
 }
