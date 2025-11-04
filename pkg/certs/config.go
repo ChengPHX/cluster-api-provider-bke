@@ -1,3 +1,15 @@
+/*
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * openFuyao is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain a copy of Mulan PSL v2 at:
+ *          http://license.coscl.org.cn/MulanPSL2
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
+ */
+
 package certs
 
 import (
@@ -86,8 +98,7 @@ type CertConfigData struct {
 	EtcdHealthcheckClientCSR CertCSR `json:"etcd-healthcheck-client-csr"`
 	EtcdPeerCSR              CertCSR `json:"etcd-peer-csr"`
 
-	//KubeletCSR                CertCSR    `json:"kubelet-csr"`
-
+	// KubeletCSR                CertCSR    `json:"kubelet-csr"`
 	// KubeConfig CSR templates
 	AdminKubeConfigCSR   CertCSR `json:"admin-kubeconfig-csr"`
 	KubeletKubeConfigCSR CertCSR `json:"kubelet-kubeconfig-csr"`
@@ -438,13 +449,7 @@ func (l *CertConfigLoader) isClusterCACertificate(certBaseName string) bool {
 func (l *CertConfigLoader) applyHostsToAltNames(cert *pkiutil.BKECert, hosts []string) {
 	ipSet, dnsSet := l.buildAltNameSets(cert)
 	l.addHostsToSets(hosts, ipSet, dnsSet)
-	if cert.BaseName == pkiutil.EtcdServerCertAndKeyBaseName ||
-		cert.BaseName == pkiutil.EtcdPeerCertAndKeyBaseName ||
-		cert.BaseName == pkiutil.APIServerCertAndKeyBaseName ||
-		cert.BaseName == pkiutil.SchedulerKubeConfigFileName ||
-		cert.BaseName == pkiutil.ControllerManagerKubeConfigFileName {
-		l.addF5IPToSet(ipSet)
-	}
+	l.addF5IPToSet(ipSet)
 	l.assignSetsToCert(cert, ipSet, dnsSet)
 }
 

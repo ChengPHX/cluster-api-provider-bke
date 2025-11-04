@@ -1,3 +1,15 @@
+/*
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * openFuyao is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain a copy of Mulan PSL v2 at:
+ *          http://license.coscl.org.cn/MulanPSL2
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
+ */
+
 package certs
 
 import (
@@ -8,12 +20,17 @@ import (
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/zap/zaptest"
 	"gopkg.openfuyao.cn/bkeagent/utils/pkiutil"
+	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+)
+
+const (
+	testHost = "192.168.1.100"
+	testPort = 6443
 )
 
 // createTestConfigMap creates a ConfigMap with certificate configurations for testing
@@ -53,8 +70,8 @@ func createTestBKECluster() *bkev1beta1.BKECluster {
 	return &bkev1beta1.BKECluster{
 		Spec: confv1beta1.BKEClusterSpec{
 			ControlPlaneEndpoint: confv1beta1.APIEndpoint{
-				Host: "192.168.1.100",
-				Port: 6443,
+				Host: testHost,
+				Port: testPort,
 			},
 		},
 	}
