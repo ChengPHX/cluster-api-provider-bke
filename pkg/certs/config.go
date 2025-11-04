@@ -183,8 +183,7 @@ func (l *CertConfigLoader) parseConfigMapData(configMap *corev1.ConfigMap) (*Cer
 		ConfigKeyEtcdHealthcheckClientCSR: &configData.EtcdHealthcheckClientCSR,
 		ConfigKeyEtcdPeerCSR:              &configData.EtcdPeerCSR,
 
-		//ConfigKeyKubeletCSR: &configData.KubeletCSR,
-
+		// ConfigKeyKubeletCSR: &configData.KubeletCSR,
 		// KubeConfig CSR templates
 		ConfigKeyAdminKubeConfigCSR:   &configData.AdminKubeConfigCSR,
 		ConfigKeyKubeletKubeConfigCSR: &configData.KubeletKubeConfigCSR,
@@ -290,9 +289,6 @@ func (l *CertConfigLoader) getCSRForCert(cert *pkiutil.BKECert, configData *Cert
 		pkiutil.EtcdServerCertAndKeyBaseName:            {&configData.EtcdServerCSR, ConfigKeyEtcdServerCSR},
 		pkiutil.EtcdHealthcheckClientCertAndKeyBaseName: {&configData.EtcdHealthcheckClientCSR, ConfigKeyEtcdHealthcheckClientCSR},
 		pkiutil.EtcdPeerCertAndKeyBaseName:              {&configData.EtcdPeerCSR, ConfigKeyEtcdPeerCSR},
-
-		// kubelet证书，还缺一个作为server的证书，启动serverTLSBootstrap可以自己生成
-		//pkiutil.KubeletCertAndKeyBaseName: {&configData.KubeletCSR, ConfigKeyKubeletCSR},
 	}
 
 	// Look up the CSR template for the certificate type
@@ -453,6 +449,7 @@ func (l *CertConfigLoader) applyHostsToAltNames(cert *pkiutil.BKECert, hosts []s
 	l.assignSetsToCert(cert, ipSet, dnsSet)
 }
 
+// buildAltNameSets builds IP and DNS name sets from certificate's AltNames
 func (l *CertConfigLoader) buildAltNameSets(cert *pkiutil.BKECert) (map[string]net.IP, map[string]bool) {
 	ipSet := make(map[string]net.IP)
 	dnsSet := make(map[string]bool)
@@ -465,6 +462,7 @@ func (l *CertConfigLoader) buildAltNameSets(cert *pkiutil.BKECert) (map[string]n
 	return ipSet, dnsSet
 }
 
+// addHostsToSets adds hosts to IP set or DNS set based on their type
 func (l *CertConfigLoader) addHostsToSets(hosts []string, ipSet map[string]net.IP, dnsSet map[string]bool) {
 	for _, host := range hosts {
 		if l.isIPAddress(host) {
@@ -484,6 +482,7 @@ func (l *CertConfigLoader) addHostsToSets(hosts []string, ipSet map[string]net.I
 	}
 }
 
+// addF5IPToSet adds F5 load balancer IP from cluster configuration to IP set
 func (l *CertConfigLoader) addF5IPToSet(ipSet map[string]net.IP) {
 	if l.bkeCluster == nil || l.bkeCluster.Spec.ClusterConfig.CustomExtra == nil {
 		return
@@ -498,6 +497,7 @@ func (l *CertConfigLoader) addF5IPToSet(ipSet map[string]net.IP) {
 	}
 }
 
+// assignSetsToCert assigns IP and DNS sets to certificate's AltNames
 func (l *CertConfigLoader) assignSetsToCert(cert *pkiutil.BKECert, ipSet map[string]net.IP, dnsSet map[string]bool) {
 	cert.Config.AltNames.IPs = make([]net.IP, 0, len(ipSet))
 	for _, ip := range ipSet {
@@ -711,6 +711,7 @@ func (l *CertConfigLoader) SaveConfigMapData(cfg *CertConfigData) error {
 	return l.upsertCertConfigMap(data)
 }
 
+// buildConfigMapData builds ConfigMap data from CertConfigData by marshaling available configurations
 func (l *CertConfigLoader) buildConfigMapData(cfg *CertConfigData) map[string]string {
 	data := make(map[string]string)
 	add := func(key string, v interface{}) {
@@ -742,6 +743,7 @@ func (l *CertConfigLoader) buildConfigMapData(cfg *CertConfigData) map[string]st
 	return data
 }
 
+// upsertCertConfigMap creates or updates the certificate configuration ConfigMap
 func (l *CertConfigLoader) upsertCertConfigMap(data map[string]string) error {
 	cm := &corev1.ConfigMap{}
 	err := l.client.Get(l.ctx, types.NamespacedName{Namespace: CertConfigMapNamespace, Name: CertConfigMapName}, cm)
@@ -764,6 +766,7 @@ func (l *CertConfigLoader) upsertCertConfigMap(data map[string]string) error {
 	return nil
 }
 
+// createCertConfigMap creates a new certificate configuration ConfigMap
 func (l *CertConfigLoader) createCertConfigMap(data map[string]string) error {
 	cm := &corev1.ConfigMap{}
 	cm.Namespace = CertConfigMapNamespace

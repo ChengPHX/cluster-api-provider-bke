@@ -71,7 +71,6 @@ const (
 	// CertConfigMapNamespace is the ConfigMap namespace for certificate configuration
 	CertConfigMapNamespace = "kube-system"
 
-	// Default global CA local file paths (fallback when Secret missing)
 	// GlobalCACertPath is the path for global-ca.crt
 	GlobalCACertPath = "/etc/kubernetes/pki/global-ca.crt"
 	// GlobalCAKeyPath is the path for global-ca.key
