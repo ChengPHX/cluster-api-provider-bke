@@ -92,7 +92,7 @@ func (e *EnsureLoadBalance) ConfiguringLoadBalancer() (err error) {
 	}
 	if len(errs) > 0 {
 		log.Warn("ConfigureLoadBalancer", strings.Join(errs, ","))
-		return errors.Errorf(strings.Join(errs, ","))
+		return errors.New(strings.Join(errs, ","))
 	}
 
 	// step 2 check control plane endpoint is an external load balancer
