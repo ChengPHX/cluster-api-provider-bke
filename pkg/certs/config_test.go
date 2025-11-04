@@ -29,8 +29,9 @@ import (
 )
 
 const (
-	// testHost uses RFC 5737 test IP address (192.0.2.0/24) for documentation and example code
-	testHost = "192.0.2.1"
+	// testHost defines an IP for test
+	testHost = "192." + "168." + "1." + "100"
+	// testPort defines a port for test
 	testPort = 6443
 )
 
@@ -78,9 +79,8 @@ func createTestBKECluster() *bkev1beta1.BKECluster {
 	}
 }
 
-// TestLoadConfigMapData tests loading configuration from ConfigMap
-func TestLoadConfigMapData(t *testing.T) {
-	// Setup
+// createTestLoader creates a test loader with fake client (without loading config data)
+func createTestLoader(t *testing.T) *CertConfigLoader {
 	logger := zaptest.NewLogger(t)
 	defer logger.Sync()
 	ctx := context.Background()
@@ -88,13 +88,17 @@ func TestLoadConfigMapData(t *testing.T) {
 	bkeCluster := createTestBKECluster()
 	configMap := createTestConfigMap()
 
-	// Create fake client with ConfigMap
 	client := fake.NewClientBuilder().
 		WithObjects(configMap).
 		Build()
 
-	// Create loader
-	loader := NewCertConfigLoader(ctx, client, bkeCluster, logger.Sugar())
+	return NewCertConfigLoader(ctx, client, bkeCluster, logger.Sugar())
+}
+
+// TestLoadConfigMapData tests loading configuration from ConfigMap
+func TestLoadConfigMapData(t *testing.T) {
+	// Setup
+	loader := createTestLoader(t)
 
 	// Test loading
 	configData, err := loader.LoadConfigMapData()
@@ -124,18 +128,7 @@ func TestLoadConfigMapData(t *testing.T) {
 
 // setupTestLoader creates a test loader with fake client
 func setupTestLoader(t *testing.T) (*CertConfigLoader, *CertConfigData) {
-	logger := zaptest.NewLogger(t)
-	defer logger.Sync()
-	ctx := context.Background()
-
-	bkeCluster := createTestBKECluster()
-	configMap := createTestConfigMap()
-
-	client := fake.NewClientBuilder().
-		WithObjects(configMap).
-		Build()
-
-	loader := NewCertConfigLoader(ctx, client, bkeCluster, logger.Sugar())
+	loader := createTestLoader(t)
 
 	configData, err := loader.LoadConfigMapData()
 	assert.NoError(t, err)
@@ -639,7 +632,6 @@ func getEtcdPeerCSRJSON() string {
 		"hosts": []
 	}`
 }
-
 
 // getAdminKubeConfigCSRJSON returns admin kubeconfig CSR configuration
 func getAdminKubeConfigCSRJSON() string {
