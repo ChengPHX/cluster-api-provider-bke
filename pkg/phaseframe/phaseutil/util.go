@@ -523,6 +523,51 @@ func MigrateBKEConfigCM(ctx context.Context, c client.Client, clientSet *kuberne
 	return nil
 }
 
+func MigratePatchConfigCM(ctx context.Context, c client.Client, clientSet *kubernetes.Clientset) error {
+	patchNamespace := "openfuyao-patch"
+
+	configMapList := &corev1.ConfigMapList{}
+	if err := c.List(ctx, configMapList, &client.ListOptions{Namespace: patchNamespace}); err != nil {
+		return errors.Wrapf(err, "failed to list ConfigMaps in namespace %q", patchNamespace)
+	}
+
+	ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: patchNamespace}}
+	if _, err := clientSet.CoreV1().Namespaces().Create(ctx, ns, metav1.CreateOptions{}); err != nil {
+		if !apierrors.IsAlreadyExists(err) {
+			return errors.Wrapf(err, "create remote namespace %q failed", patchNamespace)
+		}
+	}
+
+	for _, cm := range configMapList.Items {
+		if !strings.HasPrefix(cm.Name, "cm.") {
+			continue
+		}
+
+		cmCopy := &corev1.ConfigMap{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      cm.Name,
+				Namespace: patchNamespace,
+			},
+			Data: cm.Data,
+		}
+
+		_, err := clientSet.CoreV1().ConfigMaps(patchNamespace).Create(ctx, cmCopy, metav1.CreateOptions{})
+		if err == nil {
+			continue
+		}
+
+		if !apierrors.IsAlreadyExists(err) {
+			return errors.Wrapf(err, "create remote ConfigMap %s/%s failed", patchNamespace, cm.Name)
+		}
+
+		if _, updateErr := clientSet.CoreV1().ConfigMaps(patchNamespace).Update(ctx, cmCopy, metav1.UpdateOptions{}); updateErr != nil {
+			return errors.Wrapf(updateErr, "update remote ConfigMap %s/%s failed", patchNamespace, cm.Name)
+		}
+	}
+
+	return nil
+}
+
 // ----------bootstrap--------------------
 
 // GetReadyBootstrapNodes returns nodes that are ready for bootstrap.
