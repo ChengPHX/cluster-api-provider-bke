@@ -73,14 +73,11 @@ func (e *EnsureNodesEnv) NeedExecute(old *bkev1beta1.BKECluster, new *bkev1beta1
 	return needExecute
 }
 
-func (e *EnsureNodesEnv) CheckOrInitNodesEnv() (_ ctrl.Result, err error) {
-	ctx, c, bkeCluster, scheme, log := e.Ctx.Untie()
-
-	// check and init node env for k8s
-	log.Info("CheckAndInitNodeEnv", "Start check and init node env for k8s")
-
+func (e *EnsureNodesEnv) getNodesToInitEnv() bkenode.Nodes {
+	_, _, bkeCluster, _, _ := e.Ctx.Untie()
 	nodes := phaseutil.GetNeedInitEnvNodes(bkeCluster)
-	exceptEnvNodes := bkenode.Nodes{}
+	var exceptEnvNodes bkenode.Nodes
+
 	for _, node := range nodes {
 		if !bkeCluster.GetNodeStateFlag(node.IP, bkev1beta1.NodeAgentReadyFlag) {
 			continue
@@ -89,37 +86,31 @@ func (e *EnsureNodesEnv) CheckOrInitNodesEnv() (_ ctrl.Result, err error) {
 		bkeCluster.SetNodeStateWithMessage(node.IP, bkev1beta1.NodeInitializing, "Initializing node env")
 	}
 
-	if exceptEnvNodes.Length() == 0 {
-		log.Info("CheckAndInitNodeEnv", "No more node need to init env")
-		return ctrl.Result{}, nil
-	}
+	return exceptEnvNodes
+}
 
+func (e *EnsureNodesEnv) setupClusterConditionAndSync() error {
+	_, c, bkeCluster, _, log := e.Ctx.Untie()
 	condition.ConditionMark(bkeCluster, bkev1beta1.NodesEnvCondition, confv1beta1.ConditionFalse, constant.NodesEnvNotReadyReason, "")
 	if err := mergecluster.SyncStatusUntilComplete(c, bkeCluster); err != nil {
-		return ctrl.Result{}, err
+		log.Error(constant.NodesEnvNotReadyReason, "Failed to sync status: %v", err)
+		return err
 	}
+	return nil
+}
 
-	// extra is used to store extra ip in node interface、file or directory to remove
-	var extra []string
-	var extraHosts []string
-	if clusterutil.AvailableLoadBalancerEndPoint(bkeCluster.Spec.ControlPlaneEndpoint, bkeCluster.Spec.ClusterConfig.Nodes) {
-		extra = append(extra, bkeCluster.Spec.ControlPlaneEndpoint.Host)
-		extraHosts = append(extraHosts, fmt.Sprintf("%s:%s", constant.MasterHADomain, bkeCluster.Spec.ControlPlaneEndpoint.Host))
-	}
-	ingressVip, _ := clusterutil.GetIngressConfig(bkeCluster.Spec.ClusterConfig.Addons)
-	if ingressVip != "" && ingressVip != bkeCluster.Spec.ControlPlaneEndpoint.Host {
-		extra = append(extra, ingressVip)
-	}
-
-	v, ok := annotation.HasAnnotation(bkeCluster, annotation.DeepRestoreNodeAnnotationKey)
-	deepRestore := (ok && v == "true") || !ok
+func (e *EnsureNodesEnv) buildEnvCommand(exceptEnvNodes bkenode.Nodes) (*command.ENV, error) {
+	ctx, c, bkeCluster, scheme, log := e.Ctx.Untie()
+	extra, extraHosts := e.getExtraAndExtraHosts(bkeCluster)
 
 	timeOut, err := phaseutil.GetBootTimeOut(bkeCluster)
 	if err != nil {
 		log.Warn(constant.NodesEnvNotReadyReason, "Get boot timeout failed. err: %v", err)
 	}
 
-	envCommand := command.ENV{
+	deepRestore := e.shouldUseDeepRestore(bkeCluster)
+
+	envCmd := &command.ENV{
 		BaseCommand: command.BaseCommand{
 			Ctx:             ctx,
 			NameSpace:       bkeCluster.Namespace,
@@ -138,66 +129,140 @@ func (e *EnsureNodesEnv) CheckOrInitNodesEnv() (_ ctrl.Result, err error) {
 		DryRun:        bkeCluster.Spec.DryRun,
 		DeepRestore:   deepRestore,
 	}
-	if err := envCommand.New(); err != nil {
+
+	if err := envCmd.New(); err != nil {
 		errInfo := fmt.Sprintf("failed to create k8s env init command: %v", err)
 		log.Error(constant.CommandCreateFailedReason, errInfo)
-		return ctrl.Result{}, err
+		return nil, err
 	}
 
+	return envCmd, nil
+}
+
+// shouldUseDeepRestore 判断是否启用 deep restore
+func (e *EnsureNodesEnv) shouldUseDeepRestore(bkeCluster *bkev1beta1.BKECluster) bool {
+	v, ok := annotation.HasAnnotation(bkeCluster, annotation.DeepRestoreNodeAnnotationKey)
+	return (ok && v == "true") || !ok
+}
+
+func (e *EnsureNodesEnv) getExtraAndExtraHosts(bkeCluster *bkev1beta1.BKECluster) ([]string, []string) {
+	var extra []string
+	var extraHosts []string
+
+	ep := bkeCluster.Spec.ControlPlaneEndpoint
+	nodes := bkeCluster.Spec.ClusterConfig.Nodes
+	if clusterutil.AvailableLoadBalancerEndPoint(ep, nodes) {
+		extra = append(extra, ep.Host)
+		extraHosts = append(extraHosts, fmt.Sprintf("%s:%s", constant.MasterHADomain, ep.Host))
+	}
+
+	if ingressVip, _ := clusterutil.GetIngressConfig(bkeCluster.Spec.ClusterConfig.Addons); ingressVip != "" && ingressVip != ep.Host {
+		extra = append(extra, ingressVip)
+	}
+
+	return extra, extraHosts
+}
+
+func (e *EnsureNodesEnv) executeEnvCommand(envCmd *command.ENV) (error, []string, []string) {
+	_, _, _, _, log := e.Ctx.Untie()
 	log.Info(constant.NodesEnvCheckingReason, "Waiting for the env check to complete")
-	err, successNodes, failedNodes := envCommand.Wait()
-	if err != nil {
-		errInfo := fmt.Sprintf("failed to check k8s env: %v", err)
-		log.Error(constant.NodesEnvNotReadyReason, errInfo)
-		return ctrl.Result{}, err
-	}
+	return envCmd.Wait()
+}
 
-	// 标记成功节点状态
+func (e *EnsureNodesEnv) handleSuccessNodes(successNodes []string) {
+	_, _, bkeCluster, _, _ := e.Ctx.Untie()
 	for _, node := range successNodes {
 		nodeIP := phaseutil.GetNodeIPFromCommandWaitResult(node)
 		bkeCluster.MarkNodeStateFlag(nodeIP, bkev1beta1.NodeEnvFlag)
 		bkeCluster.SetNodeStateMessage(nodeIP, "Nodes env is ready")
-		// 加入到nodes中，等下继续执行
-		e.nodes = append(e.nodes, exceptEnvNodes.Filter(bkenode.FilterOptions{"IP": nodeIP})[0])
-	}
 
-	// 标记失败节点状态
+		filtered := e.nodes.Filter(bkenode.FilterOptions{"IP": nodeIP})
+		if len(filtered) > 0 {
+			e.nodes = append(e.nodes, filtered[0])
+		}
+	}
+}
+
+func (e *EnsureNodesEnv) handleFailedNodes(envCmd *command.ENV, failedNodes []string) error {
+	_, _, bkeCluster, _, log := e.Ctx.Untie()
 	for _, node := range failedNodes {
 		nodeIP := phaseutil.GetNodeIPFromCommandWaitResult(node)
 		bkeCluster.SetNodeStateWithMessage(nodeIP, bkev1beta1.NodeInitFailed, "Failed to check k8s env")
 		bkeCluster.SetSkipNodeError(nodeIP)
 	}
 
-	commandErrs, err := phaseutil.LogCommandFailed(*envCommand.Command, failedNodes, log, constant.NodesEnvNotReadyReason)
+	commandErrs, err := phaseutil.LogCommandFailed(*envCmd.Command, failedNodes, log, constant.NodesEnvNotReadyReason)
 	phaseutil.MarkNodeStatusByCommandErrs(bkeCluster, commandErrs)
 
 	if len(failedNodes) > 0 {
 		log.Error(constant.NodesEnvNotReadyReason, "failed to check k8s env in following nodes: %v", failedNodes)
 	}
 
+	return err
+}
+
+func (e *EnsureNodesEnv) finalDecisionAndCleanup(successNodes, failedNodes []string) (ctrl.Result, error) {
+	_, c, bkeCluster, _, log := e.Ctx.Untie()
 	if err := mergecluster.SyncStatusUntilComplete(c, bkeCluster); err != nil {
 		return ctrl.Result{}, err
 	}
 
-	// 一个没成功直接返回
 	if len(successNodes) == 0 {
-		log.Error(constant.NodesEnvNotReadyReason, "failed to check k8s env in following nodes: %v, err: %v", failedNodes, err)
-		return ctrl.Result{}, errors.Errorf("failed to check k8s env in following nodes: %v, err: %v", failedNodes, err)
+		errMsg := fmt.Sprintf("failed to check k8s env in all nodes: %v", failedNodes)
+		log.Error(constant.NodesEnvNotReadyReason, errMsg)
+		return ctrl.Result{}, errors.New(errMsg)
 	}
 
 	e.initClusterExtra()
 
 	if bkeCluster.Status.ClusterHealthState == bkev1beta1.Deploying && len(failedNodes) > 0 {
-		log.Info(constant.NodesEnvUpdatingReason, "at init env state, failed nodes: %v, err: %v", failedNodes, err)
-		// 操作异常处理： 允许跳过worker节点，但不允许跳过master节点
-		if needCountFailed := phaseutil.GetNotSkipFailedNode(bkeCluster, failedNodes); needCountFailed > 0 {
-			return ctrl.Result{}, errors.Errorf("At Deploying state, not skip nodes agent need init env success, retry later. failed nodes: %v", needCountFailed)
+		needCountFailed := phaseutil.GetNotSkipFailedNode(bkeCluster, failedNodes)
+		if needCountFailed > 0 {
+			errMsg := fmt.Sprintf("At Deploying state, not skip nodes need init env success, retry later. failed count: %d", needCountFailed)
+			log.Info(constant.NodesEnvUpdatingReason, errMsg)
+			return ctrl.Result{}, errors.New(errMsg)
 		}
 	}
 
 	log.Info(constant.NodesEnvCheckingReason, "The env check is complete")
 	condition.ConditionMark(bkeCluster, bkev1beta1.NodesEnvCondition, confv1beta1.ConditionTrue, constant.NodesEnvReadyReason, "")
 	return ctrl.Result{}, nil
+}
+
+func (e *EnsureNodesEnv) CheckOrInitNodesEnv() (ctrl.Result, error) {
+	_, _, _, _, log := e.Ctx.Untie()
+	log.Info("CheckAndInitNodeEnv", "Start check and init node env for k8s")
+
+	exceptEnvNodes := e.getNodesToInitEnv()
+	if exceptEnvNodes.Length() == 0 {
+		log.Info("CheckAndInitNodeEnv", "No more node need to init env")
+		return ctrl.Result{}, nil
+	}
+
+	if err := e.setupClusterConditionAndSync(); err != nil {
+		return ctrl.Result{}, err
+	}
+
+	envCmd, err := e.buildEnvCommand(exceptEnvNodes)
+	if err != nil {
+		return ctrl.Result{}, err
+	}
+
+	err, successNodes, failedNodes := e.executeEnvCommand(envCmd)
+	if err != nil {
+		errInfo := fmt.Sprintf("failed to check k8s env: %v", err)
+		log.Error(constant.NodesEnvNotReadyReason, errInfo)
+		return ctrl.Result{}, err
+	}
+
+	e.handleSuccessNodes(successNodes)
+
+	if handleErr := e.handleFailedNodes(envCmd, failedNodes); handleErr != nil {
+		errInfo := fmt.Sprintf("handle failed nodes failed: %v", handleErr)
+		log.Error(constant.NodesEnvNotReadyReason, errInfo)
+	}
+
+	return e.finalDecisionAndCleanup(successNodes, failedNodes)
 }
 
 func (e *EnsureNodesEnv) initClusterExtra() {

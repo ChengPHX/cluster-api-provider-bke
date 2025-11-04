@@ -23,6 +23,7 @@ import (
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/clusterutil"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/condition"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
 )
 
 const (
@@ -440,27 +441,35 @@ func (e *EnsureBKEAgent) handleValidationFailure(bkeCluster *bkev1beta1.BKEClust
 
 func (e *EnsureBKEAgent) checkAllOrPushedAgentsFailed(successNodesInfo, failedNodesInfo []string) error {
 	_, _, _, _, log := e.Ctx.Untie()
+
 	if len(successNodesInfo) == 0 {
 		log.Error(constant.BKEAgentNotReadyReason, "Failed to ping all nodes' bkeagent")
 		return errors.New("failed to ping all nodes' bkeagent")
 	}
 
-	// 本次需推送的 agent 全部失败
-	if len(failedNodesInfo) > 0 {
-		failedCount := 0
-		for _, node := range e.needPushNodes {
-			nodeIP := node.IP
-			for _, failInfo := range failedNodesInfo {
-				if phaseutil.GetNodeIPFromCommandWaitResult(failInfo) == nodeIP {
-					failedCount++
-					break
-				}
-			}
-		}
-		if failedCount == len(e.needPushNodes) {
-			return fmt.Errorf("none of the nodes that need to push the agent can be pinged, failed: %v", failedNodesInfo)
-		}
+	if len(failedNodesInfo) > 0 && e.allNeedPushNodesFailed(failedNodesInfo) {
+		return fmt.Errorf("none of the nodes that need to push the agent can be pinged, failed: %v", failedNodesInfo)
 	}
 
 	return nil
+}
+
+func (e *EnsureBKEAgent) allNeedPushNodesFailed(failedNodesInfo []string) bool {
+	if len(e.needPushNodes) == 0 {
+		return false
+	}
+
+	failedIPs := make(map[string]bool, len(failedNodesInfo))
+	for _, failInfo := range failedNodesInfo {
+		ip := phaseutil.GetNodeIPFromCommandWaitResult(failInfo)
+		failedIPs[ip] = true
+	}
+
+	for _, node := range e.needPushNodes {
+		if !failedIPs[node.IP] {
+			return false
+		}
+	}
+
+	return true
 }
