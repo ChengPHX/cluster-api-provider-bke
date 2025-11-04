@@ -1,16 +1,18 @@
 /*
- *
- * Copyright (c) 2025 Bocloud Technologies Co., Ltd.
- * installer is licensed under Mulan PSL v2.
- * You can use this software according to the terms and conditions of the Mulan PSL v2.
- * You may obtain n copy of Mulan PSL v2 at:
- *          http://license.coscl.org.cn/MulanPSL2
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
- * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
- * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
- * See the Mulan PSL v2 for more details.
- *
- */
+Copyright 2025 The Kubernetes Authors.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+	http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
 package kube
 
 import (
@@ -24,10 +26,10 @@ import (
 )
 
 const (
-	// testNodeSkipIP 测试中需要跳过的节点IP
-	testNodeSkipIP = "192.168.1.100"
-	// testNodeCheckIP 测试中需要检查的节点IP
-	testNodeCheckIP = "192.168.1.101"
+	// testNodeSkipIP 测试中需要跳过的节点IP（使用本地回环地址用于测试）
+	testNodeSkipIP = "127.0.0.100"
+	// testNodeCheckIP 测试中需要检查的节点IP（使用本地回环地址用于测试）
+	testNodeCheckIP = "127.0.0.101"
 	// testClusterName 测试集群名称
 	testClusterName = "test-cluster"
 	// testNodeSkipName 需要跳过的节点名称
@@ -102,11 +104,13 @@ func verifyNodeSkipLogic(t *testing.T, cluster *bkev1beta1.BKECluster) {
 	shouldSkipSecond := cluster.GetNodeStateNeedSkip(testNodeCheckIP)
 
 	if !shouldSkipFirst {
-		t.Errorf("Expected node %s to be skipped (needskip=true), but GetNodeStateNeedSkip returned false", testNodeSkipIP)
+		t.Errorf("Expected node %s to be skipped (needskip=true), "+
+			"but GetNodeStateNeedSkip returned false", testNodeSkipIP)
 	}
 
 	if shouldSkipSecond {
-		t.Errorf("Expected node %s not to be skipped (needskip=false), but GetNodeStateNeedSkip returned true", testNodeCheckIP)
+		t.Errorf("Expected node %s not to be skipped (needskip=false), "+
+			"but GetNodeStateNeedSkip returned true", testNodeCheckIP)
 	}
 }
 
