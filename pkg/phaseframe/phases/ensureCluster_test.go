@@ -11,6 +11,7 @@
  * See the Mulan PSL v2 for more details.
  *
  */
+
 package phases
 
 import (
@@ -30,25 +31,50 @@ import (
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
 )
 
-// createTestK8sResourceMap creates the resource map for fake K8s server to avoid "not found" errors
-func createTestK8sResourceMap() map[string]interface{} {
-	// Create node list
-	nodeList := &corev1.NodeList{
+const (
+	testNodeName       = "test-node-1"
+	testNodeIP         = "127.0.0.1"
+	testSkipNodeIP     = "127.0.0.2"
+	kubeletVersion     = "v1.24.1"
+	kubeSystemNS       = "kube-system"
+	managementAdminSec = "management-admin"
+	testToken          = "test-token"
+)
+
+// createRunningPod 创建处于运行状态的测试 Pod
+func createRunningPod(name, namespace string) corev1.Pod {
+	return corev1.Pod{
+		ObjectMeta: v1.ObjectMeta{
+			Name:      name,
+			Namespace: namespace,
+		},
+		Status: corev1.PodStatus{
+			Phase: corev1.PodRunning,
+			Conditions: []corev1.PodCondition{
+				{Type: corev1.PodReady, Status: corev1.ConditionTrue},
+			},
+		},
+	}
+}
+
+// createTestNodeList 创建测试节点列表
+func createTestNodeList() *corev1.NodeList {
+	return &corev1.NodeList{
 		Items: []corev1.Node{
 			{
 				ObjectMeta: v1.ObjectMeta{
-					Name: "test-node-1",
+					Name: testNodeName,
 					Labels: map[string]string{
-						corev1.LabelHostname:      "test-node-1",
+						corev1.LabelHostname:      testNodeName,
 						label.NodeRoleMasterLabel: "",
 					},
 				},
 				Status: corev1.NodeStatus{
 					NodeInfo: corev1.NodeSystemInfo{
-						KubeletVersion: "v1.24.1", // Match BKECluster Status.KubernetesVersion
+						KubeletVersion: kubeletVersion,
 					},
 					Addresses: []corev1.NodeAddress{
-						{Type: corev1.NodeInternalIP, Address: "127.0.0.1"},
+						{Type: corev1.NodeInternalIP, Address: testNodeIP},
 					},
 					Conditions: []corev1.NodeCondition{
 						{Type: corev1.NodeReady, Status: corev1.ConditionTrue},
@@ -57,173 +83,86 @@ func createTestK8sResourceMap() map[string]interface{} {
 			},
 		},
 	}
+}
 
-	// Create management-admin secret
-	managementSecret := &corev1.Secret{
+// createManagementSecret 创建管理员密钥
+func createManagementSecret() *corev1.Secret {
+	return &corev1.Secret{
 		ObjectMeta: v1.ObjectMeta{
-			Name:      "management-admin",
-			Namespace: "kube-system",
+			Name:      managementAdminSec,
+			Namespace: kubeSystemNS,
 		},
 		Data: map[string][]byte{
-			"token": []byte("test-token"),
+			"token": []byte(testToken),
 		},
 	}
+}
 
-	// Create service account list
-	saList := &corev1.ServiceAccountList{
+// createServiceAccountList 创建服务账户列表
+func createServiceAccountList() *corev1.ServiceAccountList {
+	return &corev1.ServiceAccountList{
 		Items: []corev1.ServiceAccount{
 			{
 				ObjectMeta: v1.ObjectMeta{
 					Name:      "default",
-					Namespace: "kube-system",
+					Namespace: kubeSystemNS,
 				},
 			},
 		},
 	}
+}
 
-	// Create pod list for kube-system namespace with all required system components
-	podList := &corev1.PodList{
+// createSystemPodList 创建系统组件 Pod 列表
+func createSystemPodList() *corev1.PodList {
+	return &corev1.PodList{
 		Items: []corev1.Pod{
-			// Control plane components (static pods)
-			{
-				ObjectMeta: v1.ObjectMeta{
-					Name:      "kube-apiserver-test-node-1",
-					Namespace: "kube-system",
-				},
-				Status: corev1.PodStatus{
-					Phase: corev1.PodRunning,
-					Conditions: []corev1.PodCondition{
-						{Type: corev1.PodReady, Status: corev1.ConditionTrue},
-					},
-				},
-			},
-			{
-				ObjectMeta: v1.ObjectMeta{
-					Name:      "kube-controller-manager-test-node-1",
-					Namespace: "kube-system",
-				},
-				Status: corev1.PodStatus{
-					Phase: corev1.PodRunning,
-					Conditions: []corev1.PodCondition{
-						{Type: corev1.PodReady, Status: corev1.ConditionTrue},
-					},
-				},
-			},
-			{
-				ObjectMeta: v1.ObjectMeta{
-					Name:      "kube-scheduler-test-node-1",
-					Namespace: "kube-system",
-				},
-				Status: corev1.PodStatus{
-					Phase: corev1.PodRunning,
-					Conditions: []corev1.PodCondition{
-						{Type: corev1.PodReady, Status: corev1.ConditionTrue},
-					},
-				},
-			},
-			{
-				ObjectMeta: v1.ObjectMeta{
-					Name:      "etcd-test-node-1",
-					Namespace: "kube-system",
-				},
-				Status: corev1.PodStatus{
-					Phase: corev1.PodRunning,
-					Conditions: []corev1.PodCondition{
-						{Type: corev1.PodReady, Status: corev1.ConditionTrue},
-					},
-				},
-			},
-			// Cluster addons
-			{
-				ObjectMeta: v1.ObjectMeta{
-					Name:      "kube-proxy-xxxxx",
-					Namespace: "kube-system",
-				},
-				Status: corev1.PodStatus{
-					Phase: corev1.PodRunning,
-					Conditions: []corev1.PodCondition{
-						{Type: corev1.PodReady, Status: corev1.ConditionTrue},
-					},
-				},
-			},
-			{
-				ObjectMeta: v1.ObjectMeta{
-					Name:      "coredns-xxxxx",
-					Namespace: "kube-system",
-				},
-				Status: corev1.PodStatus{
-					Phase: corev1.PodRunning,
-					Conditions: []corev1.PodCondition{
-						{Type: corev1.PodReady, Status: corev1.ConditionTrue},
-					},
-				},
-			},
-			{
-				ObjectMeta: v1.ObjectMeta{
-					Name:      "calico-kube-controllers-xxxxx",
-					Namespace: "kube-system",
-				},
-				Status: corev1.PodStatus{
-					Phase: corev1.PodRunning,
-					Conditions: []corev1.PodCondition{
-						{Type: corev1.PodReady, Status: corev1.ConditionTrue},
-					},
-				},
-			},
-			{
-				ObjectMeta: v1.ObjectMeta{
-					Name:      "calico-node-xxxxx",
-					Namespace: "kube-system",
-				},
-				Status: corev1.PodStatus{
-					Phase: corev1.PodRunning,
-					Conditions: []corev1.PodCondition{
-						{Type: corev1.PodReady, Status: corev1.ConditionTrue},
-					},
-				},
-			},
+			createRunningPod("kube-apiserver-"+testNodeName, kubeSystemNS),
+			createRunningPod("kube-controller-manager-"+testNodeName, kubeSystemNS),
+			createRunningPod("kube-scheduler-"+testNodeName, kubeSystemNS),
+			createRunningPod("etcd-"+testNodeName, kubeSystemNS),
+			createRunningPod("kube-proxy-xxxxx", kubeSystemNS),
+			createRunningPod("coredns-xxxxx", kubeSystemNS),
+			createRunningPod("calico-kube-controllers-xxxxx", kubeSystemNS),
+			createRunningPod("calico-node-xxxxx", kubeSystemNS),
 		},
 	}
+}
 
-	// Create individual pod objects for GET requests
-	apiServerPod := &podList.Items[0]
-	controllerManagerPod := &podList.Items[1]
-	schedulerPod := &podList.Items[2]
-	etcdPod := &podList.Items[3]
+// createTestK8sResourceMap 创建测试资源映射
+func createTestK8sResourceMap() map[string]interface{} {
+	nodeList := createTestNodeList()
+	managementSecret := createManagementSecret()
+	saList := createServiceAccountList()
+	podList := createSystemPodList()
 
 	return map[string]interface{}{
 		"/api/v1/nodes": nodeList,
 		"/api/v1/namespaces/kube-system/secrets/management-admin":                 managementSecret,
 		"/api/v1/namespaces/kube-system/serviceaccounts":                          saList,
 		"/api/v1/namespaces/kube-system/pods":                                     podList,
-		"/api/v1/namespaces/kube-system/pods/kube-apiserver-test-node-1":          apiServerPod,
-		"/api/v1/namespaces/kube-system/pods/kube-controller-manager-test-node-1": controllerManagerPod,
-		"/api/v1/namespaces/kube-system/pods/kube-scheduler-test-node-1":          schedulerPod,
-		"/api/v1/namespaces/kube-system/pods/etcd-test-node-1":                    etcdPod,
+		"/api/v1/namespaces/kube-system/pods/kube-apiserver-test-node-1":          &podList.Items[0],
+		"/api/v1/namespaces/kube-system/pods/kube-controller-manager-test-node-1": &podList.Items[1],
+		"/api/v1/namespaces/kube-system/pods/kube-scheduler-test-node-1":          &podList.Items[2],
+		"/api/v1/namespaces/kube-system/pods/etcd-test-node-1":                    &podList.Items[3],
 	}
 }
 
-// initTestPhaseContextWithResources initializes phase context with K8s resources
+// 初始化测试环境
 func initTestPhaseContextWithResources() {
 	config.MetricsAddr = "0"
 
-	// Call the normal initialization first
 	InitinitPhaseContextFun()
 
-	// Close the server created by InitinitPhaseContextFun
 	if initTServer != nil {
 		initTServer.Close()
 	}
 
-	// Create fake K8s server with resources
 	resourceMap := createTestK8sResourceMap()
 	newRestConfig, newTServer := testutils.TestGetK8sServerHttp(resourceMap)
 
-	// Update global variables
 	initRestConfig = newRestConfig
 	initTServer = newTServer
 
-	// Update the kubeconfig secret to point to our new server with resources
 	rconfigBytes, _ := testutils.RestConfigToKubeConfig(newRestConfig, "test-context")
 	kubeConfigSecret := &corev1.Secret{
 		ObjectMeta: v1.ObjectMeta{
@@ -235,117 +174,112 @@ func initTestPhaseContextWithResources() {
 		},
 	}
 
-	// Update the secret in the fake client
 	_ = initClient.GetClient().Update(context.Background(), kubeConfigSecret)
 
-	// Update the phase context with the new rest config
 	if initPhaseContext != nil {
 		initPhaseContext.RestConfig = newRestConfig
 	}
 }
 
-// TestEnsureCluster tests the EnsureCluster phase
-func TestEnsureCluster(t *testing.T) {
-	t.Run("EnsureCluster_BasicExecution", func(t *testing.T) {
-		// Initialize with K8s resources to avoid "not found" errors
-		initTestPhaseContextWithResources()
-
-		ec := NewEnsureCluster(initPhaseContext)
-
-		// Test NeedExecute method
-		needExec := ec.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
-		t.Logf("NeedExecute returned: %v", needExec)
-
-		// Test Execute() - will execute health checks with mocked resources
-		if _, err := ec.Execute(); err != nil {
-			t.Logf("Execute completed with info: %v", err)
-		}
-	})
-
-	t.Run("EnsureCluster_SkipLogic", func(t *testing.T) {
-		// Initialize with K8s resources
-		initTestPhaseContextWithResources()
-
-		// Test skip logic in CheckClusterHealth - nodes with needskip=true should be skipped
-		nbkec := initNewBkeCluster.DeepCopy()
-		// Add nodes with needskip=true and needskip=false
-		nbkec.Status.NodesStatus = confv1beta1.NodesStates{
-			{
-				Node: confv1beta1.Node{
-					IP:       "127.0.0.1",
-					Hostname: "node-skip",
-					Role:     []string{bkenode.WorkerNodeRole},
-				},
-				StateCode: 1,
-				NeedSkip:  true, // This node should be skipped in health check
+// createTestClusterWithSkipNodes 创建包含跳过节点的测试集群
+func createTestClusterWithSkipNodes() *v1beta1.BKECluster {
+	nbkec := initNewBkeCluster.DeepCopy()
+	nbkec.Status.NodesStatus = confv1beta1.NodesStates{
+		{
+			Node: confv1beta1.Node{
+				IP:       testNodeIP,
+				Hostname: "node-skip",
+				Role:     []string{bkenode.WorkerNodeRole},
 			},
-			{
-				Node: confv1beta1.Node{
-					IP:       "127.0.0.2",
-					Hostname: "node-check",
-					Role:     []string{bkenode.WorkerNodeRole},
-				},
-				StateCode: 1,
-				NeedSkip:  false, // This node should be checked
+			StateCode: 1,
+			NeedSkip:  true,
+		},
+		{
+			Node: confv1beta1.Node{
+				IP:       testSkipNodeIP,
+				Hostname: "node-check",
+				Role:     []string{bkenode.WorkerNodeRole},
 			},
-		}
+			StateCode: 1,
+			NeedSkip:  false,
+		},
+	}
+	return nbkec
+}
 
-		// Verify GetNodeStateNeedSkip method correctly identifies nodes with needskip=true
-		shouldSkip1 := nbkec.GetNodeStateNeedSkip("127.0.0.1")
-		shouldSkip2 := nbkec.GetNodeStateNeedSkip("127.0.0.2")
+// verifyNodeSkipBehavior 验证节点跳过行为
+func verifyNodeSkipBehavior(t *testing.T, cluster *v1beta1.BKECluster) {
+	shouldSkip1 := cluster.GetNodeStateNeedSkip(testNodeIP)
+	shouldSkip2 := cluster.GetNodeStateNeedSkip(testSkipNodeIP)
 
-		if !shouldSkip1 {
-			t.Error("Expected node 127.0.0.1 to be skipped (needskip=true), but GetNodeStateNeedSkip returned false")
-		} else {
-			t.Log("✓ Node 127.0.0.1 correctly identified as needing skip")
-		}
+	if !shouldSkip1 {
+		t.Errorf("Expected node %s to be skipped (needskip=true), but GetNodeStateNeedSkip returned false", testNodeIP)
+	} else {
+		t.Logf("✓ Node %s correctly identified as needing skip", testNodeIP)
+	}
 
-		if shouldSkip2 {
-			t.Error("Expected node 127.0.0.2 not to be skipped (needskip=false), but GetNodeStateNeedSkip returned true")
-		} else {
-			t.Log("✓ Node 127.0.0.2 correctly identified as NOT needing skip")
-		}
+	if shouldSkip2 {
+		t.Errorf("Expected node %s not to be skipped (needskip=false), but GetNodeStateNeedSkip returned true", testSkipNodeIP)
+	} else {
+		t.Logf("✓ Node %s correctly identified as NOT needing skip", testSkipNodeIP)
+	}
+}
 
-		// Update phase context with the modified cluster
-		initPhaseContext.BKECluster = nbkec
-		ec := NewEnsureCluster(initPhaseContext)
+// TestEnsureClusterBasicExecution 测试基本执行流程
+func TestEnsureClusterBasicExecution(t *testing.T) {
+	initTestPhaseContextWithResources()
 
-		// Test Execute() with skip logic
-		if _, err := ec.Execute(); err != nil {
-			t.Logf("Execute completed with info: %v", err)
-		}
-	})
+	ec := NewEnsureCluster(initPhaseContext)
 
-	t.Run("EnsureCluster_NilCluster", func(t *testing.T) {
-		// Initialize with K8s resources
-		initTestPhaseContextWithResources()
+	needExec := ec.NeedExecute(&initOldBkeCluster, &initNewBkeCluster)
+	t.Logf("NeedExecute returned: %v", needExec)
 
-		// Test Execute() with nil cluster
-		initPhaseContext.Cluster = nil
-		ec := NewEnsureCluster(initPhaseContext)
-		if _, err := ec.Execute(); err != nil {
-			t.Logf("Execute with nil cluster failed (expected): %v", err)
-		}
-	})
+	if _, err := ec.Execute(); err != nil {
+		t.Logf("Execute completed with info: %v", err)
+	}
+}
 
-	t.Run("EnsureCluster_DeletingState", func(t *testing.T) {
-		// Initialize with K8s resources
-		initTestPhaseContextWithResources()
+// TestEnsureClusterSkipLogic 测试节点跳过逻辑
+func TestEnsureClusterSkipLogic(t *testing.T) {
+	initTestPhaseContextWithResources()
 
-		// Test with deleting cluster
-		deepBkeCluster := initNewBkeCluster.DeepCopy()
-		deepBkeCluster.DeletionTimestamp = &v1.Time{Time: time.Now()}
-		deepBkeCluster.Status.ClusterStatus = v1beta1.ClusterDeleting
+	nbkec := createTestClusterWithSkipNodes()
+	verifyNodeSkipBehavior(t, nbkec)
 
-		initPhaseContext.BKECluster = deepBkeCluster
-		ec := NewEnsureCluster(initPhaseContext)
+	initPhaseContext.BKECluster = nbkec
+	ec := NewEnsureCluster(initPhaseContext)
 
-		needExec := ec.NeedExecute(&initOldBkeCluster, deepBkeCluster)
-		t.Logf("NeedExecute for deleting cluster returned: %v", needExec)
+	if _, err := ec.Execute(); err != nil {
+		t.Logf("Execute completed with info: %v", err)
+	}
+}
 
-		// Test Execute() with deleting cluster
-		if _, err := ec.Execute(); err != nil {
-			t.Logf("Execute completed with info: %v", err)
-		}
-	})
+// TestEnsureClusterNilCluster 测试空集群场景
+func TestEnsureClusterNilCluster(t *testing.T) {
+	initTestPhaseContextWithResources()
+
+	initPhaseContext.Cluster = nil
+	ec := NewEnsureCluster(initPhaseContext)
+	if _, err := ec.Execute(); err != nil {
+		t.Logf("Execute with nil cluster failed (expected): %v", err)
+	}
+}
+
+// TestEnsureClusterDeletingState 测试删除状态集群
+func TestEnsureClusterDeletingState(t *testing.T) {
+	initTestPhaseContextWithResources()
+
+	deepBkeCluster := initNewBkeCluster.DeepCopy()
+	deepBkeCluster.DeletionTimestamp = &v1.Time{Time: time.Now()}
+	deepBkeCluster.Status.ClusterStatus = v1beta1.ClusterDeleting
+
+	initPhaseContext.BKECluster = deepBkeCluster
+	ec := NewEnsureCluster(initPhaseContext)
+
+	needExec := ec.NeedExecute(&initOldBkeCluster, deepBkeCluster)
+	t.Logf("NeedExecute for deleting cluster returned: %v", needExec)
+
+	if _, err := ec.Execute(); err != nil {
+		t.Logf("Execute completed with info: %v", err)
+	}
 }
