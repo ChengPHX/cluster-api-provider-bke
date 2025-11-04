@@ -29,7 +29,8 @@ import (
 )
 
 const (
-	testHost = "192.168.1.100"
+	// testHost uses RFC 5737 test IP address (192.0.2.0/24) for documentation and example code
+	testHost = "192.0.2.1"
 	testPort = 6443
 )
 
@@ -432,10 +433,10 @@ func getClusterCACSRJSON() string {
 	return `{
 		"CN": "kubernetes",
 		"O": "system:masters",
-		"C": "CN",
-		"ST": "Beijing",
-		"L": "Beijing",
-		"OU": "Kubernetes",
+		"C": "CN-cluster-ca",
+		"ST": "Beijing-cluster-ca",
+		"L": "Beijing-cluster-ca",
+		"OU": "Kubernetes-cluster-ca",
 		"key": {
 			"algo": "rsa",
 			"size": 2048
@@ -474,10 +475,10 @@ func getAPIServerEtcdClientCSRJSON() string {
 	return `{
 		"CN": "kube-apiserver-etcd-client",
 		"O": "system:masters",
-		"C": "CN",
-		"ST": "Beijing",
-		"L": "Beijing",
-		"OU": "Kubernetes",
+		"C": "CN-api-server-etcd-client",
+		"ST": "Beijing-api-server-etcd-client",
+		"L": "Beijing-api-server-etcd-client",
+		"OU": "Kubernetes-api-server-etcd-client",
 		"key": {
 			"algo": "rsa",
 			"size": 2048
@@ -491,10 +492,10 @@ func getFrontProxyClientCSRJSON() string {
 	return `{
 		"CN": "front-proxy-client",
 		"O": "system:masters",
-		"C": "CN",
-		"ST": "Beijing",
-		"L": "Beijing",
-		"OU": "Kubernetes",
+		"C": "CN-front-proxy-client",
+		"ST": "Beijing-front-proxy-client",
+		"L": "Beijing-front-proxy-client",
+		"OU": "Kubernetes-front-proxy-client",
 		"key": {
 			"algo": "rsa",
 			"size": 2048
@@ -508,10 +509,10 @@ func getAPIServerKubeletClientCSRJSON() string {
 	return `{
 		"CN": "kube-apiserver-kubelet-client",
 		"O": "system:masters",
-		"C": "CN",
-		"ST": "Beijing",
-		"L": "Beijing",
-		"OU": "Kubernetes",
+		"C": "CN-api-server-kubelet-client",
+		"ST": "Beijing-api-server-kubelet-client",
+		"L": "Beijing-api-server-kubelet-client",
+		"OU": "Kubernetes-api-server-kubelet-client",
 		"key": {
 			"algo": "rsa",
 			"size": 2048
@@ -525,10 +526,10 @@ func getControllerManagerCSRJSON() string {
 	return `{
 		"CN": "system:kube-controller-manager",
 		"O": "system:kube-controller-manager",
-		"C": "CN",
-		"ST": "Beijing",
-		"L": "Beijing",
-		"OU": "Kubernetes",
+		"C": "CN-controller-manager",
+		"ST": "Beijing-controller-manager",
+		"L": "Beijing-controller-manager",
+		"OU": "Kubernetes-controller-manager",
 		"key": {
 			"algo": "rsa",
 			"size": 2048
@@ -542,10 +543,10 @@ func getSchedulerCSRJSON() string {
 	return `{
 		"CN": "system:kube-scheduler",
 		"O": "system:kube-scheduler",
-		"C": "CN",
-		"ST": "Beijing",
-		"L": "Beijing",
-		"OU": "Kubernetes",
+		"C": "CN-scheduler",
+		"ST": "Beijing-scheduler",
+		"L": "Beijing-scheduler",
+		"OU": "Kubernetes-scheduler",
 		"key": {
 			"algo": "rsa",
 			"size": 2048
@@ -559,10 +560,10 @@ func getFrontProxyCACSRJSON() string {
 	return `{
 		"CN": "front-proxy-ca",
 		"O": "system:masters",
-		"C": "CN",
-		"ST": "Beijing",
-		"L": "Beijing",
-		"OU": "Kubernetes",
+		"C": "CN-front-proxy-ca",
+		"ST": "Beijing-front-proxy-ca",
+		"L": "Beijing-front-proxy-ca",
+		"OU": "Kubernetes-front-proxy-ca",
 		"key": {
 			"algo": "rsa",
 			"size": 2048
@@ -576,10 +577,10 @@ func getEtcdCACSRJSON() string {
 	return `{
 		"CN": "etcd-ca",
 		"O": "system:masters",
-		"C": "CN",
-		"ST": "Beijing",
-		"L": "Beijing",
-		"OU": "Kubernetes",
+		"C": "CN-etcd-ca",
+		"ST": "Beijing-etcd-ca",
+		"L": "Beijing-etcd-ca",
+		"OU": "Kubernetes-etcd-ca",
 		"key": {
 			"algo": "rsa",
 			"size": 2048
@@ -593,10 +594,10 @@ func getEtcdServerCSRJSON() string {
 	return `{
 		"CN": "etcd-server",
 		"O": "system:masters",
-		"C": "CN",
-		"ST": "Beijing",
-		"L": "Beijing",
-		"OU": "Kubernetes",
+		"C": "CN-etcd-server",
+		"ST": "Beijing-etcd-server",
+		"L": "Beijing-etcd-server",
+		"OU": "Kubernetes-etcd-server",
 		"key": {
 			"algo": "rsa",
 			"size": 2048
@@ -610,10 +611,10 @@ func getEtcdHealthcheckClientCSRJSON() string {
 	return `{
 		"CN": "kube-etcd-healthcheck-client",
 		"O": "system:masters",
-		"C": "CN",
-		"ST": "Beijing",
-		"L": "Beijing",
-		"OU": "Kubernetes",
+		"C": "CN-etcd-healthcheck-client",
+		"ST": "Beijing-etcd-healthcheck-client",
+		"L": "Beijing-etcd-healthcheck-client",
+		"OU": "Kubernetes-etcd-healthcheck-client",
 		"key": {
 			"algo": "rsa",
 			"size": 2048
@@ -627,10 +628,10 @@ func getEtcdPeerCSRJSON() string {
 	return `{
 		"CN": "etcd-peer",
 		"O": "system:masters",
-		"C": "CN",
-		"ST": "Beijing",
-		"L": "Beijing",
-		"OU": "Kubernetes",
+		"C": "CN-etcd-peer",
+		"ST": "Beijing-etcd-peer",
+		"L": "Beijing-etcd-peer",
+		"OU": "Kubernetes-etcd-peer",
 		"key": {
 			"algo": "rsa",
 			"size": 2048
@@ -639,32 +640,16 @@ func getEtcdPeerCSRJSON() string {
 	}`
 }
 
-// getKubeletCSRJSON returns kubelet CSR configuration
-func getKubeletCSRJSON() string {
-	return `{
-		"CN": "system:node:test-node",
-		"O": "system:nodes",
-		"C": "CN",
-		"ST": "Beijing",
-		"L": "Beijing",
-		"OU": "Kubernetes",
-		"key": {
-			"algo": "rsa",
-			"size": 2048
-		},
-		"hosts": []
-	}`
-}
 
 // getAdminKubeConfigCSRJSON returns admin kubeconfig CSR configuration
 func getAdminKubeConfigCSRJSON() string {
 	return `{
 		"CN": "kubernetes-admin",
 		"O": "system:masters",
-		"C": "CN",
-		"ST": "Beijing",
-		"L": "Beijing",
-		"OU": "Kubernetes",
+		"C": "CN-admin",
+		"ST": "Beijing-admin",
+		"L": "Beijing-admin",
+		"OU": "Kubernetes-admin",
 		"key": {
 			"algo": "rsa",
 			"size": 2048
@@ -678,10 +663,10 @@ func getKubeletKubeConfigCSRJSON() string {
 	return `{
 		"CN": "system:node:test-node",
 		"O": "system:nodes",
-		"C": "CN",
-		"ST": "Beijing",
-		"L": "Beijing",
-		"OU": "Kubernetes",
+		"C": "CN-Kubelet",
+		"ST": "Beijing-Kubelet",
+		"L": "Beijing-Kubelet",
+		"OU": "Kubernetes-Kubelet",
 		"key": {
 			"algo": "rsa",
 			"size": 2048

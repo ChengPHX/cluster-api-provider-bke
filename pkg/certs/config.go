@@ -10,6 +10,8 @@
  * See the Mulan PSL v2 for more details.
  */
 
+// Package certs provides functionality for loading and managing certificate configurations
+// from Kubernetes ConfigMaps and local files, and applying them to certificate generation.
 package certs
 
 import (
@@ -464,6 +466,9 @@ func (l *CertConfigLoader) buildAltNameSets(cert *pkiutil.BKECert) (map[string]n
 
 // addHostsToSets adds hosts to IP set or DNS set based on their type
 func (l *CertConfigLoader) addHostsToSets(hosts []string, ipSet map[string]net.IP, dnsSet map[string]bool) {
+	if ipSet == nil || dnsSet == nil {
+		return
+	}
 	for _, host := range hosts {
 		if l.isIPAddress(host) {
 			ip := l.parseIPAddress(host)
@@ -484,6 +489,9 @@ func (l *CertConfigLoader) addHostsToSets(hosts []string, ipSet map[string]net.I
 
 // addF5IPToSet adds F5 load balancer IP from cluster configuration to IP set
 func (l *CertConfigLoader) addF5IPToSet(ipSet map[string]net.IP) {
+	if ipSet == nil {
+		return
+	}
 	if l.bkeCluster == nil || l.bkeCluster.Spec.ClusterConfig.CustomExtra == nil {
 		return
 	}
