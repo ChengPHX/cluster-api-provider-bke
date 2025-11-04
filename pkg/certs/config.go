@@ -37,7 +37,11 @@ import (
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 )
 
-const configDir = "/etc/kubernetes/certs/config"
+const (
+	configDir = "/etc/kubernetes/certs/config"
+	// defaultCertValidity represents the default certificate validity period (1 year)
+	defaultCertValidity = 365 * 24 * time.Hour
+)
 
 // CertPolicy represents a certificate signing policy
 type CertPolicy struct {
@@ -492,7 +496,9 @@ func (l *CertConfigLoader) addF5IPToSet(ipSet map[string]net.IP) {
 	if ipSet == nil {
 		return
 	}
-	if l.bkeCluster == nil || l.bkeCluster.Spec.ClusterConfig.CustomExtra == nil {
+	if l.bkeCluster == nil ||
+		l.bkeCluster.Spec.ClusterConfig == nil ||
+		l.bkeCluster.Spec.ClusterConfig.CustomExtra == nil {
 		return
 	}
 	if v, ok := l.bkeCluster.Spec.ClusterConfig.CustomExtra["f5LoadBalanceIP"]; ok && v != "" {
@@ -602,7 +608,7 @@ func (l *CertConfigLoader) parseDuration(durationStr string) time.Duration {
 	if err != nil {
 		l.log.Warnf("Failed to parse duration %s: %v", durationStr, err)
 		// Return default 1 year if parsing fails
-		return 8760 * time.Hour
+		return defaultCertValidity
 	}
 	return duration
 }
