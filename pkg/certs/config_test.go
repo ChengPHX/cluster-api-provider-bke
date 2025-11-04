@@ -33,6 +33,89 @@ const (
 	testHost = "192." + "168." + "1." + "100"
 	// testPort defines a port for test
 	testPort = 6443
+
+	signPolicyJsonTestData = `{
+	  "signing": {
+		"default": {
+		  "usages": ["digital signature", "key encipherment"],
+		  "expiry": "8760h"
+		},
+		"profiles": {
+		  "ca": {
+			"usages": ["cert sign", "crl sign"],
+			"expiry": "87600h",
+			"ca_constraint": {
+			  "is_ca": true,
+			  "max_path_len": 0
+			}
+		  },
+		  "apiserver": {
+			"usages": ["digital signature", "key encipherment", "server auth"],
+			"expiry": "8760h"
+		  },
+		  "apiserver-etcd-client": {
+			"usages": ["digital signature", "key encipherment", "client auth"],
+			"expiry": "8760h"
+		  },
+		  "apiserver-kubelet-client": {
+			"usages": ["digital signature", "key encipherment", "client auth"],
+			"expiry": "8760h"
+		  },
+		  "front-proxy-client": {
+			"usages": ["digital signature", "key encipherment", "client auth"],
+			"expiry": "8760h"
+		  },
+		  "front-proxy-ca": {
+			"usages": ["cert sign", "crl sign"],
+			"expiry": "87600h",
+			"ca_constraint": {
+			  "is_ca": true,
+			  "max_path_len": 1
+			}
+		  },
+		  "etcd/ca": {
+			"usages": ["cert sign", "crl sign"],
+			"expiry": "87600h",
+			"ca_constraint": {
+			  "is_ca": true,
+			  "max_path_len": 1
+			}
+		  },
+		  "etcd/server": {
+			"usages": ["digital signature", "key encipherment", "server auth", "client auth"],
+			"expiry": "8760h"
+		  },
+		  "etcd/peer": {
+			"usages": ["digital signature", "key encipherment", "server auth", "client auth"],
+			"expiry": "8760h"
+		  },
+		  "etcd/healthcheck-client": {
+			"usages": ["digital signature", "key encipherment", "client auth"],
+			"expiry": "8760h"
+		  },
+		  "controller-manager": {
+			"usages": ["digital signature", "key encipherment", "client auth"],
+			"expiry": "8760h"
+		  },
+		  "scheduler": {
+			"usages": ["digital signature", "key encipherment", "client auth"],
+			"expiry": "8760h"
+		  },
+		  "kubelet": {
+			"usages": ["digital signature", "key encipherment", "server auth", "client auth"],
+			"expiry": "8760h"
+		  },
+		  "admin": {
+			"usages": ["digital signature", "key encipherment", "client auth"],
+			"expiry": "8760h"
+		  },
+		  "kubeconfig": {
+			"usages": ["digital signature", "key encipherment", "client auth"],
+			"expiry": "8760h"
+		  }
+		}
+	  }
+	}`
 )
 
 // createTestConfigMap creates a ConfigMap with certificate configurations for testing
@@ -337,88 +420,7 @@ func getClusterCAPolicyJSON() string {
 
 // getSignPolicyJSON returns signing policy configuration
 func getSignPolicyJSON() string {
-	return `{
-	  "signing": {
-		"default": {
-		  "usages": ["digital signature", "key encipherment"],
-		  "expiry": "8760h"
-		},
-		"profiles": {
-		  "ca": {
-			"usages": ["cert sign", "crl sign"],
-			"expiry": "87600h",
-			"ca_constraint": {
-			  "is_ca": true,
-			  "max_path_len": 0
-			}
-		  },
-		  "apiserver": {
-			"usages": ["digital signature", "key encipherment", "server auth"],
-			"expiry": "8760h"
-		  },
-		  "apiserver-etcd-client": {
-			"usages": ["digital signature", "key encipherment", "client auth"],
-			"expiry": "8760h"
-		  },
-		  "apiserver-kubelet-client": {
-			"usages": ["digital signature", "key encipherment", "client auth"],
-			"expiry": "8760h"
-		  },
-		  "front-proxy-client": {
-			"usages": ["digital signature", "key encipherment", "client auth"],
-			"expiry": "8760h"
-		  },
-		  "front-proxy-ca": {
-			"usages": ["cert sign", "crl sign"],
-			"expiry": "87600h",
-			"ca_constraint": {
-			  "is_ca": true,
-			  "max_path_len": 1
-			}
-		  },
-		  "etcd/ca": {
-			"usages": ["cert sign", "crl sign"],
-			"expiry": "87600h",
-			"ca_constraint": {
-			  "is_ca": true,
-			  "max_path_len": 1
-			}
-		  },
-		  "etcd/server": {
-			"usages": ["digital signature", "key encipherment", "server auth", "client auth"],
-			"expiry": "8760h"
-		  },
-		  "etcd/peer": {
-			"usages": ["digital signature", "key encipherment", "server auth", "client auth"],
-			"expiry": "8760h"
-		  },
-		  "etcd/healthcheck-client": {
-			"usages": ["digital signature", "key encipherment", "client auth"],
-			"expiry": "8760h"
-		  },
-		  "controller-manager": {
-			"usages": ["digital signature", "key encipherment", "client auth"],
-			"expiry": "8760h"
-		  },
-		  "scheduler": {
-			"usages": ["digital signature", "key encipherment", "client auth"],
-			"expiry": "8760h"
-		  },
-		  "kubelet": {
-			"usages": ["digital signature", "key encipherment", "server auth", "client auth"],
-			"expiry": "8760h"
-		  },
-		  "admin": {
-			"usages": ["digital signature", "key encipherment", "client auth"],
-			"expiry": "8760h"
-		  },
-		  "kubeconfig": {
-			"usages": ["digital signature", "key encipherment", "client auth"],
-			"expiry": "8760h"
-		  }
-		}
-	  }
-	}`
+	return signPolicyJsonTestData
 }
 
 // getClusterCACSRJSON returns cluster CA CSR configuration
