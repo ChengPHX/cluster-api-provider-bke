@@ -3,8 +3,9 @@ package phases
 import (
 	"crypto/sha256"
 	"fmt"
-	"k8s.io/client-go/dynamic"
 	"strings"
+
+	"k8s.io/client-go/dynamic"
 
 	"github.com/pkg/errors"
 	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
@@ -241,6 +242,7 @@ func (e *EnsureAddonDeploy) addonBeforeCreateCustomOperate(addon *confv1beta1.Pr
 			e.Ctx.Log.Warn("DeployAddonError", "switch bkeagent to bkecluster failed: %s", err.Error())
 			return err
 		}
+		// migrate cm
 		if err := e.createClusterAPIBkeconfigCm(); err != nil {
 			e.Ctx.Log.Warn("DeployAddonError", "create cluster-api bke config configmap failed: %s", err.Error())
 			return err
