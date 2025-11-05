@@ -8,8 +8,10 @@ import (
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkeinit "gopkg.openfuyao.cn/bkecommon/cluster/initialize"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 )
@@ -73,5 +75,83 @@ func TestGenerateKubeconfig(t *testing.T) {
 	generator.ConfigKubeConfig(net.JoinHostPort("3.3.3.3", "6443"))
 	if err := generator.LookUpOrGenerate(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+const (
+	testCertName = "test-cert"
+	testCAName   = "test-ca"
+)
+
+// createTestGenerator creates a test BKEKubernetesCertGenerator instance with a fake client
+func createTestGenerator() *BKEKubernetesCertGenerator {
+	scheme := runtime.NewScheme()
+	_ = bkev1beta1.AddToScheme(scheme)
+	fakeClient := fake.NewClientBuilder().WithScheme(scheme).Build()
+	return NewKubernetesCertGenerator(context.TODO(), fakeClient, bkeCluster)
+}
+
+// TestPrepareBKEKubeConfigs tests that prepareBKEKubeConfigs appends kubeconfigs and renames them correctly
+func TestPrepareBKEKubeConfigs(t *testing.T) {
+	generator := createTestGenerator()
+	initialCount := len(generator.bkeCerts)
+
+	generator.prepareBKEKubeConfigs()
+
+	if len(generator.bkeCerts) <= initialCount {
+		t.Error("prepareBKEKubeConfigs() should append kubeconfigs")
+	}
+
+	for _, cert := range generator.bkeCerts {
+		if cert.Name == "kubeconfig" {
+			t.Error("prepareBKEKubeConfigs() should rename kubeconfig to admin")
+		}
+		if cert.CAName == "" {
+			t.Error("prepareBKEKubeConfigs() should set CAName")
+		}
+	}
+}
+
+// TestHasAnyConfig tests the hasAnyConfig function with various configuration states
+func TestHasAnyConfig(t *testing.T) {
+	generator := createTestGenerator()
+
+	tests := []struct {
+		name string
+		cfg  *CertConfigData
+		want bool
+	}{
+		{
+			name: "nil config",
+			cfg:  nil,
+			want: false,
+		},
+		{
+			name: "config with available keys",
+			cfg: &CertConfigData{
+				AvailableKeys: map[string]bool{
+					"key1": true,
+				},
+			},
+			want: true,
+		},
+		{
+			name: "config with no available keys",
+			cfg: &CertConfigData{
+				AvailableKeys: map[string]bool{
+					"key1": false,
+				},
+			},
+			want: false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := generator.hasAnyConfig(tt.cfg)
+			if got != tt.want {
+				t.Errorf("hasAnyConfig() = %v, want %v", got, tt.want)
+			}
+		})
 	}
 }

@@ -189,9 +189,11 @@ func (k *BKEKubernetesCertGenerator) prepareBkeCerts(isVerify bool) error {
 
 	bkeConfig := k.bkeCluster.Spec.ClusterConfig
 	extraAltNames := k.getExtraAltNames()
-	var err error
+
 	for _, cert := range k.bkeCerts {
-		altNames := &certutil.AltNames{}
+		var altNames *certutil.AltNames
+		var err error
+
 		switch cert.BaseName {
 		case pkiutil.APIServerCertAndKeyBaseName:
 			altNames, err = pkiutil.GetAPIServerCertAltNamesFromBkeConfig(bkeConfig)
@@ -199,18 +201,18 @@ func (k *BKEKubernetesCertGenerator) prepareBkeCerts(isVerify bool) error {
 			altNames, err = pkiutil.GetEtcdCertAltNamesFromBkeConfig(bkeConfig, true)
 		case pkiutil.EtcdPeerCertAndKeyBaseName:
 			altNames, err = pkiutil.GetEtcdCertAltNamesFromBkeConfig(bkeConfig, false)
+		case pkiutil.ControllerManagerCertAndKeyBaseName, pkiutil.SchedulerCertAndKeyBaseName:
+			altNames, err = pkiutil.GetMasterNodeAltNames(bkeConfig)
 		default:
 			continue
 		}
 
 		if err != nil {
-			return errors.Wrapf(err, "failed to get alt names from bke config")
+			return errors.Wrapf(err, "failed to get alt names from bke config for %q", cert.BaseName)
 		}
-		cert.Config.AltNames.DNSNames = append(cert.Config.AltNames.DNSNames, altNames.DNSNames...)
-		cert.Config.AltNames.IPs = append(cert.Config.AltNames.IPs, altNames.IPs...)
-		err = pkiutil.AppendSANsToAltNames(&cert.Config.AltNames, extraAltNames, cert.BaseName)
-		if err != nil {
-			return errors.Wrapf(err, "failed to append alt names to %q", cert.BaseName)
+
+		if err := k.applyAltNamesToCert(cert, altNames, extraAltNames); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -233,6 +235,16 @@ func (k *BKEKubernetesCertGenerator) getExtraAltNames() []string {
 		extraAltNames = append(extraAltNames, k.bkeCluster.Spec.ControlPlaneEndpoint.Host)
 	}
 	return extraAltNames
+}
+
+// applyAltNamesToCert applies altNames to cert and appends extra SANs
+func (k *BKEKubernetesCertGenerator) applyAltNamesToCert(cert *pkiutil.BKECert, altNames *certutil.AltNames, extraAltNames []string) error {
+	cert.Config.AltNames.DNSNames = append(cert.Config.AltNames.DNSNames, altNames.DNSNames...)
+	cert.Config.AltNames.IPs = append(cert.Config.AltNames.IPs, altNames.IPs...)
+	if err := pkiutil.AppendSANsToAltNames(&cert.Config.AltNames, extraAltNames, cert.BaseName); err != nil {
+		return errors.Wrapf(err, "failed to append alt names to %q", cert.BaseName)
+	}
+	return nil
 }
 
 // fillInCertificateContent fills in the certificate content
