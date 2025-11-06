@@ -1,37 +1,31 @@
-/*
-Copyright The Helm Authors.
-
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
-
-    http://www.apache.org/licenses/LICENSE-2.0
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
-
-Original file: https://github.com/helm/helm/blob/v3.2.0/pkg/kube/wait.go
-*/
+/******************************************************************
+ * Copyright (c) 2025 Bocloud Technologies Co., Ltd.
+ * installer is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain n copy of Mulan PSL v2 at:
+ *          http://license.coscl.org.cn/MulanPSL2
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
+ ******************************************************************/
 
 package kube
 
 import (
 	"context"
 	"fmt"
-	"helm.sh/helm/v3/pkg/kube"
-	"k8s.io/cli-runtime/pkg/genericclioptions"
-	"k8s.io/client-go/rest"
 	"time"
 
 	"go.uber.org/zap"
+	"helm.sh/helm/v3/pkg/kube"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/cli-runtime/pkg/genericclioptions"
 	"k8s.io/cli-runtime/pkg/resource"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
+	"k8s.io/client-go/rest"
 
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 )
@@ -65,11 +59,13 @@ type readyChecker struct {
 	helmClient *kube.Client
 }
 
+// waitWithHelm waits for the specified unstructured Kubernetes object
+// using Helm's wait mechanism via the checker's helmClient.
+// It wraps the object into a kube.ResourceList and delegates the waiting logic.
 func (w *waiter) waitWithHelm(obj *unstructured.Unstructured, task *Task) error {
-	resource := resource.Info{
-		Object: obj,
+	resources := kube.ResourceList{
+		&resource.Info{Object: obj},
 	}
-	resources := kube.ResourceList{&resource}
 	// 直接使用 checker 中的 helmClient
 	return w.checker.helmClient.Wait(resources, task.Timeout)
 }

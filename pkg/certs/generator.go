@@ -394,6 +394,24 @@ func (k *BKEKubernetesCertGenerator) generateCertAndKeyWithCA(cert *pkiutil.BKEC
 	return nil
 }
 
+// getCertificateFromSecret fetches and parses a certificate from a secret
+func (k *BKEKubernetesCertGenerator) getCertificateFromSecret(certName string) (*x509.Certificate, error) {
+	secretName := NewCertSecretName(k.certClusterName, certName)
+	secret := &corev1.Secret{}
+	if err := k.client.Get(k.ctx, types.NamespacedName{Name: secretName, Namespace: k.certNamespace}, secret); err != nil {
+		return nil, errors.Errorf("failed to get secret %q: %v", utils.ClientObjNS(secret), err)
+	}
+	crtBytes, ok := secret.Data[TLSCrtDataName]
+	if !ok {
+		return nil, errors.Errorf("failed to find certificate data %q in secret %q", TLSCrtDataName, utils.ClientObjNS(secret))
+	}
+	crt, err := crypto.ParseCertsPEM(crtBytes)
+	if err != nil {
+		return nil, errors.Errorf("failed to parse certificate data %q in secret %q: %v", TLSCrtDataName, utils.ClientObjNS(secret), err)
+	}
+	return crt[0], nil
+}
+
 // VerifyExpirationTime verifies the expiration time of the certificate
 // If the certificate will expire in 30 days, an error will be returned
 func (k *BKEKubernetesCertGenerator) VerifyExpirationTime() error {
@@ -403,20 +421,11 @@ func (k *BKEKubernetesCertGenerator) VerifyExpirationTime() error {
 		pkiutil.BKECertFrontProxyCA(),
 	}
 	for _, cert := range k.bkeCerts {
-		secretName := NewCertSecretName(k.certClusterName, cert.Name)
-		secret := &corev1.Secret{}
-		if err := k.client.Get(k.ctx, types.NamespacedName{Name: secretName, Namespace: k.certNamespace}, secret); err != nil {
-			return errors.Errorf("failed to get secret %q: %v", utils.ClientObjNS(secret), err)
-		}
-		crtBytes, ok := secret.Data[TLSCrtDataName]
-		if !ok {
-			return errors.Errorf("failed to find certificate data %q in secret %q", TLSCrtDataName, utils.ClientObjNS(secret))
-		}
-		crt, err := crypto.ParseCertsPEM(crtBytes)
+		crt, err := k.getCertificateFromSecret(cert.Name)
 		if err != nil {
-			return errors.Errorf("failed to parse certificate data %q in secret %q: %v", TLSCrtDataName, utils.ClientObjNS(secret), err)
+			return err
 		}
-		if crt[0].NotAfter.Before(time.Now().AddDate(0, 0, 30)) {
+		if crt.NotAfter.Before(time.Now().AddDate(0, 0, 30)) {
 			return errors.Errorf("certificate %q will expire in less than 30 days", cert.Name)
 		}
 	}
@@ -433,20 +442,12 @@ func (k *BKEKubernetesCertGenerator) VerifyCertificateSans() error {
 		if cert.Name == "kubeconfig" {
 			continue
 		}
-		secretName := NewCertSecretName(k.certClusterName, cert.Name)
-		secret := &corev1.Secret{}
-		if err := k.client.Get(k.ctx, types.NamespacedName{Name: secretName, Namespace: k.certNamespace}, secret); err != nil {
-			return errors.Errorf("failed to get secret %q: %v", utils.ClientObjNS(secret), err)
-		}
-		crtBytes, ok := secret.Data[TLSCrtDataName]
-		if !ok {
-			return errors.Errorf("failed to find certificate data %q in secret %q", TLSCrtDataName, utils.ClientObjNS(secret))
-		}
-		crt, err := crypto.ParseCertsPEM(crtBytes)
+		crt, err := k.getCertificateFromSecret(cert.Name)
 		if err != nil {
-			return errors.Errorf("failed to parse certificate data %q in secret %q: %v", TLSCrtDataName, utils.ClientObjNS(secret), err)
+			return err
 		}
-		if !reflect.DeepEqual(cert.Config.AltNames.DNSNames, crt[0].DNSNames) {
+
+		if !reflect.DeepEqual(cert.Config.AltNames.DNSNames, crt.DNSNames) {
 			return errors.Errorf("failed to verify certificate %q: SANs are not equal", cert.Name)
 		}
 
@@ -454,7 +455,7 @@ func (k *BKEKubernetesCertGenerator) VerifyCertificateSans() error {
 		for _, ip := range cert.Config.AltNames.IPs {
 			certAltIps = append(certAltIps, ip.String())
 		}
-		for _, ip := range crt[0].IPAddresses {
+		for _, ip := range crt.IPAddresses {
 			crtAltIps = append(crtAltIps, ip.String())
 		}
 

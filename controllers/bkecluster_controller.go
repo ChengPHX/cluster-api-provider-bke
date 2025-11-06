@@ -15,7 +15,6 @@ package controllers
 import (
 	"context"
 	"fmt"
-	"sigs.k8s.io/cluster-api/controllers/remote"
 	"strings"
 	"time"
 
@@ -31,6 +30,7 @@ import (
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/record"
 	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
+	"sigs.k8s.io/cluster-api/controllers/remote"
 	"sigs.k8s.io/cluster-api/util"
 	"sigs.k8s.io/cluster-api/util/annotations"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -129,12 +129,12 @@ func (r *BKEClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 	if clustertracker.AllowTrackerRemoteCluster(phaseCtx.BKECluster) {
 		// 监听集群节点状态，如果有节点状态变更，触发集群健康检查
 		watchInput := remote.WatchInput{
-			Name:          utils.ClientObjNS(phaseCtx.BKECluster),
-			Cluster:       util.ObjectKey(phaseCtx.BKECluster),
-			Watcher:       r.controller,
-			Kind:          &corev1.Node{},
-			EventHandler:  handler.EnqueueRequestsFromMapFunc(nodeToBKEClusterMapFunc(ctx, r.Client)),
-			Predicates:    []predicate.Predicate{bkepredicates.NodeNotReadyPredicate()},
+			Name:         utils.ClientObjNS(phaseCtx.BKECluster),
+			Cluster:      util.ObjectKey(phaseCtx.BKECluster),
+			Watcher:      r.controller,
+			Kind:         &corev1.Node{},
+			EventHandler: handler.EnqueueRequestsFromMapFunc(nodeToBKEClusterMapFunc(ctx, r.Client)),
+			Predicates:   []predicate.Predicate{bkepredicates.NodeNotReadyPredicate()},
 		}
 
 		if err := r.Tracker.Watch(ctx, watchInput); err != nil {
@@ -156,8 +156,8 @@ func (r *BKEClusterReconciler) SetupWithManager(ctx context.Context, mgr ctrl.Ma
 	c, err := ctrl.NewControllerManagedBy(mgr).
 		For(&bkev1beta1.BKECluster{}).
 		WithEventFilter(predicate.Or(
-		bkepredicates.BKEClusterAnnotationsChange(),
-		bkepredicates.BKEClusterSpecChange(),
+			bkepredicates.BKEClusterAnnotationsChange(),
+			bkepredicates.BKEClusterSpecChange(),
 		)).
 		WithOptions(options).
 		Watches(
