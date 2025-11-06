@@ -44,10 +44,6 @@ func (e *EnsureLoadBalance) NeedExecute(old *bkev1beta1.BKECluster, new *bkev1be
 	if !e.BasePhase.DefaultNeedExecute(old, new) {
 		return false
 	}
-	// 用户指定了f5负载均衡器，则不执行
-	if v, ok := new.Spec.ClusterConfig.CustomExtra["f5LoadBalanceIP"]; ok && v != "" {
-		return false
-	}
 	// 如果Status.Ready为false，需要配置负载均衡器
 	if !new.Status.Ready {
 		e.SetStatus(bkev1beta1.PhaseWaiting)
