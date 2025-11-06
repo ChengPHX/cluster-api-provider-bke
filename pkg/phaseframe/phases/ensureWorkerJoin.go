@@ -25,6 +25,7 @@ import (
 	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
 	"sigs.k8s.io/cluster-api/util/conditions"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/mergecluster"
@@ -218,104 +219,133 @@ func (e *EnsureWorkerJoin) waitWorkerJoin() error {
 		log.Warn("pollWorkerJoinStatus", "pollWorkerJoinStatus failed. err: %v", err)
 	}
 
-	// get failed node
-	failedNodes := bkenode.Nodes{}
-	successNodes := bkenode.Nodes{}
-	var success []string
-	var failed []string
-	for i, node := range e.nodesToJoin {
-		if _, ok := successJoinNode.Load(i); !ok {
-			failedNodes = append(failedNodes, node)
-			failed = append(failed, phaseutil.NodeInfo(node))
-		} else {
-			successNodes = append(successNodes, node)
-			success = append(success, phaseutil.NodeInfo(node))
-		}
-	}
+	// 分类节点（成功和失败）
+	successNodes, failedNodes := e.categorizeJoinedNodes(successJoinNode)
 
-	// 修补status的node信息
-	if successNodes.Length() > 0 {
-		if err := e.Ctx.RefreshCtxBKECluster(); err != nil {
-			return err
-		}
-		for _, node := range successNodes {
-			e.Ctx.BKECluster.SetNodeStateWithMessage(
-				node.IP, bkev1beta1.NodeNotReady, "Join worker nodes success")
-		}
-		if err := mergecluster.SyncStatusUntilComplete(c, e.Ctx.BKECluster); err != nil {
-			return err
-		}
+	// 更新成功节点的状态
+	if err := e.updateSuccessNodesStatus(c, successNodes); err != nil {
+		return err
 	}
 
 	// 处理失败节点
 	if len(failedNodes) > 0 {
-		log.Warn(constant.WorkerNodeSkipReason, "=========================================")
-		log.Warn(constant.WorkerNodeSkipReason, "Some worker nodes failed to join cluster")
-		log.Warn(constant.WorkerNodeSkipReason, "=========================================")
-		log.Warn(constant.WorkerNodeSkipReason, "Failed nodes count: %d, Success nodes count: %d, Total: %d",
-			len(failedNodes), len(successNodes), len(e.nodesToJoin))
-
-		// 设置失败节点的NeedSkip为true，并详细记录每个失败节点
-		for _, node := range failedNodes {
-			e.Ctx.BKECluster.SetNodeStateNeedSkip(node.IP, true)
-			nodeState := e.Ctx.BKECluster.GetNodeState(node.IP)
-			log.Warn(constant.WorkerNodeSkipReason,
-				"Skipping failed worker node: %s (state: %s)",
-				phaseutil.NodeInfo(node), nodeState)
-		}
-
-		log.Warn(constant.WorkerNodeSkipReason,
-			"These nodes have been marked as 'NeedSkip' and will be excluded from subsequent operations")
-		log.Info(constant.WorkerNodeSkipReason,
-			"You can check the BKEAgent log on failed nodes (/var/log/bkeagent.log) to troubleshoot")
-		log.Info(constant.WorkerNodeSkipReason,
-			"Or delete the failed node config from BKECluster.spec.clusterConfig.Nodes and re-add them later")
-
-		// 同步失败节点的状态
-		if err := mergecluster.SyncStatusUntilComplete(c, e.Ctx.BKECluster); err != nil {
-			log.Error(constant.WorkerNodeSkipReason, "Failed to sync status for skipped nodes: %v", err)
-		}
-
-		log.Warn(constant.WorkerNodeSkipReason, "=========================================")
+		e.handleFailedNodes(c, successNodes, failedNodes)
 	}
+
+	// 判断是否可以继续部署
+	return e.determineDeploymentResult(successNodes, failedNodes, err)
+}
+
+// categorizeJoinedNodes 将节点分类为成功和失败两组
+func (e *EnsureWorkerJoin) categorizeJoinedNodes(successJoinNode *sync.Map) (bkenode.Nodes, bkenode.Nodes) {
+	failedNodes := bkenode.Nodes{}
+	successNodes := bkenode.Nodes{}
+
+	for i, node := range e.nodesToJoin {
+		if _, ok := successJoinNode.Load(i); !ok {
+			failedNodes = append(failedNodes, node)
+		} else {
+			successNodes = append(successNodes, node)
+		}
+	}
+	return successNodes, failedNodes
+}
+
+// updateSuccessNodesStatus 更新成功节点的状态
+func (e *EnsureWorkerJoin) updateSuccessNodesStatus(
+	c client.Client, successNodes bkenode.Nodes) error {
+
+	if successNodes.Length() == 0 {
+		return nil
+	}
+
+	if err := e.Ctx.RefreshCtxBKECluster(); err != nil {
+		return err
+	}
+
+	for _, node := range successNodes {
+		e.Ctx.BKECluster.SetNodeStateWithMessage(
+			node.IP, bkev1beta1.NodeNotReady, "Join worker nodes success")
+	}
+
+	return mergecluster.SyncStatusUntilComplete(c, e.Ctx.BKECluster)
+}
+
+// handleFailedNodes 处理失败的节点
+func (e *EnsureWorkerJoin) handleFailedNodes(
+	c client.Client, successNodes, failedNodes bkenode.Nodes) {
+
+	_, _, _, _, log := e.Ctx.Untie()
+
+	e.logFailedNodesSummary(log, successNodes, failedNodes)
+	e.markFailedNodesAsSkipped(log, failedNodes)
+	e.logFailedNodesGuidance(log)
+
+	// 同步失败节点的状态
+	if err := mergecluster.SyncStatusUntilComplete(c, e.Ctx.BKECluster); err != nil {
+		log.Error(constant.WorkerNodeSkipReason, "Failed to sync status for skipped nodes: %v", err)
+	}
+
+	log.Warn(constant.WorkerNodeSkipReason, "=========================================")
+}
+
+// logFailedNodesSummary 记录失败节点的概要信息
+func (e *EnsureWorkerJoin) logFailedNodesSummary(
+	log *bkev1beta1.BKELogger, successNodes, failedNodes bkenode.Nodes) {
+
+	log.Warn(constant.WorkerNodeSkipReason, "=========================================")
+	log.Warn(constant.WorkerNodeSkipReason, "Some worker nodes failed to join cluster")
+	log.Warn(constant.WorkerNodeSkipReason, "=========================================")
+	log.Warn(constant.WorkerNodeSkipReason,
+		"Failed nodes count: %d, Success nodes count: %d, Total: %d",
+		len(failedNodes), len(successNodes), len(e.nodesToJoin))
+}
+
+// markFailedNodesAsSkipped 标记失败节点为跳过状态
+func (e *EnsureWorkerJoin) markFailedNodesAsSkipped(
+	log *bkev1beta1.BKELogger, failedNodes bkenode.Nodes) {
+
+	for _, node := range failedNodes {
+		e.Ctx.BKECluster.SetNodeStateNeedSkip(node.IP, true)
+		nodeState := e.Ctx.BKECluster.GetNodeState(node.IP)
+		log.Warn(constant.WorkerNodeSkipReason,
+			"Skipping failed worker node: %s (state: %s)",
+			phaseutil.NodeInfo(node), nodeState)
+	}
+}
+
+// logFailedNodesGuidance 记录失败节点的处理指引
+func (e *EnsureWorkerJoin) logFailedNodesGuidance(log *bkev1beta1.BKELogger) {
+	log.Warn(constant.WorkerNodeSkipReason,
+		"These nodes have been marked as 'NeedSkip' and will be excluded from subsequent operations")
+	log.Info(constant.WorkerNodeSkipReason,
+		"You can check the BKEAgent log on failed nodes (/var/log/bkeagent.log) to troubleshoot the issue")
+	log.Info(constant.WorkerNodeSkipReason,
+		"Or you can delete the failed node config from BKECluster.spec.clusterConfig.Nodes and re-add them later")
+}
+
+// determineDeploymentResult 根据成功和失败节点数量决定部署结果
+func (e *EnsureWorkerJoin) determineDeploymentResult(
+	successNodes, failedNodes bkenode.Nodes, pollErr error) error {
+
+	_, _, _, _, log := e.Ctx.Untie()
 
 	// 如果有成功加入的节点，则认为集群可以继续
 	if len(successNodes) > 0 {
-		log.Info(constant.WorkerJoinSucceedReason, "=========================================")
-		log.Info(constant.WorkerJoinSucceedReason, "Worker nodes join completed successfully")
-		log.Info(constant.WorkerJoinSucceedReason, "=========================================")
-		log.Info(constant.WorkerJoinSucceedReason, "Success: %d nodes, Failed: %d nodes, Total: %d nodes",
-			len(successNodes), len(failedNodes), len(e.nodesToJoin))
-
-		if len(failedNodes) > 0 {
-			log.Info(constant.WorkerJoinSucceedReason,
-				"Cluster installation will continue with %d available worker node(s)",
-				len(successNodes))
-			log.Info(constant.WorkerJoinSucceedReason, "Failed nodes have been skipped and can be fixed later")
-		}
-		log.Info(constant.WorkerJoinSucceedReason, "=========================================")
+		e.logSuccessResult(log, successNodes, failedNodes)
 		return nil
 	}
 
 	// 如果所有节点都失败了，但不是超时错误，则返回错误
-	if len(failedNodes) > 0 && !errors.Is(err, wait.ErrWaitTimeout) {
-		log.Error(constant.WorkerJoinFailedReason, "All worker nodes failed to join, error: %v", err)
-		return err
+	if len(failedNodes) > 0 && !errors.Is(pollErr, wait.ErrWaitTimeout) {
+		log.Error(constant.WorkerJoinFailedReason,
+			"All worker nodes failed to join, error: %v", pollErr)
+		return pollErr
 	}
 
 	// 如果是超时错误且没有成功节点，记录警告但不返回错误（让集群继续）
-	if errors.Is(err, wait.ErrWaitTimeout) && len(successNodes) == 0 && len(failedNodes) > 0 {
-		log.Warn(constant.WorkerNodeSkipReason, "=========================================")
-		log.Warn(constant.WorkerNodeSkipReason, "Wait worker join timeout")
-		log.Warn(constant.WorkerNodeSkipReason, "=========================================")
-		log.Warn(constant.WorkerNodeSkipReason,
-			"All %d worker node(s) have been skipped due to timeout or failures",
-			len(failedNodes))
-		log.Warn(constant.WorkerNodeSkipReason, "Cluster control plane is already initialized")
-		log.Info(constant.WorkerNodeSkipReason, "Cluster installation will continue without these worker nodes")
-		log.Info(constant.WorkerNodeSkipReason,
-			"You can troubleshoot and add these nodes back to the cluster later")
-		log.Warn(constant.WorkerNodeSkipReason, "=========================================")
+	if errors.Is(pollErr, wait.ErrWaitTimeout) && len(successNodes) == 0 && len(failedNodes) > 0 {
+		e.logTimeoutResult(log, failedNodes)
 		return nil
 	}
 
@@ -323,77 +353,64 @@ func (e *EnsureWorkerJoin) waitWorkerJoin() error {
 	return nil
 }
 
+// logSuccessResult 记录成功的部署结果
+func (e *EnsureWorkerJoin) logSuccessResult(
+	log *bkev1beta1.BKELogger, successNodes, failedNodes bkenode.Nodes) {
+
+	log.Info(constant.WorkerJoinSucceedReason, "=========================================")
+	log.Info(constant.WorkerJoinSucceedReason, "Worker nodes join completed successfully")
+	log.Info(constant.WorkerJoinSucceedReason, "=========================================")
+	log.Info(constant.WorkerJoinSucceedReason,
+		"Success: %d nodes, Failed: %d nodes, Total: %d nodes",
+		len(successNodes), len(failedNodes), len(e.nodesToJoin))
+
+	if len(failedNodes) > 0 {
+		log.Info(constant.WorkerJoinSucceedReason,
+			"Cluster installation will continue with %d available worker node(s)",
+			len(successNodes))
+		log.Info(constant.WorkerJoinSucceedReason,
+			"Failed nodes have been skipped and can be fixed later")
+	}
+	log.Info(constant.WorkerJoinSucceedReason, "=========================================")
+}
+
+// logTimeoutResult 记录超时的部署结果
+func (e *EnsureWorkerJoin) logTimeoutResult(
+	log *bkev1beta1.BKELogger, failedNodes bkenode.Nodes) {
+
+	log.Warn(constant.WorkerNodeSkipReason, "=========================================")
+	log.Warn(constant.WorkerNodeSkipReason, "Wait worker join timeout")
+	log.Warn(constant.WorkerNodeSkipReason, "=========================================")
+	log.Warn(constant.WorkerNodeSkipReason,
+		"All %d worker node(s) have been skipped due to timeout or failures",
+		len(failedNodes))
+	log.Warn(constant.WorkerNodeSkipReason, "Cluster control plane is already initialized")
+	log.Info(constant.WorkerNodeSkipReason,
+		"Cluster installation will continue without these worker nodes")
+	log.Info(constant.WorkerNodeSkipReason,
+		"You can troubleshoot and add these nodes back to the cluster later")
+	log.Warn(constant.WorkerNodeSkipReason, "=========================================")
+}
+
 func (e *EnsureWorkerJoin) pollWorkerJoinStatus(ctxTimeout context.Context) (*sync.Map, error) {
-	ctx, c, bkeCluster, _, log := e.Ctx.Untie()
+	_, _, _, _, log := e.Ctx.Untie()
 	successJoinNode := sync.Map{}
 	failedJoinNode := sync.Map{}
 
 	pollCount := 0
 	err := wait.PollImmediateUntil(1*time.Second, func() (done bool, err error) {
 		pollCount++
-		wg := sync.WaitGroup{}
 
 		// 刷新 BKECluster 状态以获取最新的节点状态
 		if err := e.Ctx.RefreshCtxBKECluster(); err != nil {
 			log.Warn("pollWorkerJoinStatus", "Failed to refresh BKECluster: %v", err)
 		}
-		bkeCluster = e.Ctx.BKECluster
 
-		for i, node := range e.nodesToJoin {
-			wg.Add(1)
-			go func(index int, n confv1beta1.Node) {
-				defer wg.Done()
+		// 并发检查所有节点的状态
+		e.checkAllNodesStatus(&successJoinNode, &failedJoinNode)
 
-				// 已处理的节点直接跳过
-				if _, ok := successJoinNode.Load(index); ok {
-					return
-				}
-				if _, ok := failedJoinNode.Load(index); ok {
-					return
-				}
-
-				// 检查节点是否被标记为失败（由 StatusManager 标记）
-				if bkeCluster.GetNodeStateFlag(n.IP, bkev1beta1.NodeFailedFlag) {
-					log.Warn(constant.WorkerNodeSkipReason,
-						"Node %s has been marked with NodeFailedFlag, skip this node",
-						phaseutil.NodeInfo(n))
-					bkeCluster.SetNodeStateNeedSkip(n.IP, true)
-					failedJoinNode.Store(index, n)
-					return
-				}
-
-				// 检查节点失败状态
-				nodeState := bkeCluster.GetNodeState(n.IP)
-				if nodeState == bkev1beta1.NodeBootStrapFailed ||
-					nodeState == bkev1beta1.NodeInitFailed {
-					log.Warn(constant.WorkerNodeSkipReason,
-						"Node %s is in failed state: %s, skip this node",
-						phaseutil.NodeInfo(n), nodeState)
-					bkeCluster.SetNodeStateNeedSkip(n.IP, true)
-					failedJoinNode.Store(index, n)
-					return
-				}
-
-				// 检查节点是否成功加入
-				machine, err := phaseutil.NodeToMachine(ctx, c, bkeCluster, n)
-				if err != nil {
-					return
-				}
-				if machine.Status.NodeRef != nil {
-					successJoinNode.Store(index, n)
-				}
-			}(i, node)
-		}
-		wg.Wait()
-
-		// 统计完成数量
-		success := 0
-		failed := 0
-		successJoinNode.Range(func(key, value interface{}) bool { success++; return true })
-		failedJoinNode.Range(func(key, value interface{}) bool { failed++; return true })
-
-		// 所有节点都已处理完毕（成功或失败）
-		if success+failed == len(e.nodesToJoin) {
+		// 检查是否所有节点都已处理完毕
+		if done, success, failed := e.isAllNodesProcessed(&successJoinNode, &failedJoinNode); done {
 			log.Info(constant.WorkerJoiningReason,
 				"Wait worker join completed. success: %d, failed: %d, total: %d",
 				success, failed, len(e.nodesToJoin))
@@ -401,13 +418,100 @@ func (e *EnsureWorkerJoin) pollWorkerJoinStatus(ctxTimeout context.Context) (*sy
 		}
 
 		// 定期输出进度日志
-		const logFrequency = 10
-		if pollCount%logFrequency == 0 {
-			log.Info(constant.WorkerJoiningReason,
-				"Wait worker join. success: %d, failed: %d, total: %d",
-				success, failed, len(e.nodesToJoin))
-		}
+		e.logProgressIfNeeded(pollCount, &successJoinNode, &failedJoinNode, log)
 		return false, nil
 	}, ctxTimeout.Done())
 	return &successJoinNode, err
+}
+
+// checkAllNodesStatus 并发检查所有节点的加入状态
+func (e *EnsureWorkerJoin) checkAllNodesStatus(successJoinNode, failedJoinNode *sync.Map) {
+	wg := sync.WaitGroup{}
+	for i, node := range e.nodesToJoin {
+		wg.Add(1)
+		go func(index int, n confv1beta1.Node) {
+			defer wg.Done()
+			e.checkSingleNodeStatus(index, n, successJoinNode, failedJoinNode)
+		}(i, node)
+	}
+	wg.Wait()
+}
+
+// checkSingleNodeStatus 检查单个节点的加入状态
+func (e *EnsureWorkerJoin) checkSingleNodeStatus(
+	index int, n confv1beta1.Node, successJoinNode, failedJoinNode *sync.Map) {
+
+	ctx, c, bkeCluster, _, log := e.Ctx.Untie()
+
+	// 已处理的节点直接跳过
+	if _, ok := successJoinNode.Load(index); ok {
+		return
+	}
+	if _, ok := failedJoinNode.Load(index); ok {
+		return
+	}
+
+	// 检查节点是否被标记为失败（由 StatusManager 标记）
+	if bkeCluster.GetNodeStateFlag(n.IP, bkev1beta1.NodeFailedFlag) {
+		log.Warn(constant.WorkerNodeSkipReason,
+			"Node %s has been marked with NodeFailedFlag, skip this node",
+			phaseutil.NodeInfo(n))
+		bkeCluster.SetNodeStateNeedSkip(n.IP, true)
+		failedJoinNode.Store(index, n)
+		return
+	}
+
+	// 检查节点失败状态
+	nodeState := bkeCluster.GetNodeState(n.IP)
+	if nodeState == bkev1beta1.NodeBootStrapFailed || nodeState == bkev1beta1.NodeInitFailed {
+		log.Warn(constant.WorkerNodeSkipReason,
+			"Node %s is in failed state: %s, skip this node",
+			phaseutil.NodeInfo(n), nodeState)
+		bkeCluster.SetNodeStateNeedSkip(n.IP, true)
+		failedJoinNode.Store(index, n)
+		return
+	}
+
+	// 检查节点是否成功加入
+	machine, err := phaseutil.NodeToMachine(ctx, c, bkeCluster, n)
+	if err != nil {
+		return
+	}
+	if machine.Status.NodeRef != nil {
+		successJoinNode.Store(index, n)
+	}
+}
+
+// isAllNodesProcessed 检查是否所有节点都已处理完毕
+func (e *EnsureWorkerJoin) isAllNodesProcessed(
+	successJoinNode, failedJoinNode *sync.Map) (bool, int, int) {
+
+	success := 0
+	failed := 0
+	successJoinNode.Range(func(key, value interface{}) bool { success++; return true })
+	failedJoinNode.Range(func(key, value interface{}) bool { failed++; return true })
+
+	if success+failed == len(e.nodesToJoin) {
+		return true, success, failed
+	}
+	return false, success, failed
+}
+
+// logProgressIfNeeded 定期输出进度日志
+func (e *EnsureWorkerJoin) logProgressIfNeeded(
+	pollCount int, successJoinNode, failedJoinNode *sync.Map, log *bkev1beta1.BKELogger) {
+
+	const logFrequency = 10
+	if pollCount%logFrequency != 0 {
+		return
+	}
+
+	success := 0
+	failed := 0
+	successJoinNode.Range(func(key, value interface{}) bool { success++; return true })
+	failedJoinNode.Range(func(key, value interface{}) bool { failed++; return true })
+
+	log.Info(constant.WorkerJoiningReason,
+		"Wait worker join. success: %d, failed: %d, total: %d",
+		success, failed, len(e.nodesToJoin))
 }
