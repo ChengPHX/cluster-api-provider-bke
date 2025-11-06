@@ -109,6 +109,10 @@ func (b *BasePhase) DefaultPostHook(err error) error {
 // DefaultNeedExecute is the default implementation of NeedExecute, use on demand
 // it's only used for BKECluster type of 'bke'
 func (b *BasePhase) DefaultNeedExecute(old *bkev1beta1.BKECluster, new *bkev1beta1.BKECluster) bool {
+	// 用户指定了f5负载均衡器，则不执行
+	if v, ok := new.Spec.ClusterConfig.CustomExtra["f5LoadBalanceIP"]; ok && v != "" {
+		return false
+	}
 	// 对于删除的BKECluster，不执行
 	if !new.DeletionTimestamp.IsZero() {
 		return false
