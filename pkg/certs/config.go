@@ -501,7 +501,7 @@ func (l *CertConfigLoader) addF5IPToSet(ipSet map[string]net.IP) {
 		l.bkeCluster.Spec.ClusterConfig.CustomExtra == nil {
 		return
 	}
-	if v, ok := l.bkeCluster.Spec.ClusterConfig.CustomExtra["f5LoadBalanceIP"]; ok && v != "" {
+	if v, ok := l.bkeCluster.Spec.ClusterConfig.CustomExtra["extraLoadBalanceIP"]; ok && v != "" {
 		if ip := l.parseIPAddress(v); ip != nil {
 			ipStr := ip.String()
 			if _, exists := ipSet[ipStr]; !exists {
