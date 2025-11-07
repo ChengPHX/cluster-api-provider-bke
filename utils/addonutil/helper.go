@@ -1,10 +1,14 @@
-/*
-Copyright (c) 2024 Bocloud Technologies Co., Ltd.
-addonutil is licensed under Mulan PSL v2.
-You can use this software according to the terms and conditions of the Mulan PSL v2.
-You may obtain a copy of Mulan PSL v2 at:
-          http://license.coscl.org.cn/MulanPSL2
-*/
+/******************************************************************
+ * Copyright (c) 2025 Bocloud Technologies Co., Ltd.
+ * installer is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain n copy of Mulan PSL v2 at:
+ *          http://license.coscl.org.cn/MulanPSL2
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
+ ******************************************************************/
 
 package addonutil
 
@@ -16,7 +20,7 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
-// 额外保留的 ListKinds
+// ListKinds contains additional Kubernetes list kinds to be preserved.
 var ListKinds = []string{
 	"ConfigMapList",
 	"SecretList",
@@ -26,6 +30,7 @@ var ListKinds = []string{
 	"RoleBindingList",
 }
 
+// SortInstallUnstructuredByKind sorts unstructured Kubernetes resources by kind in installation order.
 func SortInstallUnstructuredByKind(unstructs []unstructured.Unstructured) []unstructured.Unstructured {
 	sort.SliceStable(unstructs, func(i, j int) bool {
 		return lessByKind(unstructs[i].GetKind(), unstructs[j].GetKind(), releaseutil.InstallOrder, false)
@@ -33,6 +38,7 @@ func SortInstallUnstructuredByKind(unstructs []unstructured.Unstructured) []unst
 	return unstructs
 }
 
+// SortUninstallUnstructuredByKind sorts unstructured Kubernetes resources by kind in uninstallation order.
 func SortUninstallUnstructuredByKind(unstructs []unstructured.Unstructured) []unstructured.Unstructured {
 	sort.SliceStable(unstructs, func(i, j int) bool {
 		return lessByKind(unstructs[i].GetKind(), unstructs[j].GetKind(), releaseutil.UninstallOrder, true)
@@ -40,7 +46,7 @@ func SortUninstallUnstructuredByKind(unstructs []unstructured.Unstructured) []un
 	return unstructs
 }
 
-// 提取创建 ordering map 的逻辑
+// createOrderingMap creates a mapping from kind to ordering index based on the provided sort order.
 func createOrderingMap(o releaseutil.KindSortOrder) map[string]int {
 	ordering := make(map[string]int, len(o))
 	for v, k := range o {
@@ -49,7 +55,7 @@ func createOrderingMap(o releaseutil.KindSortOrder) map[string]int {
 	return ordering
 }
 
-// 统一的比较函数
+// lessByKind compares two kinds based on the provided ordering and unknown kind handling.
 func lessByKind(kindA, kindB string, o releaseutil.KindSortOrder, unknownFirst bool) bool {
 	ordering := createOrderingMap(o)
 	first, aok := ordering[kindA]
@@ -71,6 +77,7 @@ func lessByKind(kindA, kindB string, o releaseutil.KindSortOrder, unknownFirst b
 	return first < second
 }
 
+// IsListKind checks if the given kind is a Kubernetes list kind.
 func IsListKind(kind string) bool {
 	for _, listKind := range ListKinds {
 		if listKind == kind {
@@ -80,7 +87,7 @@ func IsListKind(kind string) bool {
 	return false
 }
 
-// UnwrapList 解开List类型的资源，返回解开后的资源列表
+// UnwrapList unwraps a list-type Kubernetes resource into individual resources.
 func UnwrapList(unstruct unstructured.Unstructured) ([]unstructured.Unstructured, error) {
 	if !IsListKind(unstruct.GetKind()) {
 		return []unstructured.Unstructured{unstruct}, nil
