@@ -5,6 +5,7 @@ import (
 	"net"
 	"testing"
 
+	"gopkg.openfuyao.cn/bkeagent/utils/pkiutil"
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkeinit "gopkg.openfuyao.cn/bkecommon/cluster/initialize"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -151,6 +152,56 @@ func TestHasAnyConfig(t *testing.T) {
 			got := generator.hasAnyConfig(tt.cfg)
 			if got != tt.want {
 				t.Errorf("hasAnyConfig() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestCanApplyConfig tests the canApplyConfig function with various states
+func TestCanApplyConfig(t *testing.T) {
+	scheme := runtime.NewScheme()
+	_ = bkev1beta1.AddToScheme(scheme)
+	fakeClient := fake.NewClientBuilder().WithScheme(scheme).Build()
+
+	tests := []struct {
+		name     string
+		bkeCerts pkiutil.Certificates
+		cfg      *CertConfigData
+		want     bool
+	}{
+		{
+			name:     "bkeCerts is nil",
+			bkeCerts: nil,
+			cfg:      &CertConfigData{AvailableKeys: make(map[string]bool)},
+			want:     false,
+		},
+		{
+			name:     "cfg is nil",
+			bkeCerts: pkiutil.Certificates{pkiutil.BKECertRootCA()},
+			cfg:      nil,
+			want:     false,
+		},
+		{
+			name:     "both bkeCerts and cfg are nil",
+			bkeCerts: nil,
+			cfg:      nil,
+			want:     false,
+		},
+		{
+			name:     "both bkeCerts and cfg are valid",
+			bkeCerts: pkiutil.Certificates{pkiutil.BKECertRootCA()},
+			cfg:      &CertConfigData{AvailableKeys: make(map[string]bool)},
+			want:     true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			generator := NewKubernetesCertGenerator(context.TODO(), fakeClient, bkeCluster)
+			generator.bkeCerts = tt.bkeCerts
+			got := generator.canApplyConfig(tt.cfg)
+			if got != tt.want {
+				t.Errorf("canApplyConfig() = %v, want %v", got, tt.want)
 			}
 		})
 	}
