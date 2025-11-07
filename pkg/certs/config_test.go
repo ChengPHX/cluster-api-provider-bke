@@ -15,6 +15,7 @@ package certs
 import (
 	"context"
 	"crypto/x509"
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -23,6 +24,7 @@ import (
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
@@ -667,4 +669,71 @@ func getKubeletKubeConfigCSRJSON() string {
 		},
 		"hosts": []
 	}`
+}
+
+// TestLoadConfigMapData_ConfigMapNotFound tests LoadConfigMapData when ConfigMap does not exist
+func TestLoadConfigMapData_ConfigMapNotFound(t *testing.T) {
+	logger := zaptest.NewLogger(t)
+	defer logger.Sync()
+	ctx := context.Background()
+
+	bkeCluster := createTestBKECluster()
+	// Create client without ConfigMap to simulate NotFound error
+	client := fake.NewClientBuilder().Build()
+
+	loader := NewCertConfigLoader(ctx, client, bkeCluster, logger.Sugar())
+
+	configData, err := loader.LoadConfigMapData()
+	assert.NoError(t, err)
+	assert.NotNil(t, configData)
+	assert.NotNil(t, configData.AvailableKeys)
+	assert.Empty(t, configData.AvailableKeys)
+}
+
+// TestGetCertConfigMap_NotFoundError tests getCertConfigMap when ConfigMap is not found
+func TestGetCertConfigMap_NotFoundError(t *testing.T) {
+	logger := zaptest.NewLogger(t)
+	defer logger.Sync()
+	ctx := context.Background()
+
+	bkeCluster := createTestBKECluster()
+	// Create client without ConfigMap
+	client := fake.NewClientBuilder().Build()
+
+	loader := NewCertConfigLoader(ctx, client, bkeCluster, logger.Sugar())
+
+	configMap, err := loader.getCertConfigMap()
+	assert.Error(t, err)
+	assert.Nil(t, configMap)
+	assert.Contains(t, err.Error(), "not found")
+}
+
+// TestGetCertConfigMap_OtherError tests getCertConfigMap when client returns non-NotFound error
+func TestGetCertConfigMap_OtherError(t *testing.T) {
+	logger := zaptest.NewLogger(t)
+	defer logger.Sync()
+	ctx := context.Background()
+
+	bkeCluster := createTestBKECluster()
+	// Create error client that returns error on Get
+	errorClient := &errorClient{
+		Client: fake.NewClientBuilder().Build(),
+	}
+
+	loader := NewCertConfigLoader(ctx, errorClient, bkeCluster, logger.Sugar())
+
+	configMap, err := loader.getCertConfigMap()
+	assert.Error(t, err)
+	assert.Nil(t, configMap)
+	assert.Contains(t, err.Error(), "failed to get ConfigMap")
+}
+
+// errorClient is a test client that returns error on Get operation
+type errorClient struct {
+	client.Client
+}
+
+// Get always returns an error for testing error paths
+func (c *errorClient) Get(ctx context.Context, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
+	return errors.New("simulated client error")
 }
