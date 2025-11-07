@@ -20,6 +20,15 @@ import (
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 )
 
+const (
+	testIPAddress1    = "192.168.1.1"
+	testIPAddress2    = "192.168.1.100"
+	testHADomain      = "ha.example.com"
+	testEndpointPort  = 6443
+	testEndpoint1     = testIPAddress1 + ":6443"
+	testEndpoint2     = testIPAddress2 + ":6443"
+)
+
 var bkeCluster = &bkev1beta1.BKECluster{
 	TypeMeta: metav1.TypeMeta{
 		Kind:       "BKECluster",
@@ -32,8 +41,8 @@ var bkeCluster = &bkev1beta1.BKECluster{
 	},
 	Spec: confv1beta1.BKEClusterSpec{
 		ControlPlaneEndpoint: confv1beta1.APIEndpoint{
-			Host: "192.168.1.1",
-			Port: 6443,
+			Host: testIPAddress1,
+			Port: testEndpointPort,
 		},
 		ClusterConfig: &confv1beta1.BKEConfig{
 			Cluster: confv1beta1.Cluster{
@@ -49,47 +58,6 @@ var bkeCluster = &bkev1beta1.BKECluster{
 		},
 	},
 }
-
-//func TestGenerateCert(t *testing.T) {
-//	// create a client
-//	c, err := client.New(ctrl.GetConfigOrDie(), client.Options{})
-//	if err != nil {
-//		t.Fatal(err)
-//	}
-//	cfg := bkeinit.BkeConfig(*bkeCluster.Spec.ClusterConfig)
-//	bkeinit.SetDefaultBKEConfig(&cfg)
-//
-//	generator := NewKubernetesCertGenerator(context.TODO(), c, bkeCluster)
-//	if err := generator.LookUpOrGenerate(); err != nil {
-//		t.Fatal(err)
-//	}
-//	if err := generator.VerifyCertificateSans(); err != nil {
-//		t.Fatal(err)
-//	}
-//	if err := generator.VerifyExpirationTime(); err != nil {
-//		t.Fatal(err)
-//	}
-//}
-
-//func TestGenerateKubeconfig(t *testing.T) {
-//	c, err := client.New(ctrl.GetConfigOrDie(), client.Options{})
-//	if err != nil {
-//		t.Fatal(err)
-//	}
-//	cfg := bkeinit.BkeConfig(*bkeCluster.Spec.ClusterConfig)
-//	bkeinit.SetDefaultBKEConfig(&cfg)
-//
-//	generator := NewKubernetesCertGenerator(context.TODO(), c, bkeCluster)
-//	generator.ConfigKubeConfig(net.JoinHostPort("3.3.3.3", "6443"))
-//	if err := generator.LookUpOrGenerate(); err != nil {
-//		t.Fatal(err)
-//	}
-//}
-
-const (
-	testCertName = "test-cert"
-	testCAName   = "test-ca"
-)
 
 // createTestGenerator creates a test BKEKubernetesCertGenerator instance with a fake client
 func createTestGenerator() *BKEKubernetesCertGenerator {
@@ -299,8 +267,8 @@ func TestGetExtraAltNames(t *testing.T) {
 	clusterWithEndpoint := &bkev1beta1.BKECluster{
 		Spec: confv1beta1.BKEClusterSpec{
 			ControlPlaneEndpoint: confv1beta1.APIEndpoint{
-				Host: "192.168.1.100",
-				Port: 6443,
+				Host: testIPAddress2,
+				Port: testEndpointPort,
 			},
 		},
 	}
@@ -317,7 +285,7 @@ func TestGetExtraAltNames(t *testing.T) {
 		{
 			name:       "cluster with valid endpoint",
 			bkeCluster: clusterWithEndpoint,
-			want:       []string{"192.168.1.100"},
+			want:       []string{testIPAddress2},
 		},
 		{
 			name:       "cluster without endpoint",
@@ -463,7 +431,7 @@ func TestApplyAltNamesToCert(t *testing.T) {
 	cert := pkiutil.BKECertAPIServer()
 	altNames := &certutil.AltNames{
 		DNSNames: []string{"test.example.com"},
-		IPs:      []net.IP{net.ParseIP("192.168.1.1")},
+		IPs:      []net.IP{net.ParseIP(testIPAddress1)},
 	}
 	extraAltNames := []string{"extra.example.com"}
 
@@ -551,8 +519,8 @@ func TestConfigKubeConfig(t *testing.T) {
 		},
 		{
 			name:           "non-empty endpoint",
-			endpoint:       "192.168.1.1:6443",
-			expectedResult: "192.168.1.1:6443",
+			endpoint:       testEndpoint1,
+			expectedResult: testEndpoint1,
 		},
 	}
 
@@ -630,12 +598,12 @@ func TestIsHACluster(t *testing.T) {
 	clusterWithHAEndpoint := &bkev1beta1.BKECluster{
 		Spec: confv1beta1.BKEClusterSpec{
 			ControlPlaneEndpoint: confv1beta1.APIEndpoint{
-				Host: "ha.example.com",
-				Port: 6443,
+				Host: testHADomain,
+				Port: testEndpointPort,
 			},
 			ClusterConfig: &confv1beta1.BKEConfig{
 				Nodes: []confv1beta1.Node{
-					{IP: "192.168.1.1"},
+					{IP: testIPAddress1},
 				},
 			},
 		},
@@ -644,12 +612,12 @@ func TestIsHACluster(t *testing.T) {
 	clusterWithNodeIP := &bkev1beta1.BKECluster{
 		Spec: confv1beta1.BKEClusterSpec{
 			ControlPlaneEndpoint: confv1beta1.APIEndpoint{
-				Host: "192.168.1.1",
-				Port: 6443,
+				Host: testIPAddress1,
+				Port: testEndpointPort,
 			},
 			ClusterConfig: &confv1beta1.BKEConfig{
 				Nodes: []confv1beta1.Node{
-					{IP: "192.168.1.1"},
+					{IP: testIPAddress1},
 				},
 			},
 		},
