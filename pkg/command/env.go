@@ -44,6 +44,65 @@ func (e *ENV) Validate() error {
 	return e.BaseCommand.validate()
 }
 
+func (e *ENV) NewConatinerdReset() error {
+	if err := e.Validate(); err != nil {
+		return err
+	}
+	commandName := K8sContainerdResetCommandName
+	bkeConfigStr := fmt.Sprintf("bkeConfig=%s:%s", e.NameSpace, e.BkeConfigName)
+	extra := fmt.Sprintf("extra=%s", strings.Join(e.Extra, ","))
+
+	commandName = fmt.Sprintf("%s-%d", commandName, time.Now().Unix())
+	commandSpec := GenerateDefaultCommandSpec()
+	commandSpec.TTLSecondsAfterFinished = 0
+	commandSpec.Commands = []agentv1beta1.ExecCommand{
+		{
+			ID: "reset",
+			Command: []string{
+				"Reset",
+				bkeConfigStr,
+				"scope=containerd-cfg",
+				extra,
+			},
+			Type:          agentv1beta1.CommandBuiltIn,
+			BackoffIgnore: true,
+		},
+	}
+	commandSpec.NodeSelector = getNodeSelector(e.Nodes)
+
+	return e.newCommand(commandName, BKEClusterLabel, commandSpec)
+}
+
+func (e *ENV) NewConatinerdRedeploy() error {
+	if err := e.Validate(); err != nil {
+		return err
+	}
+	commandName := K8sContainerdRedeployCommandName
+	bkeConfigStr := fmt.Sprintf("bkeConfig=%s:%s", e.NameSpace, e.BkeConfigName)
+
+	commandName = fmt.Sprintf("%s-%d", commandName, time.Now().Unix())
+	commandSpec := GenerateDefaultCommandSpec()
+	commandSpec.TTLSecondsAfterFinished = 0
+	commandSpec.Commands = []agentv1beta1.ExecCommand{
+		{
+			ID: "init and check node env",
+			Command: []string{
+				"K8sEnvInit",
+				"init=true",
+				"check=true",
+				"scope=runtime",
+				bkeConfigStr,
+			},
+			Type:          agentv1beta1.CommandBuiltIn,
+			BackoffDelay:  5,
+			BackoffIgnore: false,
+		},
+	}
+	commandSpec.NodeSelector = getNodeSelector(e.Nodes)
+
+	return e.newCommand(commandName, BKEClusterLabel, commandSpec)
+}
+
 func (e *ENV) New() error {
 	if err := e.Validate(); err != nil {
 		return err

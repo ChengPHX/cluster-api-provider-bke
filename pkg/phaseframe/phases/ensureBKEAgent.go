@@ -3,6 +3,7 @@ package phases
 import (
 	"context"
 	"fmt"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -28,7 +29,7 @@ import (
 const (
 	EnsureBKEAgentName confv1beta1.BKEClusterPhase = "EnsureBKEAgent"
 	// deployCertDir 是远端 registry 的证书目录
-	deployCertDir = "/etc/docker/certs.d/deploy.bocloud.k8s:40443"
+	deployCertDir = "/etc/openFuyao"
 	// deployCACrt 是 本地 CA 证书文件全路径
 	deployCACrt = deployCertDir + "/ca.crt"
 )
@@ -250,12 +251,34 @@ func (e *EnsureBKEAgent) sshPushAgent(ctx context.Context, hosts bkessh.Hosts, l
 		return pushAgentErrs, errors.New("No available hosts to push")
 	}
 
+	// 1. 初始化文件上传列表，先添加必须的服务文件
+	fileUpList := []bkessh.File{
+		{Src: servicePath, Dst: "/etc/systemd/system"}, // 服务文件（假设必存在）
+	}
+
+	// 2. 检查证书文件（deployCACrt）是否存在
+	// 使用os.Stat检查文件是否存在
+	if _, err := os.Stat(deployCACrt); err == nil {
+		// 文件存在：添加到上传列表
+		fileUpList = append(fileUpList, bkessh.File{
+			Src: deployCACrt,
+			Dst: deployCertDir,
+		})
+		log.Infof("证书文件 %s 存在，将上传到 %s", deployCACrt, deployCertDir)
+	} else if os.IsNotExist(err) {
+		// 文件不存在：跳过，不添加
+		log.Infof("证书文件 %s 不存在，不进行上传", deployCACrt)
+	} else {
+		// 其他错误（如权限问题）：记录警告，不添加
+		log.Warnf("检查证书文件 %s 时出错：%v，不进行上传", deployCACrt, err)
+	}
+
 	// push and start bkeagent
 	startCommand := bkessh.Command{
-		FileUp: []bkessh.File{
-			{Src: servicePath, Dst: "/etc/systemd/system"}, {Src: deployCACrt, Dst: deployCertDir},
-		},
+		FileUp: fileUpList, // 动态列表：仅包含存在的文件
 		Cmds: bkessh.Commands{
+			//在要推送的 节点上创建文件夹，且权限正确
+			fmt.Sprintf("mkdir -p -m 755 %s ", deployCertDir),
 			"mv -f /usr/local/bin/bkeagent_* /usr/local/bin/bkeagent",
 			"mkdir -p -m 777 /etc/bkeagent",
 			"chmod +x /usr/local/bin/bkeagent",

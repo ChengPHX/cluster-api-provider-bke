@@ -3,6 +3,8 @@ package phaseutil
 import (
 	"context"
 	"fmt"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -20,6 +22,10 @@ import (
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/annotation"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/clusterutil"
+)
+
+const (
+	DefaultRightVersionFields = 4
 )
 
 var (
@@ -319,22 +325,62 @@ func ComputeFinalDeleteNodes(needDepleteNodes bkenode.Nodes, appointmentNodes bk
 
 // ----------upgrade--------------------
 
+// NormalizeVersion 将版本号归一化为 vX.Y.Z 格式，去除前导零
+func NormalizeVersion(version string) (string, error) {
+	// 移除可能的 "v" 前缀并转换为小写
+	clean := strings.TrimPrefix(strings.ToLower(version), "v")
+
+	// 使用正则表达式提取数字部分
+	re := regexp.MustCompile(`(\d+)\.?(\d*)\.?(\d*)`)
+	matches := re.FindStringSubmatch(clean)
+
+	if len(matches) < DefaultRightVersionFields {
+		return "", fmt.Errorf("invalid version format: %s", version)
+	}
+
+	parts := make([]string, DefaultRightVersionFields-1)
+	for i := 1; i < DefaultRightVersionFields; i++ {
+		part := matches[i]
+		if part == "" {
+			part = "0"
+		}
+
+		num, err := strconv.Atoi(part)
+		if err != nil {
+			return "", fmt.Errorf("invalid number in version: %s", part)
+		}
+		parts[i-1] = strconv.Itoa(num)
+	}
+
+	return "v" + strings.Join(parts, "."), nil
+}
+
 // GetNeedUpgradeNodes 获取需要升级的节点
 func GetNeedUpgradeNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes) {
 	newConfig := bkeCluster.Spec.ClusterConfig
 
-	if bkeCluster.Status.KubernetesVersion == "" {
+	if bkeCluster.Status.OpenFuyaoVersion == "" {
 		return nil
 	}
 
-	oldv, err := version.ParseMajorMinorPatch(bkeCluster.Status.KubernetesVersion)
+	oldVersion, err := NormalizeVersion(bkeCluster.Status.OpenFuyaoVersion)
 	if err != nil {
 		return nil
 	}
-	newv, err := version.ParseMajorMinorPatch(newConfig.Cluster.KubernetesVersion)
+	oldv, err := version.ParseMajorMinorPatch(oldVersion)
 	if err != nil {
 		return nil
 	}
+
+	newVersion, err := NormalizeVersion(newConfig.Cluster.OpenFuyaoVersion)
+	if err != nil {
+		return nil
+	}
+	newv, err := version.ParseMajorMinorPatch(newVersion)
+	if err != nil {
+		return nil
+	}
+
 	// step 2 compare cluster version upgrade
 	switch version.Compare(newv, oldv) {
 	case -1:
