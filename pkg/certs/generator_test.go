@@ -132,9 +132,7 @@ func TestHasAnyConfig(t *testing.T) {
 
 // TestCanApplyConfig tests the canApplyConfig function with various states
 func TestCanApplyConfig(t *testing.T) {
-	scheme := runtime.NewScheme()
-	_ = bkev1beta1.AddToScheme(scheme)
-	fakeClient := fake.NewClientBuilder().WithScheme(scheme).Build()
+	generator := createTestGenerator()
 
 	tests := []struct {
 		name     string
@@ -170,7 +168,6 @@ func TestCanApplyConfig(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			generator := NewKubernetesCertGenerator(context.TODO(), fakeClient, bkeCluster)
 			generator.bkeCerts = tt.bkeCerts
 			got := generator.canApplyConfig(tt.cfg)
 			if got != tt.want {
@@ -305,15 +302,28 @@ func TestGetExtraAltNames(t *testing.T) {
 
 // TestFillInCertificateContent tests the fillInCertificateContent function
 func TestFillInCertificateContent(t *testing.T) {
-	scheme := runtime.NewScheme()
-	_ = bkev1beta1.AddToScheme(scheme)
-	fakeClient := fake.NewClientBuilder().WithScheme(scheme).Build()
-
+	fakeClient := createFakeClientForTest()
 	testCertBytes := []byte("test-cert")
 	testKeyBytes := []byte("test-key")
 	certName := "test-cert"
+	tests := getFillInCertificateContentTestCases()
 
-	tests := []struct {
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			generator := NewKubernetesCertGenerator(context.TODO(), fakeClient, bkeCluster)
+			generator.fillInCertificateContent(testCertBytes, testKeyBytes, certName, tt.isCA)
+			verifyFillInCertificateContent(t, generator, certName, testCertBytes, tt.checkCA)
+		})
+	}
+}
+
+// getFillInCertificateContentTestCases returns test cases for fillInCertificateContent
+func getFillInCertificateContentTestCases() []struct {
+	name    string
+	isCA    bool
+	checkCA bool
+} {
+	return []struct {
 		name    string
 		isCA    bool
 		checkCA bool
@@ -329,37 +339,46 @@ func TestFillInCertificateContent(t *testing.T) {
 			checkCA: false,
 		},
 	}
+}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			generator := NewKubernetesCertGenerator(context.TODO(), fakeClient, bkeCluster)
-			generator.fillInCertificateContent(testCertBytes, testKeyBytes, certName, tt.isCA)
-
-			if tt.checkCA {
-				if generator.caCertificatesContent == nil {
-					t.Error("caCertificatesContent should not be nil")
-				}
-				if data, ok := generator.caCertificatesContent[certName]; !ok {
-					t.Error("CA certificate should be in caCertificatesContent")
-				} else {
-					if string(data[TLSCrtDataName]) != string(testCertBytes) {
-						t.Errorf("certificate data mismatch")
-					}
-				}
-			} else {
-				if generator.certificatesContent == nil {
-					t.Error("certificatesContent should not be nil")
-				}
-				if data, ok := generator.certificatesContent[certName]; !ok {
-					t.Error("certificate should be in certificatesContent")
-				} else {
-					if string(data[TLSCrtDataName]) != string(testCertBytes) {
-						t.Errorf("certificate data mismatch")
-					}
-				}
-			}
-		})
+// verifyFillInCertificateContent verifies the certificate content was filled correctly
+func verifyFillInCertificateContent(t *testing.T, generator *BKEKubernetesCertGenerator, certName string, testCertBytes []byte, checkCA bool) {
+	if checkCA {
+		verifyCACertificateContent(t, generator, certName, testCertBytes)
+	} else {
+		verifyNonCACertificateContent(t, generator, certName, testCertBytes)
 	}
+}
+
+// verifyCACertificateContent verifies CA certificate content
+func verifyCACertificateContent(t *testing.T, generator *BKEKubernetesCertGenerator, certName string, testCertBytes []byte) {
+	if generator.caCertificatesContent == nil {
+		t.Error("caCertificatesContent should not be nil")
+	}
+	if data, ok := generator.caCertificatesContent[certName]; !ok {
+		t.Error("CA certificate should be in caCertificatesContent")
+	} else if string(data[TLSCrtDataName]) != string(testCertBytes) {
+		t.Errorf("certificate data mismatch")
+	}
+}
+
+// verifyNonCACertificateContent verifies non-CA certificate content
+func verifyNonCACertificateContent(t *testing.T, generator *BKEKubernetesCertGenerator, certName string, testCertBytes []byte) {
+	if generator.certificatesContent == nil {
+		t.Error("certificatesContent should not be nil")
+	}
+	if data, ok := generator.certificatesContent[certName]; !ok {
+		t.Error("certificate should be in certificatesContent")
+	} else if string(data[TLSCrtDataName]) != string(testCertBytes) {
+		t.Errorf("certificate data mismatch")
+	}
+}
+
+// createFakeClientForTest creates a fake client for testing
+func createFakeClientForTest() client.Client {
+	scheme := runtime.NewScheme()
+	_ = bkev1beta1.AddToScheme(scheme)
+	return fake.NewClientBuilder().WithScheme(scheme).Build()
 }
 
 // TestValidateGlobalCASecret tests the validateGlobalCASecret function
@@ -421,11 +440,8 @@ func TestValidateGlobalCASecret(t *testing.T) {
 
 // TestApplyAltNamesToCert tests the applyAltNamesToCert function
 func TestApplyAltNamesToCert(t *testing.T) {
-	scheme := runtime.NewScheme()
-	_ = bkev1beta1.AddToScheme(scheme)
-	fakeClient := fake.NewClientBuilder().WithScheme(scheme).Build()
-	generator := NewKubernetesCertGenerator(context.TODO(), fakeClient, bkeCluster)
 
+	generator := createTestGenerator()
 	cert := pkiutil.BKECertAPIServer()
 	altNames := &certutil.AltNames{
 		DNSNames: []string{"test.example.com"},
@@ -501,10 +517,8 @@ func equalStringSlices(a, b []string) bool {
 
 // TestConfigKubeConfig tests the ConfigKubeConfig function
 func TestConfigKubeConfig(t *testing.T) {
-	scheme := runtime.NewScheme()
-	_ = bkev1beta1.AddToScheme(scheme)
-	fakeClient := fake.NewClientBuilder().WithScheme(scheme).Build()
 
+	generator := createTestGenerator()
 	tests := []struct {
 		name           string
 		endpoint       string
@@ -524,7 +538,6 @@ func TestConfigKubeConfig(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			generator := NewKubernetesCertGenerator(context.TODO(), fakeClient, bkeCluster)
 			generator.ConfigKubeConfig(tt.endpoint)
 			if generator.kubeConfigEndpoint != tt.expectedResult {
 				t.Errorf("kubeConfigEndpoint = %v, want %v", generator.kubeConfigEndpoint, tt.expectedResult)
@@ -538,10 +551,7 @@ func TestConfigKubeConfig(t *testing.T) {
 
 // TestSetCertsCAName tests the SetCertsCAName function
 func TestSetCertsCAName(t *testing.T) {
-	scheme := runtime.NewScheme()
-	_ = bkev1beta1.AddToScheme(scheme)
-	fakeClient := fake.NewClientBuilder().WithScheme(scheme).Build()
-
+	generator := createTestGenerator()
 	tests := []struct {
 		name           string
 		isUserCustomCA bool
@@ -576,7 +586,6 @@ func TestSetCertsCAName(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			generator := NewKubernetesCertGenerator(context.TODO(), fakeClient, bkeCluster)
 			generator.bkeCerts = tt.bkeCerts
 			generator.isUserCustomCA = tt.isUserCustomCA
 			generator.SetCertsCAName()
@@ -593,39 +602,29 @@ func TestSetCertsCAName(t *testing.T) {
 
 // TestIsHACluster tests the IsHACluster function
 func TestIsHACluster(t *testing.T) {
-	clusterWithHAEndpoint := &bkev1beta1.BKECluster{
-		Spec: confv1beta1.BKEClusterSpec{
-			ControlPlaneEndpoint: confv1beta1.APIEndpoint{
-				Host: testHADomain,
-				Port: testEndpointPort,
-			},
-			ClusterConfig: &confv1beta1.BKEConfig{
-				Nodes: []confv1beta1.Node{
-					{IP: testIPAddress1},
-				},
-			},
-		},
-	}
+	tests := getIsHAClusterTestCases()
 
-	clusterWithNodeIP := &bkev1beta1.BKECluster{
-		Spec: confv1beta1.BKEClusterSpec{
-			ControlPlaneEndpoint: confv1beta1.APIEndpoint{
-				Host: testIPAddress1,
-				Port: testEndpointPort,
-			},
-			ClusterConfig: &confv1beta1.BKEConfig{
-				Nodes: []confv1beta1.Node{
-					{IP: testIPAddress1},
-				},
-			},
-		},
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := IsHACluster(tt.bkeCluster)
+			if got != tt.want {
+				t.Errorf("IsHACluster() = %v, want %v", got, tt.want)
+			}
+		})
 	}
+}
 
-	clusterWithoutEndpoint := &bkev1beta1.BKECluster{
-		Spec: confv1beta1.BKEClusterSpec{},
-	}
+// getIsHAClusterTestCases returns test cases for IsHACluster
+func getIsHAClusterTestCases() []struct {
+	name       string
+	bkeCluster *bkev1beta1.BKECluster
+	want       bool
+} {
+	clusterWithHAEndpoint := createClusterWithHAEndpoint()
+	clusterWithNodeIP := createClusterWithNodeIP()
+	clusterWithoutEndpoint := createClusterWithoutEndpoint()
 
-	tests := []struct {
+	return []struct {
 		name       string
 		bkeCluster *bkev1beta1.BKECluster
 		want       bool
@@ -646,31 +645,75 @@ func TestIsHACluster(t *testing.T) {
 			want:       false,
 		},
 	}
+}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := IsHACluster(tt.bkeCluster)
-			if got != tt.want {
-				t.Errorf("IsHACluster() = %v, want %v", got, tt.want)
-			}
-		})
+// createClusterWithHAEndpoint creates a cluster with HA endpoint
+func createClusterWithHAEndpoint() *bkev1beta1.BKECluster {
+	return &bkev1beta1.BKECluster{
+		Spec: confv1beta1.BKEClusterSpec{
+			ControlPlaneEndpoint: confv1beta1.APIEndpoint{
+				Host: testHADomain,
+				Port: testEndpointPort,
+			},
+			ClusterConfig: &confv1beta1.BKEConfig{
+				Nodes: []confv1beta1.Node{
+					{IP: testIPAddress1},
+				},
+			},
+		},
+	}
+}
+
+// createClusterWithNodeIP creates a cluster with node IP endpoint
+func createClusterWithNodeIP() *bkev1beta1.BKECluster {
+	return &bkev1beta1.BKECluster{
+		Spec: confv1beta1.BKEClusterSpec{
+			ControlPlaneEndpoint: confv1beta1.APIEndpoint{
+				Host: testIPAddress1,
+				Port: testEndpointPort,
+			},
+			ClusterConfig: &confv1beta1.BKEConfig{
+				Nodes: []confv1beta1.Node{
+					{IP: testIPAddress1},
+				},
+			},
+		},
+	}
+}
+
+// createClusterWithoutEndpoint creates a cluster without endpoint
+func createClusterWithoutEndpoint() *bkev1beta1.BKECluster {
+	return &bkev1beta1.BKECluster{
+		Spec: confv1beta1.BKEClusterSpec{},
 	}
 }
 
 // TestTryLoadGlobalCAFromSecret tests the tryLoadGlobalCAFromSecret function
 func TestTryLoadGlobalCAFromSecret(t *testing.T) {
-	scheme := runtime.NewScheme()
-	_ = bkev1beta1.AddToScheme(scheme)
-	_ = corev1.AddToScheme(scheme)
-	fakeClient := fake.NewClientBuilder().WithScheme(scheme).Build()
-	generator := NewKubernetesCertGenerator(context.TODO(), fakeClient, bkeCluster)
+	scheme := createSchemeWithCoreV1ForTest()
+	generator := createTestGenerator()
+	tests := getTryLoadGlobalCATestCases(scheme)
 
-	validCertBytes, validKeyBytes := createValidTestCertAndKey()
-	validSecret := createSecretWithData(validCertBytes, validKeyBytes)
-	validSecret.Namespace = GlobalCANamespace
-	validSecret.Name = GlobalCASecretName
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			generator.client = tt.clientSetup()
+			data, found, err := generator.tryLoadGlobalCAFromSecret()
+			verifyTryLoadGlobalCAResult(t, data, found, err, tt.expectFound, tt.expectError)
+		})
+	}
+}
 
-	tests := []struct {
+// getTryLoadGlobalCATestCases returns test cases for tryLoadGlobalCAFromSecret
+func getTryLoadGlobalCATestCases(scheme *runtime.Scheme) []struct {
+	name        string
+	clientSetup func() client.Client
+	expectFound bool
+	expectError bool
+} {
+	validSecret := createValidGlobalCASecret()
+	invalidSecret := createInvalidGlobalCASecret()
+
+	return []struct {
 		name        string
 		clientSetup func() client.Client
 		expectFound bool
@@ -693,38 +736,61 @@ func TestTryLoadGlobalCAFromSecret(t *testing.T) {
 		{
 			name: "invalid secret data",
 			clientSetup: func() client.Client {
-				invalidSecret := &corev1.Secret{
-					ObjectMeta: metav1.ObjectMeta{
-						Namespace: GlobalCANamespace,
-						Name:      GlobalCASecretName,
-					},
-					Data: nil,
-				}
 				return fake.NewClientBuilder().WithScheme(scheme).WithObjects(invalidSecret).Build()
 			},
 			expectFound: false,
 			expectError: false,
 		},
 	}
+}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			generator.client = tt.clientSetup()
-			data, found, err := generator.tryLoadGlobalCAFromSecret()
+// createValidGlobalCASecret creates a valid global CA secret
+func createValidGlobalCASecret() *corev1.Secret {
+	validCertBytes, validKeyBytes := createValidTestCertAndKey()
+	secret := createSecretWithData(validCertBytes, validKeyBytes)
+	secret.Namespace = GlobalCANamespace
+	secret.Name = GlobalCASecretName
+	return secret
+}
 
-			if tt.expectError && err == nil {
-				t.Errorf("tryLoadGlobalCAFromSecret() expected error but got nil")
-			}
-			if !tt.expectError && err != nil {
-				t.Errorf("tryLoadGlobalCAFromSecret() unexpected error = %v", err)
-			}
-			if found != tt.expectFound {
-				t.Errorf("tryLoadGlobalCAFromSecret() found = %v, want %v", found, tt.expectFound)
-			}
-			if tt.expectFound && data == nil {
-				t.Error("tryLoadGlobalCAFromSecret() should return data when found")
-			}
-		})
+// createInvalidGlobalCASecret creates an invalid global CA secret
+func createInvalidGlobalCASecret() *corev1.Secret {
+	return &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace: GlobalCANamespace,
+			Name:      GlobalCASecretName,
+		},
+		Data: nil,
+	}
+}
+
+// createGeneratorForGlobalCATest creates a generator for global CA tests
+func createGeneratorForGlobalCATest(scheme *runtime.Scheme) *BKEKubernetesCertGenerator {
+	fakeClient := fake.NewClientBuilder().WithScheme(scheme).Build()
+	return NewKubernetesCertGenerator(context.TODO(), fakeClient, bkeCluster)
+}
+
+// createSchemeWithCoreV1ForTest creates a scheme with CoreV1 for testing
+func createSchemeWithCoreV1ForTest() *runtime.Scheme {
+	scheme := runtime.NewScheme()
+	_ = bkev1beta1.AddToScheme(scheme)
+	_ = corev1.AddToScheme(scheme)
+	return scheme
+}
+
+// verifyTryLoadGlobalCAResult verifies the result of tryLoadGlobalCAFromSecret
+func verifyTryLoadGlobalCAResult(t *testing.T, data map[string][]byte, found bool, err error, expectFound, expectError bool) {
+	if expectError && err == nil {
+		t.Errorf("tryLoadGlobalCAFromSecret() expected error but got nil")
+	}
+	if !expectError && err != nil {
+		t.Errorf("tryLoadGlobalCAFromSecret() unexpected error = %v", err)
+	}
+	if found != expectFound {
+		t.Errorf("tryLoadGlobalCAFromSecret() found = %v, want %v", found, expectFound)
+	}
+	if expectFound && data == nil {
+		t.Error("tryLoadGlobalCAFromSecret() should return data when found")
 	}
 }
 
