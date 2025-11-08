@@ -161,8 +161,8 @@ func (k *KubeadmPlugin) initControlPlane() error {
 	}
 	// step 5 create secret for Global CA
 	if k.isManager {
-		if err := k.creatSecretForGlobalCA(); err != nil {
-			log.Warnf("No global CA need to load in secret: %v", err)
+		if err := k.uploadUserCustomConfigAndGlobalCA(); err != nil {
+			log.Warnf("No global CA or Config need to upload to current cluster: %v", err)
 		}
 	}
 
@@ -189,8 +189,8 @@ func (k *KubeadmPlugin) joinControlPlane() error {
 	}
 	// step 4 create secret for Global CA
 	if k.isManager {
-		if err := k.creatSecretForGlobalCA(); err != nil {
-			log.Warnf("No global CA need to load in secret: %v", err)
+		if err := k.uploadUserCustomConfigAndGlobalCA(); err != nil {
+			log.Warnf("No global CA or Config need to upload to current cluster: %v", err)
 		}
 	}
 	return nil

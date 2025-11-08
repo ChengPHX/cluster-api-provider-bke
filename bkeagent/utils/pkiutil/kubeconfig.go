@@ -10,6 +10,9 @@ import (
 
 	"k8s.io/client-go/tools/clientcmd"
 	"k8s.io/client-go/tools/clientcmd/api"
+
+	"gopkg.openfuyao.cn/bkeagent/utils"
+	"gopkg.openfuyao.cn/bkeagent/utils/log"
 )
 
 type KubeConfigGenerater struct {
@@ -20,6 +23,12 @@ type KubeConfigGenerater struct {
 	fileName    string
 	pkiPath     string
 	BKECertSpec *BKECert
+}
+
+type clientCertAndKeyResult struct {
+	Cert            *x509.Certificate
+	Key             *rsa.PrivateKey
+	LoadedFromLocal bool
 }
 
 func NewKubeConfigGenerater(pkiPath, clusterName, fileName, serverPort, hostIP string) *KubeConfigGenerater {
@@ -63,30 +72,33 @@ func (k *KubeConfigGenerater) Generate() error {
 	if err != nil {
 		return err
 	}
-	clientCert, clientKey, err := NewCertAndKey(k.BKECertSpec, caCert, caKey)
+	// step 2.5 load or generate client cert and key
+	result, err := k.loadOrGenerateClientCertAndKey(caCert, caKey)
 	if err != nil {
 		return err
 	}
-	// write cert and key to file
-	adminCertByte := EncodeCertToPEM(clientCert)
-	adminKeyByte := EncodeKeyToPEM(clientKey)
 
-	// todo this admin.pem and admin-key.pem used for java delvopment
-	certPath := "/etc/kubernetes/pki/admin.pem"
-	keyPath := "/etc/kubernetes/pki/admin-key.pem"
+	// generate pem format cert and key files only if not loaded from local .crt/.key files
+	// used for java development, each kubeconfig has its own cert and key files
+	if !result.LoadedFromLocal {
+		clientCertByte := EncodeCertToPEM(result.Cert)
+		clientKeyByte := EncodeKeyToPEM(result.Key)
+		certPath := filepath.Join(pemDir, fmt.Sprintf("%s.pem", k.BKECertSpec.BaseName))
+		keyPath := filepath.Join(pemDir, fmt.Sprintf("%s-key.pem", k.BKECertSpec.BaseName))
 
-	if err = os.MkdirAll(filepath.Dir(pathForCert(k.BKECertSpec)), 0755); err != nil {
-		return err
-	}
-	if err = os.WriteFile(certPath, adminCertByte, 0644); err != nil {
-		return err
-	}
-	if err = os.WriteFile(keyPath, adminKeyByte, 0644); err != nil {
-		return err
+		if err = os.MkdirAll(pemDir, DirDefaultPermission); err != nil {
+			return err
+		}
+		if err = os.WriteFile(certPath, clientCertByte, FileDefaultPermission); err != nil {
+			return err
+		}
+		if err = os.WriteFile(keyPath, clientKeyByte, FileDefaultPermission); err != nil {
+			return err
+		}
 	}
 
 	// step 3 generate kubeconfig
-	cfg := k.newKubeConfigCfg(caCert, clientCert, clientKey)
+	cfg := k.newKubeConfigCfg(caCert, result.Cert, result.Key)
 	return clientcmd.WriteToFile(cfg, pathForKubeConfig(k.BKECertSpec))
 }
 
@@ -185,4 +197,54 @@ func pathForKubeConfig(certSpec *BKECert) string {
 		certSpec.PkiPath = GetDefaultPkiPath()
 	}
 	return filepath.Join(certSpec.PkiPath, certSpec.BaseName+".conf")
+}
+
+// loadOrGenerateClientCertAndKey attempts to load client certificate and key from local .crt and .key files.
+// If the files don't exist, it generates new certificate and key using the CA.
+// Returns: result containing cert, key, and loadedFromLocal flag, error
+func (k *KubeConfigGenerater) loadOrGenerateClientCertAndKey(caCert *x509.Certificate, caKey *rsa.PrivateKey) (*clientCertAndKeyResult, error) {
+	certSpec := k.BKECertSpec
+	certPath := pathForCert(certSpec)
+	keyPath := pathForKey(certSpec)
+	log.Infof("kubeconfig cert path = %s, cert is exist %v, key path = %s, key is exist %v", certPath, utils.Exists(certPath), keyPath, utils.Exists(certPath))
+	if utils.Exists(certPath) && utils.Exists(keyPath) {
+		certPemBlock, err := os.ReadFile(certPath)
+		if err != nil {
+			log.Infof("failed to read cert file %q: %v", certPath, err)
+			return nil, fmt.Errorf("failed to read cert file: %w", err)
+		}
+		certs, err := ParseCertsPEM(certPemBlock)
+		if err != nil {
+			log.Infof("failed to parse cert from file %q: %v", certPath, err)
+			return nil, fmt.Errorf("failed to parse cert: %w", err)
+		}
+		keyPemBlock, err := os.ReadFile(keyPath)
+		if err != nil {
+			log.Infof("failed to read key file %q: %v", keyPath, err)
+			return nil, fmt.Errorf("failed to read key file: %w", err)
+		}
+		key, err := ParsePrivateKeyPEM(keyPemBlock)
+		if err != nil {
+			log.Infof("failed to parse key from file %q: %v", keyPath, err)
+			return nil, fmt.Errorf("failed to parse key: %w", err)
+		}
+		log.Infof("loaded client cert and key from local files for %q", certSpec.Name)
+		return &clientCertAndKeyResult{
+			Cert:            certs[0],
+			Key:             key,
+			LoadedFromLocal: true,
+		}, nil
+	}
+
+	clientCert, clientKey, err := NewCertAndKey(certSpec, caCert, caKey)
+	if err != nil {
+		log.Infof("failed to generate new cert and key for %q: %v", certSpec.Name, err)
+		return nil, err
+	}
+	log.Infof("generated and saved new client cert and key for %q", certSpec.Name)
+	return &clientCertAndKeyResult{
+		Cert:            clientCert,
+		Key:             clientKey,
+		LoadedFromLocal: false,
+	}, nil
 }

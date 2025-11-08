@@ -9,15 +9,22 @@ import (
 	"fmt"
 	"math"
 	"math/big"
+	"net"
 	"os"
 	"path/filepath"
 	"time"
 
 	"github.com/pkg/errors"
+	bkev1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
+	certutil "k8s.io/client-go/util/cert"
 
 	"gopkg.openfuyao.cn/bkeagent/utils"
 	"gopkg.openfuyao.cn/bkeagent/utils/log"
+	netutil "gopkg.openfuyao.cn/bkeagent/utils/net"
 )
+
+const oneMonthHour = 24 * 30
 
 // GenerateCACert  generate CA certificates and save to file
 // crt and key will be saved to pkiPath/ca.crt and pkiPath/ca.key
@@ -124,20 +131,32 @@ func newSignedCert(certSpec *BKECert, key *rsa.PrivateKey, caCert *x509.Certific
 		keyUsage |= x509.KeyUsageCRLSign
 	}
 
+	var notBefore, notAfter time.Time
+	if certSpec.Config.Validity != 0 {
+		// 如果 Validity 不为空，使用 Validity 来设置证书有效期
+		now := time.Now().UTC()
+		notBefore = now.Add(-time.Hour * oneMonthHour)
+		notAfter = now.Add(certSpec.Config.Validity)
+	} else {
+		// 如果 Validity 为空，使用原来的逻辑（CA证书的有效期）
+		notBefore = caCert.NotBefore
+		notAfter = caCert.NotAfter
+	}
+
 	certTmpl := x509.Certificate{
 		Subject: pkix.Name{
 			CommonName:         certSpec.Config.CommonName,
 			Organization:       certSpec.Config.Organization,
-			Country:            caCert.Subject.Country,
-			Province:           caCert.Subject.Province,
-			Locality:           caCert.Subject.Locality,
-			OrganizationalUnit: caCert.Subject.OrganizationalUnit,
+			Country:            certSpec.Config.Country,
+			Province:           certSpec.Config.Province,
+			Locality:           certSpec.Config.Locality,
+			OrganizationalUnit: certSpec.Config.OrganizationalUnit,
 		},
 		DNSNames:              certSpec.Config.AltNames.DNSNames,
 		IPAddresses:           certSpec.Config.AltNames.IPs,
 		SerialNumber:          serial,
-		NotBefore:             caCert.NotBefore,
-		NotAfter:              caCert.NotAfter,
+		NotBefore:             notBefore,
+		NotAfter:              notAfter,
 		KeyUsage:              keyUsage,
 		ExtKeyUsage:           certSpec.Config.Usages,
 		BasicConstraintsValid: true,
@@ -457,4 +476,25 @@ func CertExists(cert *BKECert) error {
 	}
 
 	return nil
+}
+
+// getMasterNodeAltNames returns the AltNames object for controller-manager and scheduler certificates
+// It includes all master node IPs, similar to GetAPIServerCertAltNamesFromBkeConfig but without service IPs
+func GetMasterNodeAltNames(bkeConfig *bkev1beta1.BKEConfig) (*certutil.AltNames, error) {
+	if bkeConfig == nil {
+		return nil, errors.New("bkeConfig is nil")
+	}
+	altNames := &certutil.AltNames{}
+
+	// append all the master node IPs to altnames.IPs
+	nodes := bkenode.Nodes(bkeConfig.Nodes)
+	for _, node := range nodes.Master() {
+		altNames.IPs = append(altNames.IPs, net.ParseIP(node.IP))
+		altNames.DNSNames = append(altNames.DNSNames, node.Hostname)
+	}
+
+	// remove repeat ips in altnames.IPs
+	altNames.IPs = netutil.RemoveRepIP(altNames.IPs)
+	altNames.DNSNames = netutil.RemoveRepDomain(altNames.DNSNames)
+	return altNames, nil
 }
