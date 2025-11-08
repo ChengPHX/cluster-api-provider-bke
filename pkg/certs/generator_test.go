@@ -832,41 +832,63 @@ func verifyTryLoadGlobalCAData(t *testing.T, data map[string][]byte, expectFound
 func TestCreateGlobalCASecret(t *testing.T) {
 	scheme := createSchemeWithCoreV1()
 	testData := createTestGlobalCAData()
-
-	tests := []struct {
-		name          string
-		bkeCluster    *bkev1beta1.BKECluster
-		clientSetup   func() client.Client
-		expectError   bool
-		expectErrType string
-	}{
-		{
-			name:       "successful create with bkeCluster",
-			bkeCluster: bkeCluster,
-			clientSetup: func() client.Client {
-				return fake.NewClientBuilder().WithScheme(scheme).Build()
-			},
-			expectError: false,
-		},
-		{
-			name:       "already exists error",
-			bkeCluster: bkeCluster,
-			clientSetup: func() client.Client {
-				return &alreadyExistsClient{Client: fake.NewClientBuilder().WithScheme(scheme).Build()}
-			},
-			expectError:   true,
-			expectErrType: "already exists",
-		},
-	}
+	tests := getCreateGlobalCASecretTestCases(scheme)
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			fakeClient := tt.clientSetup()
-			generator := NewKubernetesCertGenerator(context.TODO(), fakeClient, tt.bkeCluster)
-			err := generator.createGlobalCASecret(testData)
-			verifyCreateGlobalCASecretError(t, err, tt.expectError, tt.expectErrType)
+			runCreateGlobalCASecretTest(t, tt, testData)
 		})
 	}
+}
+
+// getCreateGlobalCASecretTestCases returns test cases for createGlobalCASecret
+func getCreateGlobalCASecretTestCases(scheme *runtime.Scheme) []createGlobalCASecretTestCase {
+	return []createGlobalCASecretTestCase{
+		createSuccessfulCreateTestCase(scheme),
+		createAlreadyExistsTestCase(scheme),
+	}
+}
+
+// createGlobalCASecretTestCase represents a test case for createGlobalCASecret
+type createGlobalCASecretTestCase struct {
+	name          string
+	bkeCluster    *bkev1beta1.BKECluster
+	clientSetup   func() client.Client
+	expectError   bool
+	expectErrType string
+}
+
+// createSuccessfulCreateTestCase creates a test case for successful creation
+func createSuccessfulCreateTestCase(scheme *runtime.Scheme) createGlobalCASecretTestCase {
+	return createGlobalCASecretTestCase{
+		name:       "successful create with bkeCluster",
+		bkeCluster: bkeCluster,
+		clientSetup: func() client.Client {
+			return fake.NewClientBuilder().WithScheme(scheme).Build()
+		},
+		expectError: false,
+	}
+}
+
+// createAlreadyExistsTestCase creates a test case for already exists error
+func createAlreadyExistsTestCase(scheme *runtime.Scheme) createGlobalCASecretTestCase {
+	return createGlobalCASecretTestCase{
+		name:       "already exists error",
+		bkeCluster: bkeCluster,
+		clientSetup: func() client.Client {
+			return &alreadyExistsClient{Client: fake.NewClientBuilder().WithScheme(scheme).Build()}
+		},
+		expectError:   true,
+		expectErrType: "already exists",
+	}
+}
+
+// runCreateGlobalCASecretTest runs a single test case for createGlobalCASecret
+func runCreateGlobalCASecretTest(t *testing.T, tt createGlobalCASecretTestCase, testData map[string][]byte) {
+	fakeClient := tt.clientSetup()
+	generator := NewKubernetesCertGenerator(context.TODO(), fakeClient, tt.bkeCluster)
+	err := generator.createGlobalCASecret(testData)
+	verifyCreateGlobalCASecretError(t, err, tt.expectError, tt.expectErrType)
 }
 
 // TestLoadCaCertContent tests the loadCaCertContent function
