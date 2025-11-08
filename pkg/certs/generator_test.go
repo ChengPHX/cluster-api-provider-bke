@@ -649,32 +649,25 @@ func getIsHAClusterTestCases() []struct {
 
 // createClusterWithHAEndpoint creates a cluster with HA endpoint
 func createClusterWithHAEndpoint() *bkev1beta1.BKECluster {
-	return &bkev1beta1.BKECluster{
-		Spec: confv1beta1.BKEClusterSpec{
-			ControlPlaneEndpoint: confv1beta1.APIEndpoint{
-				Host: testHADomain,
-				Port: testEndpointPort,
-			},
-			ClusterConfig: &confv1beta1.BKEConfig{
-				Nodes: []confv1beta1.Node{
-					{IP: testIPAddress1},
-				},
-			},
-		},
-	}
+	return createClusterWithEndpointAndNodes(testHADomain, testIPAddress1)
 }
 
 // createClusterWithNodeIP creates a cluster with node IP endpoint
 func createClusterWithNodeIP() *bkev1beta1.BKECluster {
+	return createClusterWithEndpointAndNodes(testIPAddress1, testIPAddress1)
+}
+
+// createClusterWithEndpointAndNodes creates a cluster with endpoint and nodes
+func createClusterWithEndpointAndNodes(endpointHost, nodeIP string) *bkev1beta1.BKECluster {
 	return &bkev1beta1.BKECluster{
 		Spec: confv1beta1.BKEClusterSpec{
 			ControlPlaneEndpoint: confv1beta1.APIEndpoint{
-				Host: testIPAddress1,
+				Host: endpointHost,
 				Port: testEndpointPort,
 			},
 			ClusterConfig: &confv1beta1.BKEConfig{
 				Nodes: []confv1beta1.Node{
-					{IP: testIPAddress1},
+					{IP: nodeIP},
 				},
 			},
 		},
@@ -698,49 +691,69 @@ func TestTryLoadGlobalCAFromSecret(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			generator.client = tt.clientSetup()
 			data, found, err := generator.tryLoadGlobalCAFromSecret()
-			verifyTryLoadGlobalCAResult(t, data, found, err, tt.expectFound, tt.expectError)
+			result := tryLoadGlobalCAResult{
+				data:        data,
+				found:       found,
+				err:         err,
+				expectFound: tt.expectFound,
+				expectError: tt.expectError,
+			}
+			verifyTryLoadGlobalCAResult(t, result)
 		})
 	}
 }
 
 // getTryLoadGlobalCATestCases returns test cases for tryLoadGlobalCAFromSecret
-func getTryLoadGlobalCATestCases(scheme *runtime.Scheme) []struct {
+func getTryLoadGlobalCATestCases(scheme *runtime.Scheme) []tryLoadGlobalCATestCase {
+	validSecret := createValidGlobalCASecret()
+	invalidSecret := createInvalidGlobalCASecret()
+
+	return []tryLoadGlobalCATestCase{
+		createSecretNotFoundTestCase(scheme),
+		createValidSecretFoundTestCase(scheme, validSecret),
+		createInvalidSecretDataTestCase(scheme, invalidSecret),
+	}
+}
+
+// tryLoadGlobalCATestCase represents a test case for tryLoadGlobalCAFromSecret
+type tryLoadGlobalCATestCase struct {
 	name        string
 	clientSetup func() client.Client
 	expectFound bool
 	expectError bool
-} {
-	validSecret := createValidGlobalCASecret()
-	invalidSecret := createInvalidGlobalCASecret()
+}
 
-	return []struct {
-		name        string
-		clientSetup func() client.Client
-		expectFound bool
-		expectError bool
-	}{
-		{
-			name:        "secret not found",
-			clientSetup: func() client.Client { return fake.NewClientBuilder().WithScheme(scheme).Build() },
-			expectFound: false,
-			expectError: false,
+// createSecretNotFoundTestCase creates a test case for secret not found
+func createSecretNotFoundTestCase(scheme *runtime.Scheme) tryLoadGlobalCATestCase {
+	return tryLoadGlobalCATestCase{
+		name:        "secret not found",
+		clientSetup: func() client.Client { return fake.NewClientBuilder().WithScheme(scheme).Build() },
+		expectFound: false,
+		expectError: false,
+	}
+}
+
+// createValidSecretFoundTestCase creates a test case for valid secret found
+func createValidSecretFoundTestCase(scheme *runtime.Scheme, validSecret *corev1.Secret) tryLoadGlobalCATestCase {
+	return tryLoadGlobalCATestCase{
+		name: "valid secret found",
+		clientSetup: func() client.Client {
+			return fake.NewClientBuilder().WithScheme(scheme).WithObjects(validSecret).Build()
 		},
-		{
-			name: "valid secret found",
-			clientSetup: func() client.Client {
-				return fake.NewClientBuilder().WithScheme(scheme).WithObjects(validSecret).Build()
-			},
-			expectFound: true,
-			expectError: false,
+		expectFound: true,
+		expectError: false,
+	}
+}
+
+// createInvalidSecretDataTestCase creates a test case for invalid secret data
+func createInvalidSecretDataTestCase(scheme *runtime.Scheme, invalidSecret *corev1.Secret) tryLoadGlobalCATestCase {
+	return tryLoadGlobalCATestCase{
+		name: "invalid secret data",
+		clientSetup: func() client.Client {
+			return fake.NewClientBuilder().WithScheme(scheme).WithObjects(invalidSecret).Build()
 		},
-		{
-			name: "invalid secret data",
-			clientSetup: func() client.Client {
-				return fake.NewClientBuilder().WithScheme(scheme).WithObjects(invalidSecret).Build()
-			},
-			expectFound: false,
-			expectError: false,
-		},
+		expectFound: false,
+		expectError: false,
 	}
 }
 
@@ -772,23 +785,44 @@ func createGeneratorForGlobalCATest(scheme *runtime.Scheme) *BKEKubernetesCertGe
 
 // createSchemeWithCoreV1ForTest creates a scheme with CoreV1 for testing
 func createSchemeWithCoreV1ForTest() *runtime.Scheme {
-	scheme := runtime.NewScheme()
-	_ = bkev1beta1.AddToScheme(scheme)
-	_ = corev1.AddToScheme(scheme)
-	return scheme
+	return createSchemeWithCoreV1()
+}
+
+// tryLoadGlobalCAResult represents the result of tryLoadGlobalCAFromSecret
+type tryLoadGlobalCAResult struct {
+	data        map[string][]byte
+	found       bool
+	err         error
+	expectFound bool
+	expectError bool
 }
 
 // verifyTryLoadGlobalCAResult verifies the result of tryLoadGlobalCAFromSecret
-func verifyTryLoadGlobalCAResult(t *testing.T, data map[string][]byte, found bool, err error, expectFound, expectError bool) {
+func verifyTryLoadGlobalCAResult(t *testing.T, result tryLoadGlobalCAResult) {
+	verifyTryLoadGlobalCAError(t, result.err, result.expectError)
+	verifyTryLoadGlobalCAFound(t, result.found, result.expectFound)
+	verifyTryLoadGlobalCAData(t, result.data, result.expectFound)
+}
+
+// verifyTryLoadGlobalCAError verifies the error result
+func verifyTryLoadGlobalCAError(t *testing.T, err error, expectError bool) {
 	if expectError && err == nil {
 		t.Errorf("tryLoadGlobalCAFromSecret() expected error but got nil")
 	}
 	if !expectError && err != nil {
 		t.Errorf("tryLoadGlobalCAFromSecret() unexpected error = %v", err)
 	}
+}
+
+// verifyTryLoadGlobalCAFound verifies the found result
+func verifyTryLoadGlobalCAFound(t *testing.T, found, expectFound bool) {
 	if found != expectFound {
 		t.Errorf("tryLoadGlobalCAFromSecret() found = %v, want %v", found, expectFound)
 	}
+}
+
+// verifyTryLoadGlobalCAData verifies the data result
+func verifyTryLoadGlobalCAData(t *testing.T, data map[string][]byte, expectFound bool) {
 	if expectFound && data == nil {
 		t.Error("tryLoadGlobalCAFromSecret() should return data when found")
 	}
