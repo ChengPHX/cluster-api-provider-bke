@@ -21,12 +21,10 @@ import (
 )
 
 const (
-	testIPAddress1    = "192.168.1.1"
-	testIPAddress2    = "192.168.1.100"
-	testHADomain      = "ha.example.com"
-	testEndpointPort  = 6443
-	testEndpoint1     = testIPAddress1 + ":6443"
-	testEndpoint2     = testIPAddress2 + ":6443"
+	testIPAddress1   = "127.0.0.1"
+	testHADomain     = "ha.example.com"
+	testEndpointPort = 6443
+	testEndpoint1    = testIPAddress1 + ":6443"
 )
 
 var bkeCluster = &bkev1beta1.BKECluster{
@@ -267,7 +265,7 @@ func TestGetExtraAltNames(t *testing.T) {
 	clusterWithEndpoint := &bkev1beta1.BKECluster{
 		Spec: confv1beta1.BKEClusterSpec{
 			ControlPlaneEndpoint: confv1beta1.APIEndpoint{
-				Host: testIPAddress2,
+				Host: testIPAddress1,
 				Port: testEndpointPort,
 			},
 		},
@@ -285,7 +283,7 @@ func TestGetExtraAltNames(t *testing.T) {
 		{
 			name:       "cluster with valid endpoint",
 			bkeCluster: clusterWithEndpoint,
-			want:       []string{testIPAddress2},
+			want:       []string{testIPAddress1},
 		},
 		{
 			name:       "cluster without endpoint",
@@ -479,10 +477,10 @@ func createValidTestCertAndKey() ([]byte, []byte) {
 // createSecretWithData creates a secret with certificate and key data
 func createSecretWithData(certBytes, keyBytes []byte) *corev1.Secret {
 	data := make(map[string][]byte)
-	if certBytes != nil {
+	if len(certBytes) > 0 {
 		data[TLSCrtDataName] = certBytes
 	}
-	if keyBytes != nil {
+	if len(keyBytes) > 0 {
 		data[TLSKeyDataName] = keyBytes
 	}
 	return &corev1.Secret{Data: data}
