@@ -15,6 +15,7 @@ package certs
 import (
 	"context"
 	"crypto/x509"
+	"encoding/json"
 	"errors"
 	"testing"
 
@@ -736,4 +737,251 @@ type errorClient struct {
 // Get always returns an error for testing error paths
 func (c *errorClient) Get(ctx context.Context, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
 	return errors.New("simulated client error")
+}
+
+// TestBuildConfigMapData tests the buildConfigMapData function
+func TestBuildConfigMapData(t *testing.T) {
+	logger := zaptest.NewLogger(t)
+	defer logger.Sync()
+	ctx := context.Background()
+	loader := NewCertConfigLoader(ctx, nil, createTestBKECluster(), logger.Sugar())
+	tests := getBuildConfigMapDataTestCases()
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result := loader.buildConfigMapData(tt.configData)
+			verifyBuildConfigMapDataResult(t, result, tt.expectedKeys)
+		})
+	}
+}
+
+// getBuildConfigMapDataTestCases returns test cases for buildConfigMapData
+func getBuildConfigMapDataTestCases() []buildConfigMapDataTestCase {
+	return []buildConfigMapDataTestCase{
+		createAllKeysAvailableTestCase(),
+		createPartialKeysAvailableTestCase(),
+		createNoKeysAvailableTestCase(),
+		createNilConfigDataTestCase(),
+	}
+}
+
+// buildConfigMapDataTestCase represents a test case for buildConfigMapData
+type buildConfigMapDataTestCase struct {
+	name         string
+	configData   *CertConfigData
+	expectedKeys []string
+}
+
+// createAllKeysAvailableTestCase creates a test case with all keys available
+func createAllKeysAvailableTestCase() buildConfigMapDataTestCase {
+	configData := createConfigDataWithAllKeys()
+	expectedKeys := getAllConfigKeys()
+	return buildConfigMapDataTestCase{
+		name:         "all keys available",
+		configData:   configData,
+		expectedKeys: expectedKeys,
+	}
+}
+
+// createPartialKeysAvailableTestCase creates a test case with partial keys available
+func createPartialKeysAvailableTestCase() buildConfigMapDataTestCase {
+	configData := createConfigDataWithPartialKeys()
+	expectedKeys := []string{ConfigKeyClusterCAPolicy, ConfigKeySignPolicy}
+	return buildConfigMapDataTestCase{
+		name:         "partial keys available",
+		configData:   configData,
+		expectedKeys: expectedKeys,
+	}
+}
+
+// createNoKeysAvailableTestCase creates a test case with no keys available
+func createNoKeysAvailableTestCase() buildConfigMapDataTestCase {
+	configData := createConfigDataWithNoKeys()
+	return buildConfigMapDataTestCase{
+		name:         "no keys available",
+		configData:   configData,
+		expectedKeys: []string{},
+	}
+}
+
+// createNilConfigDataTestCase creates a test case with nil config data
+func createNilConfigDataTestCase() buildConfigMapDataTestCase {
+	return buildConfigMapDataTestCase{
+		name:         "nil config data",
+		configData:   &CertConfigData{AvailableKeys: nil},
+		expectedKeys: []string{},
+	}
+}
+
+// createConfigDataWithAllKeys creates a CertConfigData with all keys available
+func createConfigDataWithAllKeys() *CertConfigData {
+	configData := createBaseConfigData()
+	markAllKeysAsAvailable(configData)
+	return configData
+}
+
+// createConfigDataWithPartialKeys creates a CertConfigData with partial keys available
+func createConfigDataWithPartialKeys() *CertConfigData {
+	configData := createBaseConfigData()
+	configData.AvailableKeys[ConfigKeyClusterCAPolicy] = true
+	configData.AvailableKeys[ConfigKeySignPolicy] = true
+	return configData
+}
+
+// createConfigDataWithNoKeys creates a CertConfigData with no keys available
+func createConfigDataWithNoKeys() *CertConfigData {
+	configData := createBaseConfigData()
+	markAllKeysAsUnavailable(configData)
+	return configData
+}
+
+// createBaseConfigData creates a base CertConfigData with sample data
+func createBaseConfigData() *CertConfigData {
+	return &CertConfigData{
+		ClusterCAPolicy: createTestCertPolicy(),
+		ClusterCACSR:    createTestCertCSR(),
+		SignPolicy:      createTestCertPolicy(),
+		APIServerCSR:    createTestCertCSR(),
+		AvailableKeys:   make(map[string]bool),
+	}
+}
+
+// createTestCertPolicy creates a test CertPolicy
+func createTestCertPolicy() CertPolicy {
+	policy := CertPolicy{}
+	policy.Signing.Default.Usages = []string{"digital signature"}
+	policy.Signing.Default.Expiry = "8760h"
+	return policy
+}
+
+// createTestCertCSR creates a test CertCSR
+func createTestCertCSR() CertCSR {
+
+	return CertCSR{
+		CN: "test-cn",
+		Key: struct {
+			Algo string `json:"algo"`
+			Size int    `json:"size"`
+		}{
+			Algo: "rsa",
+			Size: 2048,
+		},
+	}
+}
+
+// markAllKeysAsAvailable marks all config keys as available
+func markAllKeysAsAvailable(configData *CertConfigData) {
+	allKeys := getAllConfigKeys()
+	for _, key := range allKeys {
+		configData.AvailableKeys[key] = true
+	}
+}
+
+// markAllKeysAsUnavailable marks all config keys as unavailable
+func markAllKeysAsUnavailable(configData *CertConfigData) {
+	allKeys := getAllConfigKeys()
+	for _, key := range allKeys {
+		configData.AvailableKeys[key] = false
+	}
+}
+
+// getAllConfigKeys returns all configuration keys
+func getAllConfigKeys() []string {
+	return []string{
+		ConfigKeyClusterCAPolicy,
+		ConfigKeyClusterCACSR,
+		ConfigKeySignPolicy,
+		ConfigKeyAPIServerCSR,
+		ConfigKeyAPIServerEtcdClientCSR,
+		ConfigKeyFrontProxyClientCSR,
+		ConfigKeyAPIServerKubeletClientCSR,
+		ConfigKeyFrontProxyCACSR,
+		ConfigKeyEtcdCACSR,
+		ConfigKeyEtcdServerCSR,
+		ConfigKeyEtcdHealthcheckClientCSR,
+		ConfigKeyEtcdPeerCSR,
+		ConfigKeyAdminKubeConfigCSR,
+		ConfigKeyKubeletKubeConfigCSR,
+		ConfigKeyControllerManagerCSR,
+		ConfigKeySchedulerCSR,
+	}
+}
+
+// verifyBuildConfigMapDataResult verifies the result of buildConfigMapData
+func verifyBuildConfigMapDataResult(t *testing.T, result map[string]string, expectedKeys []string) {
+	if len(expectedKeys) == 0 {
+		assert.Empty(t, result, "result should be empty when no keys are available")
+		return
+	}
+	assert.Equal(t, len(expectedKeys), len(result), "result should contain expected number of keys")
+	for _, key := range expectedKeys {
+		value, exists := result[key]
+		assert.True(t, exists, "key %s should exist in result", key)
+		assert.NotEmpty(t, value, "value for key %s should not be empty", key)
+		assertValidJSON(t, value, "value for key %s should be valid JSON", key)
+	}
+}
+
+// assertValidJSON checks if a string is valid JSON
+func assertValidJSON(t *testing.T, jsonStr string, msgAndArgs ...interface{}) {
+	var jsonObj interface{}
+	err := json.Unmarshal([]byte(jsonStr), &jsonObj)
+	assert.NoError(t, err, msgAndArgs...)
+}
+
+// TestLocalFileMappings tests the localFileMappings function
+func TestLocalFileMappings(t *testing.T) {
+	logger := zaptest.NewLogger(t)
+	defer logger.Sync()
+	ctx := context.Background()
+	loader := NewCertConfigLoader(ctx, nil, createTestBKECluster(), logger.Sugar())
+	configData := createBaseConfigData()
+	mappings := loader.localFileMappings(configData)
+
+	verifyLocalFileMappings(t, mappings, configData)
+}
+
+// verifyLocalFileMappings verifies the localFileMappings result
+func verifyLocalFileMappings(t *testing.T, mappings map[string]interface{}, configData *CertConfigData) {
+	expectedKeys := getAllConfigKeys()
+	assert.Equal(t, len(expectedKeys), len(mappings), "mappings should contain all config keys")
+
+	verifyAllMappingPointers(t, mappings, configData)
+}
+
+// verifyAllMappingPointers verifies all mapping pointers
+func verifyAllMappingPointers(t *testing.T, mappings map[string]interface{}, configData *CertConfigData) {
+	keyToFieldMap := getKeyToFieldMapping(configData)
+	for key, expectedPtr := range keyToFieldMap {
+		verifyMappingPointer(t, mappings, key, expectedPtr)
+	}
+}
+
+// getKeyToFieldMapping returns a map of config keys to their field pointers
+func getKeyToFieldMapping(configData *CertConfigData) map[string]interface{} {
+	return map[string]interface{}{
+		ConfigKeyClusterCAPolicy:            &configData.ClusterCAPolicy,
+		ConfigKeyClusterCACSR:                &configData.ClusterCACSR,
+		ConfigKeySignPolicy:                  &configData.SignPolicy,
+		ConfigKeyAPIServerCSR:                &configData.APIServerCSR,
+		ConfigKeyAPIServerEtcdClientCSR:      &configData.APIServerEtcdClientCSR,
+		ConfigKeyFrontProxyClientCSR:         &configData.FrontProxyClientCSR,
+		ConfigKeyAPIServerKubeletClientCSR:   &configData.APIServerKubeletClientCSR,
+		ConfigKeyFrontProxyCACSR:             &configData.FrontProxyCACSR,
+		ConfigKeyEtcdCACSR:                   &configData.EtcdCACSR,
+		ConfigKeyEtcdServerCSR:               &configData.EtcdServerCSR,
+		ConfigKeyEtcdHealthcheckClientCSR:     &configData.EtcdHealthcheckClientCSR,
+		ConfigKeyEtcdPeerCSR:                 &configData.EtcdPeerCSR,
+		ConfigKeyAdminKubeConfigCSR:         &configData.AdminKubeConfigCSR,
+		ConfigKeyKubeletKubeConfigCSR:        &configData.KubeletKubeConfigCSR,
+		ConfigKeyControllerManagerCSR:        &configData.ControllerManagerCSR,
+		ConfigKeySchedulerCSR:                &configData.SchedulerCSR,
+	}
+}
+
+// verifyMappingPointer verifies that a mapping points to the correct field
+func verifyMappingPointer(t *testing.T, mappings map[string]interface{}, key string, expectedPtr interface{}) {
+	ptr, exists := mappings[key]
+	assert.True(t, exists, "key %s should exist in mappings", key)
+	assert.Equal(t, expectedPtr, ptr, "key %s should point to correct field", key)
 }
