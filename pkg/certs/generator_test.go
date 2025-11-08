@@ -893,45 +893,75 @@ func runCreateGlobalCASecretTest(t *testing.T, tt createGlobalCASecretTestCase, 
 
 // TestLoadCaCertContent tests the loadCaCertContent function
 func TestLoadCaCertContent(t *testing.T) {
-	scheme := runtime.NewScheme()
-	_ = bkev1beta1.AddToScheme(scheme)
-	_ = corev1.AddToScheme(scheme)
+	scheme := createSchemeWithCoreV1ForTest()
+	caSecret := createTestCASecret()
+	tests := getLoadCaCertContentTestCases(scheme, caSecret)
 
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runLoadCaCertContentTest(t, tt)
+		})
+	}
+}
+
+// getLoadCaCertContentTestCases returns test cases for loadCaCertContent
+func getLoadCaCertContentTestCases(scheme *runtime.Scheme, caSecret *corev1.Secret) []loadCaCertContentTestCase {
+	return []loadCaCertContentTestCase{
+		createSecretsNotFoundTestCase(scheme),
+		createSecretFoundTestCase(scheme, caSecret),
+	}
+}
+
+// loadCaCertContentTestCase represents a test case for loadCaCertContent
+type loadCaCertContentTestCase struct {
+	name        string
+	clientSetup func() client.Client
+	expectError bool
+}
+
+// createSecretsNotFoundTestCase creates a test case for secrets not found
+func createSecretsNotFoundTestCase(scheme *runtime.Scheme) loadCaCertContentTestCase {
+	return loadCaCertContentTestCase{
+		name: "secrets not found",
+		clientSetup: func() client.Client {
+			return fake.NewClientBuilder().WithScheme(scheme).Build()
+		},
+		expectError: false,
+	}
+}
+
+// createSecretFoundTestCase creates a test case for secret found
+func createSecretFoundTestCase(scheme *runtime.Scheme, caSecret *corev1.Secret) loadCaCertContentTestCase {
+	return loadCaCertContentTestCase{
+		name: "secret found and loaded",
+		clientSetup: func() client.Client {
+			return fake.NewClientBuilder().WithScheme(scheme).WithObjects(caSecret).Build()
+		},
+		expectError: false,
+	}
+}
+
+// createTestCASecret creates a test CA secret
+func createTestCASecret() *corev1.Secret {
 	validCertBytes, validKeyBytes := createValidTestCertAndKey()
 	caSecret := createSecretWithData(validCertBytes, validKeyBytes)
 	caSecret.Namespace = "default"
 	caSecret.Name = "test-ca"
+	return caSecret
+}
 
-	tests := []struct {
-		name        string
-		clientSetup func() client.Client
-		expectError bool
-	}{
-		{
-			name: "secrets not found",
-			clientSetup: func() client.Client {
-				return fake.NewClientBuilder().WithScheme(scheme).Build()
-			},
-			expectError: false,
-		},
-		{
-			name: "secret found and loaded",
-			clientSetup: func() client.Client {
-				return fake.NewClientBuilder().WithScheme(scheme).WithObjects(caSecret).Build()
-			},
-			expectError: false,
-		},
-	}
+// runLoadCaCertContentTest runs a single test case for loadCaCertContent
+func runLoadCaCertContentTest(t *testing.T, tt loadCaCertContentTestCase) {
+	generator := NewKubernetesCertGenerator(context.TODO(), tt.clientSetup(), bkeCluster)
+	generator.certClusterName = "test"
+	err := generator.loadCaCertContent()
+	verifyLoadCaCertContentError(t, err, tt.expectError)
+}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			generator := NewKubernetesCertGenerator(context.TODO(), tt.clientSetup(), bkeCluster)
-			generator.certClusterName = "test"
-			err := generator.loadCaCertContent()
-			if (err != nil) != tt.expectError {
-				t.Errorf("loadCaCertContent() error = %v, wantErr %v", err, tt.expectError)
-			}
-		})
+// verifyLoadCaCertContentError verifies the error from loadCaCertContent
+func verifyLoadCaCertContentError(t *testing.T, err error, expectError bool) {
+	if (err != nil) != expectError {
+		t.Errorf("loadCaCertContent() error = %v, wantErr %v", err, expectError)
 	}
 }
 
