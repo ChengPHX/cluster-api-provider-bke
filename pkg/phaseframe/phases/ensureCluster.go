@@ -368,7 +368,7 @@ func (e *EnsureCluster) ensureAgentStatus() error {
 		if len(failedNodes) != 0 {
 			errInfo := fmt.Sprintf("Failed to ping bkeagent on flow Nodes: %v", failedNodes)
 			log.Error(constant.BKEAgentNotReadyReason, errInfo)
-			return errors.Errorf(errInfo)
+			return errors.New(errInfo)
 		}
 		log.Info(constant.BKEAgentReadyReason, "BKEAgent is ready")
 		return nil

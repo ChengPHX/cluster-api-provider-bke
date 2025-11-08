@@ -23,12 +23,13 @@ import (
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/clusterutil"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/condition"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
 )
 
 const (
 	EnsureBKEAgentName confv1beta1.BKEClusterPhase = "EnsureBKEAgent"
 	// deployCertDir 是远端 registry 的证书目录
-	deployCertDir = "/etc/docker/certs.d/deploy.bocloud.k8s:40443"
+	deployCertDir = "/etc/openFuyao"
 	// deployCACrt 是 本地 CA 证书文件全路径
 	deployCACrt = deployCertDir + "/ca.crt"
 )
@@ -157,6 +158,7 @@ func (e *EnsureBKEAgent) pushAgent() error {
 	for nodeIP, errInfos := range failedNodesWithErr {
 		failedNodeIPs = append(failedNodeIPs, nodeIP)
 		bkeCluster.SetNodeStateWithMessage(nodeIP, bkev1beta1.NodeInitFailed, fmt.Sprintf("Failed push bkeagent, err: %v", errInfos))
+		bkeCluster.SetSkipNodeError(nodeIP)
 		log.Error(constant.BKEAgentNotReadyReason, errInfos.Error())
 	}
 
@@ -190,9 +192,8 @@ func (e *EnsureBKEAgent) pushAgent() error {
 		}
 	}
 
-	if bkeCluster.Status.ClusterHealthState == bkev1beta1.Deploying && len(failedNodeIPs) > 0 {
-		return errors.Errorf("At Deploying state, all nodes need push success, retry later. failed nodes: %v", failedNodeIPs)
-	}
+	// 逻辑调整，安装过程中忽略worker节点失败的情况，继续后面的安装流程
+	log.Info(constant.BKEAgentUpdatingReason, "at push bkeagent state, failed nodes: %v", failedNodeIPs)
 
 	return nil
 }
@@ -250,12 +251,34 @@ func (e *EnsureBKEAgent) sshPushAgent(ctx context.Context, hosts bkessh.Hosts, l
 		return pushAgentErrs, errors.New("No available hosts to push")
 	}
 
+	// 1. 初始化文件上传列表，先添加必须的服务文件
+	fileUpList := []bkessh.File{
+		{Src: servicePath, Dst: "/etc/systemd/system"}, // 服务文件（假设必存在）
+	}
+
+	// 2. 检查证书文件（deployCACrt）是否存在
+	// 使用os.Stat检查文件是否存在
+	if _, err := os.Stat(deployCACrt); err == nil {
+		// 文件存在：添加到上传列表
+		fileUpList = append(fileUpList, bkessh.File{
+			Src: deployCACrt,
+			Dst: deployCertDir,
+		})
+		log.Infof("证书文件 %s 存在，将上传到 %s", deployCACrt, deployCertDir)
+	} else if os.IsNotExist(err) {
+		// 文件不存在：跳过，不添加
+		log.Infof("证书文件 %s 不存在，不进行上传", deployCACrt)
+	} else {
+		// 其他错误（如权限问题）：记录警告，不添加
+		log.Warnf("检查证书文件 %s 时出错：%v，不进行上传", deployCACrt, err)
+	}
+
 	// push and start bkeagent
 	startCommand := bkessh.Command{
-		FileUp: []bkessh.File{
-			{Src: servicePath, Dst: "/etc/systemd/system"},
-		},
+		FileUp: fileUpList, // 动态列表：仅包含存在的文件
 		Cmds: bkessh.Commands{
+			//在要推送的 节点上创建文件夹，且权限正确
+			fmt.Sprintf("mkdir -p -m 755 %s ", deployCertDir),
 			"mv -f /usr/local/bin/bkeagent_* /usr/local/bin/bkeagent",
 			"mkdir -p -m 777 /etc/bkeagent",
 			"chmod +x /usr/local/bin/bkeagent",
@@ -319,89 +342,134 @@ func (e *EnsureBKEAgent) sshPushAgent(ctx context.Context, hosts bkessh.Hosts, l
 func (e *EnsureBKEAgent) pingAgent() error {
 	ctx, c, bkeCluster, scheme, log := e.Ctx.Untie()
 
-	// ping bkeagent，获取正确的agentStatus
 	err, successNodesInfo, failedNodesInfo := phaseutil.PingBKEAgent(ctx, c, scheme, bkeCluster)
 	if err != nil {
-		log.Error(constant.BKEAgentNotReadyReason, "Failed to ping bkeagent err: %v", err)
+		log.Error(constant.BKEAgentNotReadyReason, "Failed to ping bkeagent: %v", err)
 		return err
 	}
 
-	for _, node := range failedNodesInfo {
-		nodeIP := phaseutil.GetNodeIPFromCommandWaitResult(node)
-		bkeCluster.SetNodeStateWithMessage(nodeIP, bkev1beta1.NodeInitFailed, fmt.Sprintf("Failed ping bkeagent"))
-		// ping agent failed，unmask agentFlag
-		bkeCluster.UnmarkNodeState(nodeIP, bkev1beta1.NodeAgentPushedFlag)
-	}
+	e.updateNodeStatus(bkeCluster, successNodesInfo, failedNodesInfo)
 
-	for _, node := range successNodesInfo {
-		nodeIP := phaseutil.GetNodeIPFromCommandWaitResult(node)
-		bkeCluster.SetNodeStateMessage(nodeIP, "BKEAgent is ready")
-		// ping agent success，mask agentFlag
-		bkeCluster.MarkNodeStateFlag(nodeIP, bkev1beta1.NodeAgentPushedFlag)
-		bkeCluster.MarkNodeStateFlag(nodeIP, bkev1beta1.NodeAgentReadyFlag)
-	}
-
-	// ping的时候会采集节点的hostanme，此处需要进行校验nodes字段
-	// validate nodes field
-	if clusterutil.IsBKECluster(bkeCluster) {
-		err = bkevalidate.ValidateNodesFields(bkeCluster.Spec.ClusterConfig.Nodes)
-	}
-	// bocloud 集群由于创建时就没有部分节点信息不能按照标准bke集群的方式校验
-	if clusterutil.IsBocloudCluster(bkeCluster) {
-		err = bkevalidate.ValidateNonStandardNodesFields(bkeCluster.Spec.ClusterConfig.Nodes)
-	}
-
-	if err != nil {
-		errInfo := fmt.Sprintf("Failed to validate nodes fields, err: %v", err)
-		condition.ConditionMark(bkeCluster, bkev1beta1.BKEConfigCondition, confv1beta1.ConditionFalse, constant.BKEConfigInvalidReason, errInfo)
-		log.Error(constant.BKEAgentNotReadyReason, err.Error())
-
-		if strings.Contains(err.Error(), "hostname is not unique") {
-			errInfo = fmt.Sprintf("Some nodes have duplicate Hostnames, which is not allowed. Please modify the hostname on the target node or set it in the BKECluster resource. err: %v", err)
-			condition.ConditionMark(bkeCluster, bkev1beta1.BKEConfigCondition, confv1beta1.ConditionFalse, constant.BKEConfigInvalidReason, errInfo)
-			log.Error(constant.HostNameNotUniqueReason, errInfo)
-			for _, node := range e.needPushNodes {
-				log.Error(constant.HostNameNotUniqueReason, "IP: %s Hostname: %s", node.IP, node.Hostname)
-				bkeCluster.UnmarkNodeState(node.IP, bkev1beta1.NodeAgentPushedFlag)
-				bkeCluster.UnmarkNodeState(node.IP, bkev1beta1.NodeAgentReadyFlag)
-				bkeCluster.SetNodeStateWithMessage(node.IP, bkev1beta1.NodeInitFailed, errInfo)
-			}
-		}
-		if err := mergecluster.SyncStatusUntilComplete(c, bkeCluster); err != nil {
-			return errors.Wrap(err, "failed to sync status until complete")
-		}
+	if err = e.validateAndHandleNodesField(bkeCluster); err != nil {
 		return err
 	}
 
 	patchFunc := func(cluster *bkev1beta1.BKECluster) {
 		cluster.Spec.ClusterConfig.Nodes = bkeCluster.Spec.ClusterConfig.Nodes
 	}
-
-	if err := mergecluster.SyncStatusUntilComplete(c, bkeCluster, patchFunc); err != nil {
-		return err
+	if err = mergecluster.SyncStatusUntilComplete(c, bkeCluster, patchFunc); err != nil {
+		return errors.Wrap(err, "failed to sync status")
 	}
 
 	if bkeCluster.Status.ClusterHealthState == bkev1beta1.Deploying && len(failedNodesInfo) > 0 {
-		return errors.Errorf("At Deploying state, all nodes agent need ping success, retry later. failed nodes: %v", failedNodesInfo)
+		log.Info(constant.BKEAgentUpdatingReason, "at ping bkeagent state, failed nodes: %v", failedNodesInfo)
+		if needCountFailed := phaseutil.GetNotSkipFailedNode(bkeCluster, failedNodesInfo); needCountFailed > 0 {
+			log.Info(constant.BKEAgentUpdatingReason, "At ping state, not-skip nodes failed: %v", failedNodesInfo)
+			return fmt.Errorf("not skip nodes agent need ping success, retry later. failed count: %d", needCountFailed)
+		}
 	}
 
-	if len(successNodesInfo) == 0 {
-		log.Error(constant.BKEAgentNotReadyReason, "Failed to ping all nodes bkeagent")
-		return errors.Errorf("Failed to ping all nodes bkeagent")
-	}
-
-	//如果本次需要推送的agent 都ping不通需要返回错误
-	if len(failedNodesInfo) > 0 {
-		failedCount := 0
-		for _, node := range e.needPushNodes {
-			if utils.ContainsString(failedNodesInfo, node.IP) {
-				failedCount++
-			}
-		}
-		if failedCount == len(e.needPushNodes) {
-			return errors.Errorf("None of the nodes that need to push the agent can be pinged, failed nodes: %v", failedNodesInfo)
-		}
+	if err = e.checkAllOrPushedAgentsFailed(successNodesInfo, failedNodesInfo); err != nil {
+		return err
 	}
 
 	return nil
+}
+
+func (e *EnsureBKEAgent) updateNodeStatus(
+	bkeCluster *bkev1beta1.BKECluster,
+	successNodesInfo, failedNodesInfo []string,
+) {
+	for _, node := range failedNodesInfo {
+		nodeIP := phaseutil.GetNodeIPFromCommandWaitResult(node)
+		bkeCluster.SetNodeStateWithMessage(nodeIP, bkev1beta1.NodeInitFailed, "Failed ping bkeagent")
+		bkeCluster.UnmarkNodeState(nodeIP, bkev1beta1.NodeAgentPushedFlag)
+		bkeCluster.SetSkipNodeError(nodeIP)
+	}
+
+	for _, node := range successNodesInfo {
+		nodeIP := phaseutil.GetNodeIPFromCommandWaitResult(node)
+		bkeCluster.SetNodeStateMessage(nodeIP, "BKEAgent is ready")
+		bkeCluster.MarkNodeStateFlag(nodeIP, bkev1beta1.NodeAgentPushedFlag)
+		bkeCluster.MarkNodeStateFlag(nodeIP, bkev1beta1.NodeAgentReadyFlag)
+	}
+}
+
+func (e *EnsureBKEAgent) validateAndHandleNodesField(bkeCluster *bkev1beta1.BKECluster) error {
+	var err error
+	if clusterutil.IsBKECluster(bkeCluster) {
+		err = bkevalidate.ValidateNodesFields(bkeCluster.Spec.ClusterConfig.Nodes)
+	} else if clusterutil.IsBocloudCluster(bkeCluster) {
+		err = bkevalidate.ValidateNonStandardNodesFields(bkeCluster.Spec.ClusterConfig.Nodes)
+	}
+
+	if err == nil {
+		return nil
+	}
+
+	return e.handleValidationFailure(bkeCluster, err)
+}
+
+func (e *EnsureBKEAgent) handleValidationFailure(bkeCluster *bkev1beta1.BKECluster, err error) error {
+	_, c, _, _, log := e.Ctx.Untie()
+	errInfo := fmt.Sprintf("Failed to validate nodes fields: %v", err)
+
+	condition.ConditionMark(bkeCluster, bkev1beta1.BKEConfigCondition, confv1beta1.ConditionFalse, constant.BKEConfigInvalidReason, errInfo)
+	log.Error(constant.BKEAgentNotReadyReason, err.Error())
+
+	if strings.Contains(err.Error(), "hostname is not unique") {
+		detailedMsg := fmt.Sprintf(
+			"Some nodes have duplicate hostnames. Please fix or set explicitly. err: %v", err,
+		)
+		condition.ConditionMark(bkeCluster, bkev1beta1.BKEConfigCondition, confv1beta1.ConditionFalse, constant.HostNameNotUniqueReason, detailedMsg)
+		log.Error(constant.HostNameNotUniqueReason, detailedMsg)
+
+		for _, node := range e.needPushNodes {
+			log.Error(constant.HostNameNotUniqueReason, "IP: %s Hostname: %s", node.IP, node.Hostname)
+			bkeCluster.UnmarkNodeState(node.IP, bkev1beta1.NodeAgentPushedFlag)
+			bkeCluster.UnmarkNodeState(node.IP, bkev1beta1.NodeAgentReadyFlag)
+			bkeCluster.SetNodeStateWithMessage(node.IP, bkev1beta1.NodeInitFailed, detailedMsg)
+		}
+	}
+
+	if errSync := mergecluster.SyncStatusUntilComplete(c, bkeCluster); errSync != nil {
+		return errors.Wrap(errSync, "failed to sync status after validation failure")
+	}
+
+	return err
+}
+
+func (e *EnsureBKEAgent) checkAllOrPushedAgentsFailed(successNodesInfo, failedNodesInfo []string) error {
+	_, _, _, _, log := e.Ctx.Untie()
+
+	if len(successNodesInfo) == 0 {
+		log.Error(constant.BKEAgentNotReadyReason, "Failed to ping all nodes' bkeagent")
+		return errors.New("failed to ping all nodes' bkeagent")
+	}
+
+	if len(failedNodesInfo) > 0 && e.allNeedPushNodesFailed(failedNodesInfo) {
+		return fmt.Errorf("none of the nodes that need to push the agent can be pinged, failed: %v", failedNodesInfo)
+	}
+
+	return nil
+}
+
+func (e *EnsureBKEAgent) allNeedPushNodesFailed(failedNodesInfo []string) bool {
+	if len(e.needPushNodes) == 0 {
+		return false
+	}
+
+	failedIPs := make(map[string]bool, len(failedNodesInfo))
+	for _, failInfo := range failedNodesInfo {
+		ip := phaseutil.GetNodeIPFromCommandWaitResult(failInfo)
+		failedIPs[ip] = true
+	}
+
+	for _, node := range e.needPushNodes {
+		if !failedIPs[node.IP] {
+			return false
+		}
+	}
+
+	return true
 }
