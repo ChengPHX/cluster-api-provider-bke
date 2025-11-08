@@ -951,37 +951,65 @@ func verifyLocalFileMappings(t *testing.T, mappings map[string]interface{}, conf
 
 // verifyAllMappingPointers verifies all mapping pointers
 func verifyAllMappingPointers(t *testing.T, mappings map[string]interface{}, configData *CertConfigData) {
-	keyToFieldMap := getKeyToFieldMapping(configData)
-	for key, expectedPtr := range keyToFieldMap {
-		verifyMappingPointer(t, mappings, key, expectedPtr)
+	expectedKeys := getAllConfigKeys()
+	for _, key := range expectedKeys {
+		verifyKeyExistsAndPointsToField(t, mappings, key, configData)
 	}
 }
 
-// getKeyToFieldMapping returns a map of config keys to their field pointers
-func getKeyToFieldMapping(configData *CertConfigData) map[string]interface{} {
-	return map[string]interface{}{
-		ConfigKeyClusterCAPolicy:            &configData.ClusterCAPolicy,
-		ConfigKeyClusterCACSR:                &configData.ClusterCACSR,
-		ConfigKeySignPolicy:                  &configData.SignPolicy,
-		ConfigKeyAPIServerCSR:                &configData.APIServerCSR,
-		ConfigKeyAPIServerEtcdClientCSR:      &configData.APIServerEtcdClientCSR,
-		ConfigKeyFrontProxyClientCSR:         &configData.FrontProxyClientCSR,
-		ConfigKeyAPIServerKubeletClientCSR:   &configData.APIServerKubeletClientCSR,
-		ConfigKeyFrontProxyCACSR:             &configData.FrontProxyCACSR,
-		ConfigKeyEtcdCACSR:                   &configData.EtcdCACSR,
-		ConfigKeyEtcdServerCSR:               &configData.EtcdServerCSR,
-		ConfigKeyEtcdHealthcheckClientCSR:     &configData.EtcdHealthcheckClientCSR,
-		ConfigKeyEtcdPeerCSR:                 &configData.EtcdPeerCSR,
-		ConfigKeyAdminKubeConfigCSR:         &configData.AdminKubeConfigCSR,
-		ConfigKeyKubeletKubeConfigCSR:        &configData.KubeletKubeConfigCSR,
-		ConfigKeyControllerManagerCSR:        &configData.ControllerManagerCSR,
-		ConfigKeySchedulerCSR:                &configData.SchedulerCSR,
-	}
-}
-
-// verifyMappingPointer verifies that a mapping points to the correct field
-func verifyMappingPointer(t *testing.T, mappings map[string]interface{}, key string, expectedPtr interface{}) {
+// verifyKeyExistsAndPointsToField verifies a key exists and points to correct field
+func verifyKeyExistsAndPointsToField(t *testing.T, mappings map[string]interface{}, key string, configData *CertConfigData) {
 	ptr, exists := mappings[key]
 	assert.True(t, exists, "key %s should exist in mappings", key)
-	assert.Equal(t, expectedPtr, ptr, "key %s should point to correct field", key)
+	assert.NotNil(t, ptr, "key %s should have non-nil pointer", key)
+	verifyPointerPointsToCorrectField(t, key, ptr, configData)
 }
+
+// verifyPointerPointsToCorrectField verifies pointer points to correct field
+func verifyPointerPointsToCorrectField(t *testing.T, key string, ptr interface{}, configData *CertConfigData) {
+	expectedPtr := getExpectedPointerForKey(key, configData)
+	if expectedPtr != nil {
+		assert.Equal(t, expectedPtr, ptr, "key %s should point to correct field", key)
+	}
+}
+
+// getExpectedPointerForKey returns the expected pointer for a given key
+func getExpectedPointerForKey(key string, configData *CertConfigData) interface{} {
+	switch key {
+	case ConfigKeyClusterCAPolicy:
+		return &configData.ClusterCAPolicy
+	case ConfigKeyClusterCACSR:
+		return &configData.ClusterCACSR
+	case ConfigKeySignPolicy:
+		return &configData.SignPolicy
+	case ConfigKeyAPIServerCSR:
+		return &configData.APIServerCSR
+	case ConfigKeyAPIServerEtcdClientCSR:
+		return &configData.APIServerEtcdClientCSR
+	case ConfigKeyFrontProxyClientCSR:
+		return &configData.FrontProxyClientCSR
+	case ConfigKeyAPIServerKubeletClientCSR:
+		return &configData.APIServerKubeletClientCSR
+	case ConfigKeyFrontProxyCACSR:
+		return &configData.FrontProxyCACSR
+	case ConfigKeyEtcdCACSR:
+		return &configData.EtcdCACSR
+	case ConfigKeyEtcdServerCSR:
+		return &configData.EtcdServerCSR
+	case ConfigKeyEtcdHealthcheckClientCSR:
+		return &configData.EtcdHealthcheckClientCSR
+	case ConfigKeyEtcdPeerCSR:
+		return &configData.EtcdPeerCSR
+	case ConfigKeyAdminKubeConfigCSR:
+		return &configData.AdminKubeConfigCSR
+	case ConfigKeyKubeletKubeConfigCSR:
+		return &configData.KubeletKubeConfigCSR
+	case ConfigKeyControllerManagerCSR:
+		return &configData.ControllerManagerCSR
+	case ConfigKeySchedulerCSR:
+		return &configData.SchedulerCSR
+	default:
+		return nil
+	}
+}
+
