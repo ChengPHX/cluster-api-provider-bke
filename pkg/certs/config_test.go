@@ -1012,4 +1012,3 @@ func getExpectedPointerForKey(key string, configData *CertConfigData) interface{
 		return nil
 	}
 }
-
