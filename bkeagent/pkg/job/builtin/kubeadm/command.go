@@ -1,6 +1,7 @@
 package kubeadm
 
 import (
+	"context"
 	"fmt"
 	"net"
 	"os"
@@ -14,6 +15,9 @@ import (
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	bkevalidte "gopkg.openfuyao.cn/bkecommon/cluster/validation"
 	bkesource "gopkg.openfuyao.cn/bkecommon/source"
+	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/tools/clientcmd"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -639,7 +643,7 @@ func generateProviderID(clusterName, hostIP string) string {
 }
 
 // 加载本地存储的Global CA 保存到Secret中
-func (k *KubeadmPlugin) creatSecretForGlobalCA() error {
+func (k *KubeadmPlugin) uploadUserCustomConfigAndGlobalCA() error {
 
 	kubeconfigPath := pkiutil.GetDefaultKubeConfigPath()
 	config, err := clientcmd.LoadFromFile(kubeconfigPath)
@@ -657,6 +661,65 @@ func (k *KubeadmPlugin) creatSecretForGlobalCA() error {
 		return errors.Wrap(err, "failed to create controller-runtime client for current cluster")
 	}
 
+	// 等待集群 API Server 准备就绪
+	if err := k.waitForClusterReady(currentClusterClient); err != nil {
+		return errors.Wrap(err, "cluster is not ready")
+	}
+	log.Infof("Cluster API server is ready")
+	log.Infof("Begin to upload Global CA to Secret")
+	if err := k.uploadGlobalCAToSecret(currentClusterClient); err != nil {
+		return errors.Wrap(err, "failed to upload user's Global CA to cluster secret")
+	}
+
+	log.Infof("Begin to upload certification config to configmap")
+	if err := k.createConfigMapForCertConfig(currentClusterClient); err != nil {
+		return errors.Wrap(err, "failed to create user's configmap for cert")
+	}
+
+	return nil
+}
+
+// waitForClusterReady 等待集群 API Server 准备就绪
+func (k *KubeadmPlugin) waitForClusterReady(currentClusterClient client.Client) error {
+	const (
+		maxRetries    = 5
+		retryInterval = 5 * time.Second
+		// timeout 设置为最大重试时间 + 缓冲时间，防止某次 API 调用卡住
+		timeout = time.Duration(maxRetries+1) * retryInterval
+	)
+
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+
+	log.Infof("Waiting for kube-system namespace to be created (max %d attempts, timeout %v)...", maxRetries, timeout)
+	for attempt := 1; attempt <= maxRetries; attempt++ {
+		select {
+		case <-ctx.Done():
+			return errors.Errorf("timeout waiting for cluster to be ready after %v", timeout)
+		default:
+		}
+
+		// 等待 kube-system 命名空间被自动创建
+		ns := &corev1.Namespace{}
+		if err := currentClusterClient.Get(ctx, client.ObjectKey{Name: pkiutil.CertConfigMapNamespace}, ns); err == nil {
+			log.Infof("Namespace %s is available (attempt %d/%d)", pkiutil.CertConfigMapNamespace, attempt, maxRetries)
+			return nil
+		} else {
+			if !apierrors.IsNotFound(err) {
+				// 非 NotFound 错误，打印调试日志但继续重试
+				log.Debugf("Waiting for namespace %s: transient error: %v", pkiutil.CertConfigMapNamespace, err)
+			}
+		}
+
+		log.Debugf("Namespace %s not ready yet ", pkiutil.CertConfigMapNamespace)
+		log.Debugf("(attempt %d/%d), retrying in %v...", attempt, maxRetries, retryInterval)
+		time.Sleep(retryInterval)
+	}
+
+	return errors.Errorf("cluster API Server is not ready after %d attempts", maxRetries)
+}
+
+func (k *KubeadmPlugin) uploadGlobalCAToSecret(currentClusterClient client.Client) error {
 	globalCACert := &pkiutil.BKECert{
 		Name:     "global-ca",
 		BaseName: pkiutil.GlobalCACertAndKeyBaseName,
@@ -676,4 +739,55 @@ func (k *KubeadmPlugin) creatSecretForGlobalCA() error {
 
 	log.Infof("Successfully uploaded global CA to cluster secret %s/%s", utils.GlobalCANamespace, utils.GlobalCASecretName)
 	return nil
+}
+
+// 将本地证书配置写入当前集群的 ConfigMap
+func (k *KubeadmPlugin) createConfigMapForCertConfig(currentClusterClient client.Client) error {
+	log.Infof("creating cert config ConfigMap %s/%s from local dir %s",
+		pkiutil.CertConfigMapNamespace, pkiutil.CertConfigMapName, pkiutil.CertConfigDir)
+	if !utils.Exists(pkiutil.CertConfigDir) {
+		log.Infof("local dir %s not exists, skip", pkiutil.CertConfigDir)
+		return nil
+	}
+	files, err := os.ReadDir(pkiutil.CertConfigDir)
+	if err != nil {
+		return errors.Wrapf(err, "read dir %s", pkiutil.CertConfigDir)
+	}
+	data := make(map[string]string)
+	for _, f := range files {
+		name := f.Name()
+		if !strings.HasSuffix(name, ".json") {
+			log.Debugf("skip non-json file %s", name)
+			continue
+		}
+		content, rerr := os.ReadFile(filepath.Join(pkiutil.CertConfigDir, name))
+		if rerr != nil {
+			log.Warnf("read file %s failed: %v", name, rerr)
+			continue
+		}
+		data[name] = string(content)
+	}
+	if len(data) == 0 {
+		log.Infof("no json files found under %s, skip creating ConfigMap", pkiutil.CertConfigDir)
+		return nil
+	}
+
+	cm := &corev1.ConfigMap{
+		ObjectMeta: metav1.ObjectMeta{Name: pkiutil.CertConfigMapName, Namespace: pkiutil.CertConfigMapNamespace},
+		Data:       data}
+	existing := &corev1.ConfigMap{}
+	err = currentClusterClient.Get(
+		context.Background(),
+		client.ObjectKey{Name: cm.Name, Namespace: cm.Namespace},
+		existing,
+	)
+	if apierrors.IsNotFound(err) {
+		log.Infof("ConfigMap %s/%s not exist, creating", cm.Namespace, cm.Name)
+		return currentClusterClient.Create(context.Background(), cm)
+	} else if err != nil {
+		return errors.Wrap(err, "get ConfigMap")
+	}
+	existing.Data = data
+	log.Infof("updating existing ConfigMap %s/%s with %d files", cm.Namespace, cm.Name, len(data))
+	return currentClusterClient.Update(context.Background(), existing)
 }

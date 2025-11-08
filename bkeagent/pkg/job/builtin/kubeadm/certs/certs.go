@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -85,7 +86,7 @@ func (cp *CertPlugin) Param() map[string]plugin.PluginParam {
 			Key:         "localKubeConfigScope",
 			Value:       "kubeconfig,controller-manager,scheduler",
 			Required:    false,
-			Default:     "kubeconfig",
+			Default:     "kubeconfig,controller-manager,scheduler",
 			Description: "Specify the scope to generate kubeConfig",
 		},
 
@@ -172,6 +173,45 @@ func (cp *CertPlugin) Execute(commands []string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	if err := cp.initializeParams(certParamMap); err != nil {
+		return nil, err
+	}
+
+	// loadCACert has highest priority
+	if err := cp.handleLoadCACert(certParamMap); err != nil {
+		return nil, err
+	}
+
+	if err := cp.handleLoadAdminKubeconfig(certParamMap); err != nil {
+		return nil, err
+	}
+
+	if err := cp.handleIsManagerCluster(certParamMap); err != nil {
+		return nil, err
+	}
+
+	if err := cp.handleLoadTargetClusterCert(certParamMap); err != nil {
+		return nil, err
+	}
+
+	if err := cp.handleGenerateCerts(certParamMap); err != nil {
+		return nil, err
+	}
+
+	if err := cp.handleGenerateKubeConfig(certParamMap); err != nil {
+		return nil, err
+	}
+
+	if err := cp.handleUploadCerts(certParamMap); err != nil {
+		return nil, err
+	}
+
+	return nil, nil
+}
+
+// initializeParams initializes plugin parameters and current node from certParamMap
+func (cp *CertPlugin) initializeParams(certParamMap map[string]string) error {
 	cp.pkiPath = certParamMap["certificatesDir"]
 	cp.namespace = certParamMap["namespace"]
 	cp.clusterName = certParamMap["clusterName"]
@@ -183,142 +223,192 @@ func (cp *CertPlugin) Execute(commands []string) ([]string, error) {
 			cp.currentNode = &currentNode
 		}
 	}
+	return nil
+}
 
-	// loadCACert has highest priority
-	if certParamMap["loadCACert"] == "true" {
-		if certParamMap["caCertNames"] == "" {
-			log.Error("caCertNames is required when loadCACert is true")
-			return nil, errors.New("caCertNames is required when loadCACert is true")
-		}
-
-		caCertNames := strings.Split(certParamMap["caCertNames"], ",")
-		if cp.clusterName == "" || cp.namespace == "" {
-			log.Error("clusterName and namespace are required when caCertNames is not empty")
-			return nil, errors.New("clusterName and namespace are required when caCertNames is not empty")
-		}
-
-		log.Infof("load CA cert from cluster api secret")
-		// get CA cert from cluster api secret
-		for _, secretName := range caCertNames {
-			if err := cp.getCertFromSecret(secretName, cp.pkiPath); err != nil {
-				log.Debug(err)
-				return nil, errors.Wrapf(err, "failed to get CA cert from namespace %q secret %q", cp.namespace, secretName)
-			}
-		}
-
+// handleLoadCACert handles loading CA certificates from cluster API secret
+func (cp *CertPlugin) handleLoadCACert(certParamMap map[string]string) error {
+	if certParamMap["loadCACert"] != "true" {
+		return nil
 	}
 
-	if certParamMap["loadAdminKubeconfig"] == "true" {
-		log.Infof("load admin kubeconfig from cluster api secret")
-		if cp.namespace == "" {
-			log.Error("'namespace' is required when 'loadAdminKubeconfig' is true")
-			return nil, errors.New("'namespace' is required when 'loadAdminKubeconfig' is true")
-		}
-		// get kubeconfig from cluster api secret，该kubeconfig是集群的入口
-		if err := cp.getCertFromSecret("kubeconfig", pkiutil.KubernetesDir); err != nil {
+	if certParamMap["caCertNames"] == "" {
+		log.Error("caCertNames is required when loadCACert is true")
+		return errors.New("caCertNames is required when loadCACert is true")
+	}
+
+	caCertNames := strings.Split(certParamMap["caCertNames"], ",")
+	if cp.clusterName == "" || cp.namespace == "" {
+		log.Error("clusterName and namespace are required when caCertNames is not empty")
+		return errors.New("clusterName and namespace are required when caCertNames is not empty")
+	}
+
+	log.Infof("load CA cert from cluster api secret")
+	// get CA cert from cluster api secret
+	for _, secretName := range caCertNames {
+		if err := cp.getCertFromSecret(secretName, cp.pkiPath); err != nil {
 			log.Debug(err)
-			return nil, errors.Wrapf(err, "failed to get kubeConfig from namespace %q secret %q", cp.namespace, "kubeconfig")
+			return errors.Wrapf(err, "failed to get CA cert from namespace %q secret %q", cp.namespace, secretName)
 		}
+	}
 
-		if cp.currentNode != nil {
-			cp.copyAdminKubeConfig(cp.currentNode.Username)
+	return nil
+}
+
+// handleLoadAdminKubeconfig handles loading admin kubeconfig from cluster API secret
+func (cp *CertPlugin) handleLoadAdminKubeconfig(certParamMap map[string]string) error {
+	if certParamMap["loadAdminKubeconfig"] != "true" {
+		return nil
+	}
+
+	log.Infof("load admin kubeconfig from cluster api secret")
+	if cp.namespace == "" {
+		log.Error("'namespace' is required when 'loadAdminKubeconfig' is true")
+		return errors.New("'namespace' is required when 'loadAdminKubeconfig' is true")
+	}
+	// get kubeconfig from cluster api secret，该kubeconfig是集群的入口
+	if err := cp.getCertFromSecret("kubeconfig", pkiutil.KubernetesDir); err != nil {
+		log.Debug(err)
+		return errors.Wrapf(err, "failed to get kubeConfig from namespace %q secret %q", cp.namespace, "kubeconfig")
+	}
+
+	if cp.currentNode != nil {
+		cp.copyAdminKubeConfig(cp.currentNode.Username)
+	} else {
+		cp.copyAdminKubeConfig("root")
+	}
+
+	return nil
+}
+
+// handleManagerCluster handles management cluster specific logic
+func (cp *CertPlugin) handleIsManagerCluster(certParamMap map[string]string) error {
+	if certParamMap["isManagerCluster"] != "true" {
+		return nil
+	}
+
+	log.Infof("detected management cluster, loading global CA from parent cluster")
+	if err := cp.loadGlobalCACert(); err != nil {
+		// 这里不返回错误，如果用户不传入global-ca，走自签证书逻辑，则不需要这一步
+		log.Warnf("No global CA from parent cluster api: %v", err)
+	}
+	if err := cp.loadConfigMapFromParentCluster(); err != nil {
+		log.Warnf("No user costom ConfigMap for signing certification： %v", err)
+	}
+
+	return nil
+}
+
+// handleLoadTargetClusterCert handles loading all certificates from cluster API secret
+func (cp *CertPlugin) handleLoadTargetClusterCert(certParamMap map[string]string) error {
+	if certParamMap["loadTargetClusterCert"] != "true" {
+		return nil
+	}
+
+	log.Infof("load all cert from cluster api secret, which create by bke")
+	if cp.namespace == "" {
+		return errors.New("'namespace' is required when 'loadTargetClusterCert' is true")
+	}
+	certList := pkiutil.GetTargetClusterCertList()
+	certList.SetPkiPath(cp.pkiPath)
+	for _, cert := range certList {
+		if err := cp.getCertFromSecret(cert.Name, cp.pkiPath); err != nil {
+			return errors.Wrapf(err, "failed to get cert from namespace %q secret %q", cp.namespace, cert.Name)
+		}
+	}
+
+	return nil
+}
+
+// handleGenerateCerts handles certificate generation
+func (cp *CertPlugin) handleGenerateCerts(certParamMap map[string]string) error {
+	if certParamMap["generate"] != "true" {
+		return nil
+	}
+
+	log.Infof("generate certificates and keys,if ca.crt and ca.key exist,will generate other certs with ca.crt and ca.key")
+	if cp.altNames == nil {
+		cp.altNames = []string{}
+	}
+	if v, ok := certParamMap["altIPs"]; ok {
+		altIPs := strings.Split(v, ",")
+		cp.altNames = append(cp.altNames, altIPs...)
+		log.Infof("add extra altIPs for generate certs: %v", altIPs)
+	}
+	if v, ok := certParamMap["altDNSNames"]; ok {
+		altDNSNames := strings.Split(v, ",")
+		cp.altNames = append(cp.altNames, altDNSNames...)
+		log.Infof("add extra altDNSNames for generate certs: %v", altDNSNames)
+	}
+
+	if err := cp.generateCerts(); err != nil {
+		return errors.Wrap(err, "failed to generate certs")
+	}
+
+	return nil
+}
+
+// handleGenerateKubeConfig handles kubeconfig generation
+func (cp *CertPlugin) handleGenerateKubeConfig(certParamMap map[string]string) error {
+	if certParamMap["generateKubeConfig"] != "true" {
+		return nil
+	}
+
+	log.Debug("generate kubeConfig")
+	serverPort := bkeinit.DefaultAPIBindPort
+	nodeIP := "127.0.0.1"
+	user := "root"
+	if cp.currentNode != nil {
+		if cp.currentNode.IsWorker() {
+			log.Warn("current node is not master node, skip generate kubeconfig(admin.conf)")
 		} else {
-			cp.copyAdminKubeConfig("root")
-		}
-	}
-
-	// 如果是管理集群，需要从上级集群获取全局 CA 并保存到本地文件系统
-	if certParamMap["isManagerCluster"] == "true" {
-		log.Infof("detected management cluster, loading global CA from parent cluster")
-		if err := cp.loadGlobalCACert(); err != nil {
-			// 这里不返回错误，如果用户不传入global-ca，走自签证书逻辑，则不需要这一步
-			log.Warnf("No global CA from parent cluster api: %v", err)
-		}
-	}
-
-	if certParamMap["loadTargetClusterCert"] == "true" {
-		log.Infof("load all cert from cluster api secret, which create by bke")
-		if cp.namespace == "" {
-			return nil, errors.New("'namespace' is required when 'loadTargetClusterCert' is true")
-		}
-		certList := pkiutil.GetTargetClusterCertList()
-		certList.SetPkiPath(cp.pkiPath)
-		for _, cert := range certList {
-			if err := cp.getCertFromSecret(cert.Name, cp.pkiPath); err != nil {
-				return nil, errors.Wrapf(err, "failed to get cert from namespace %q secret %q", cp.namespace, cert.Name)
+			serverPort = int(cp.bkeConfig.Cluster.APIServer.Port)
+			if cp.currentNode.APIServer != nil && cp.currentNode.APIServer.Port != 0 {
+				serverPort = int(cp.currentNode.APIServer.Port)
 			}
+			nodeIP = cp.currentNode.IP
+			user = cp.currentNode.Username
 		}
 	}
+	log.Debugf("apiserver port is %d", serverPort)
 
-	// generateCerts func will truncate the existing cert and generate new cert except CA cert
-	if certParamMap["generate"] == "true" {
-		log.Infof("generate certificates and keys,if ca.crt and ca.key exist,will generate other certs with ca.crt and ca.key")
-		if cp.altNames == nil {
-			cp.altNames = []string{}
-		}
-		if v, ok := certParamMap["altIPs"]; ok {
-			altIPs := strings.Split(v, ",")
-			cp.altNames = append(cp.altNames, altIPs...)
-			log.Infof("add extra altIPs for generate certs: %v", altIPs)
-		}
-		if v, ok := certParamMap["altDNSNames"]; ok {
-			altDNSNames := strings.Split(v, ",")
-			cp.altNames = append(cp.altNames, altDNSNames...)
-			log.Infof("add extra altDNSNames for generate certs: %v", altDNSNames)
-		}
-
-		if err := cp.generateCerts(); err != nil {
-			return nil, errors.Wrap(err, "failed to generate certs")
-		}
+	scopes := strings.Split(certParamMap["localKubeConfigScope"], ",")
+	log.Infof("generate kubeconfig for %v", scopes)
+	if err := cp.loadKubeConfigFromClusterAPI(); err != nil {
+		log.Warnf("No kubeconfigs from cluster api, need generate locally, err: %v", err)
 	}
 
-	// 该方法创建的kubeconfig文件，只能用于当前节点，固定存储在/etc/kubernetes目录下
-	if certParamMap["generateKubeConfig"] == "true" {
-		log.Debug("generate kubeConfig")
-		serverPort := bkeinit.DefaultAPIBindPort
-		nodeIP := "127.0.0.1"
-		user := "root"
-		if cp.currentNode != nil {
-			if cp.currentNode.IsWorker() {
-				log.Warn("current node is not master node, skip generate kubeconfig(admin.conf)")
-			} else {
-				serverPort = int(cp.bkeConfig.Cluster.APIServer.Port)
-				if cp.currentNode.APIServer != nil && cp.currentNode.APIServer.Port != 0 {
-					serverPort = int(cp.currentNode.APIServer.Port)
-				}
-				nodeIP = cp.currentNode.IP
-				user = cp.currentNode.Username
-			}
-		}
-		log.Debugf("apiserver port is %d", serverPort)
-
-		scopes := strings.Split(certParamMap["localKubeConfigScope"], ",")
-		log.Infof("generate kubeconfig for %v", scopes)
-		for _, scope := range scopes {
-			// 该方法创建的kubeconfig文件，只能用于当前节点，固定存储在/etc/kubernetes目录下
-			kubeConfigGenerater := pkiutil.NewKubeConfigGenerater(cp.pkiPath, cp.clusterName, scope, strconv.Itoa(serverPort), nodeIP)
-			if err := kubeConfigGenerater.Generate(); err != nil {
-				return nil, errors.Errorf("failed to generate local kubeconfig, err: %v", err)
-			}
-		}
-		// cp /etc/kubernetes/pki/admin.conf to /root/.kube/config
-		if utils.ContainsString(scopes, "kubeconfig") {
-			cp.copyAdminKubeConfig(user)
+	for _, scope := range scopes {
+		// 该方法创建的kubeconfig文件，只能用于当前节点，固定存储在/etc/kubernetes目录下
+		kubeConfigGenerater := pkiutil.NewKubeConfigGenerater(cp.pkiPath, cp.clusterName, scope, strconv.Itoa(serverPort), nodeIP)
+		if err := kubeConfigGenerater.Generate(); err != nil {
+			return errors.Errorf("failed to generate local kubeconfig, err: %v", err)
 		}
 	}
-
-	// 弃用但保留，现在证书都是通过bke管理创建
-	if certParamMap["uploadCerts"] == "true" {
-		log.Infof("upload all certs to manager k8s as secret")
-		if cp.namespace == "" {
-			log.Error("'namespace' is required when 'uploadCerts' is true")
-			return nil, errors.New("'namespace' is required when 'uploadCerts' is true")
-		}
-		if err := cp.uploadCerts(cp.namespace); err != nil {
-			return nil, errors.Wrap(err, "failed to upload certs")
-		}
+	// cp /etc/kubernetes/admin.conf to /root/.kube/config
+	if utils.ContainsString(scopes, "kubeconfig") {
+		cp.copyAdminKubeConfig(user)
 	}
-	return nil, nil
+
+	return nil
+}
+
+// handleUploadCerts handles uploading certificates to manager k8s as secret
+func (cp *CertPlugin) handleUploadCerts(certParamMap map[string]string) error {
+	if certParamMap["uploadCerts"] != "true" {
+		return nil
+	}
+
+	log.Infof("upload all certs to manager k8s as secret")
+	if cp.namespace == "" {
+		log.Error("'namespace' is required when 'uploadCerts' is true")
+		return errors.New("'namespace' is required when 'uploadCerts' is true")
+	}
+	if err := cp.uploadCerts(cp.namespace); err != nil {
+		return errors.Wrap(err, "failed to upload certs")
+	}
+
+	return nil
 }
 
 // generateCerts generates all the certificates and keys necessary to run k8s
@@ -459,16 +549,16 @@ func (cp *CertPlugin) copyAdminKubeConfig(user string) {
 	cmd := fmt.Sprintf("cp -f /etc/kubernetes/admin.conf %s/config", configDir)
 
 	if configDir == rootDir && !utils.Exists(configDir) {
-		err := os.MkdirAll(configDir, 0755)
+		err := os.MkdirAll(configDir, pkiutil.DirDefaultPermission)
 		if err != nil {
 			log.Warnf("(ignore) failed to mkdir %s, err: %v", rootDir, err)
 		}
 	} else {
-		err := os.MkdirAll(configDir, 0755)
+		err := os.MkdirAll(configDir, pkiutil.DirDefaultPermission)
 		if err != nil {
 			log.Warnf("(ignore) failed to mkdir %s, err: %v", configDir, err)
 		}
-		err = os.MkdirAll(rootDir, 0755)
+		err = os.MkdirAll(rootDir, pkiutil.DirDefaultPermission)
 		if err != nil {
 			log.Warnf("(ignore) failed to mkdir %s, err: %v", rootDir, err)
 		}
@@ -544,6 +634,64 @@ func (cp *CertPlugin) loadGlobalCACert() error {
 	err = pkiutil.WriteCertAndKey(globalCACert, certs[0], key)
 	if err != nil {
 		return err
+	}
+	return nil
+}
+
+// loadConfigMapFromParentCluster load config from cluster api and save locally
+func (cp *CertPlugin) loadConfigMapFromParentCluster() error {
+	log.Infof("loading cert config ConfigMap %s/%s from parent cluster", pkiutil.CertConfigMapNamespace, pkiutil.CertConfigMapName)
+	cm := &corev1.ConfigMap{}
+	err := cp.k8sClient.Get(
+		context.Background(),
+		client.ObjectKey{Namespace: pkiutil.CertConfigMapNamespace, Name: pkiutil.CertConfigMapName},
+		cm,
+	)
+	if err != nil {
+		if apierrors.IsNotFound(err) {
+			log.Infof("ConfigMap %s/%s not found in parent cluster", pkiutil.CertConfigMapNamespace, pkiutil.CertConfigMapName)
+			return nil
+		}
+		log.Infof("get ConfigMap %s/%s from parent cluster", pkiutil.CertConfigMapNamespace, pkiutil.CertConfigMapName)
+		return err
+	}
+	if len(cm.Data) == 0 {
+		log.Infof("ConfigMap %s/%s has no data, nothing to write", pkiutil.CertConfigMapNamespace, pkiutil.CertConfigMapName)
+		return nil
+	}
+	if err := os.MkdirAll(pkiutil.CertConfigDir, pkiutil.DirDefaultPermission); err != nil {
+		return errors.Wrapf(err, "mkdir %s", pkiutil.CertConfigDir)
+	}
+	written := 0
+	for name, content := range cm.Data {
+		if !strings.HasSuffix(name, ".json") {
+			log.Debugf("skip non-json entry %s in ConfigMap", name)
+			continue
+		}
+		path := filepath.Join(pkiutil.CertConfigDir, name)
+		if err := os.WriteFile(path, []byte(content), pkiutil.FileDefaultPermission); err != nil {
+			log.Warnf("write file %s failed: %v", path, err)
+			continue
+		}
+		written++
+	}
+	if written == 0 {
+		log.Infof("no json entries written from ConfigMap %s/%s", pkiutil.CertConfigMapNamespace, pkiutil.CertConfigMapName)
+	}
+	return nil
+}
+
+// loadKubeConfigFromClusterAPI load user custom csr and signing policy config from cluster api
+func (cp *CertPlugin) loadKubeConfigFromClusterAPI() error {
+	certList := pkiutil.GetKubeConfigs()
+	for i, cert := range certList {
+		if cert.Name == "kubeconfig" {
+			certList[i].Name = "admin"
+		}
+		if err := cp.getCertFromSecret(cert.Name, cert.PkiPath); err != nil {
+			log.Errorf("failed to get cert from namespace %q secret %q", cp.namespace, cert.Name)
+			return err
+		}
 	}
 	return nil
 }

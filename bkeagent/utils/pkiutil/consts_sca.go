@@ -25,7 +25,7 @@ import (
 const (
 	// KubernetesDir is the directory Kubernetes owns for storing various configuration files
 	KubernetesDir = "/etc/kubernetes"
-
+	pemDir        = "/etc/kubernetes/pki"
 	// CACertAndKeyBaseName defines certificate authority base name
 	CACertAndKeyBaseName = "ca"
 	// CACertName defines certificate name
@@ -46,6 +46,13 @@ const (
 	GlobalCACertName = "global-ca.crt"
 	// GlobalCAKeyName defines certificate name
 	GlobalCAKeyName = "global-ca.key"
+
+	// CertConfigMapName is the ConfigMap name for certificate configuration
+	CertConfigMapName = "cluster-cert-config"
+	// CertConfigMapNamespace is the ConfigMap namespace for certificate configuration
+	CertConfigMapNamespace = "kube-system"
+	// CertConfigDir is the directory for saving certification config json files
+	CertConfigDir = "/etc/kubernetes/certs/config"
 
 	// APIServerCertAndKeyBaseName defines API's server certificate and key base name
 	APIServerCertAndKeyBaseName = "apiserver"
@@ -361,4 +368,9 @@ const (
 
 	// ControlPlaneTier is the value used in the tier label to identify control plane components
 	ControlPlaneTier = "control-plane"
+
+	// DirDefaultPermission is the default permission for creating directories (rwxr-xr-x)
+	DirDefaultPermission = 0755
+	// FileDefaultPermission is the default permission for creating files (rw-r--r--)
+	FileDefaultPermission = 0644
 )

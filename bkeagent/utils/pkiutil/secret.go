@@ -26,6 +26,7 @@ func StoreClusterAPICert(secret *corev1.Secret, pkiPath string) error {
 	bkeCert.PkiPath = pkiPath
 	switch {
 	case bkeCert.BaseName == ServiceAccountKeyBaseName:
+		log.Infof("store sa certification for cluster-api secret %q", secret.Name)
 		var pubKey *rsa.PublicKey
 		var certificateKey []*x509.Certificate
 		isRSACertificate := true
@@ -48,18 +49,22 @@ func StoreClusterAPICert(secret *corev1.Secret, pkiPath string) error {
 			return err
 		}
 
-	case bkeCert.BaseName == AdminKubeConfigFileName:
+	case bkeCert.BaseName == AdminKubeConfigFileName && bkeCert.Name == LocalKubeConfigFileName:
+
+		log.Infof("store kubeconfig for cluster-api secret %q", secret.Name)
 		if secret.Data["ha"] != nil {
+			log.Infof("store kubeconfig ha data for secret %q", secret.Name)
 			if err := writeKubeConfig(bkeCert, secret.Data["ha"]); err != nil {
 				return err
 			}
 		} else {
+			log.Infof("store kubeconfig value data for secret %q", secret.Name)
 			if err := writeKubeConfig(bkeCert, secret.Data["value"]); err != nil {
 				return err
 			}
 		}
-
 	default:
+		log.Infof("store certificate for cluster-api secret %q", secret.Name)
 		certs, err := ParseCertsPEM(secret.Data[TLSCrtDataName])
 		if err != nil {
 			return err
@@ -78,7 +83,15 @@ func StoreClusterAPICert(secret *corev1.Secret, pkiPath string) error {
 }
 
 func convertSecretCertToBKECert(secret *corev1.Secret) *BKECert {
-	for _, bkeCert := range GetClusterAPICertList() {
+	bkeCertList := GetClusterAPICertList()
+	kubeConfigs := GetKubeConfigs()
+	for i, kubeConfig := range kubeConfigs {
+		if kubeConfig.Name == "kubeconfig" {
+			kubeConfigs[i].Name = "admin"
+		}
+	}
+	bkeCertList = append(bkeCertList, kubeConfigs...)
+	for _, bkeCert := range bkeCertList {
 		if strings.HasSuffix(secret.GetName(), bkeCert.Name) {
 			return bkeCert
 		}
