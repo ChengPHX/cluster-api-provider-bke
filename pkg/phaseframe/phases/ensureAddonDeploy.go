@@ -247,6 +247,10 @@ func (e *EnsureAddonDeploy) addonBeforeCreateCustomOperate(addon *confv1beta1.Pr
 			e.Ctx.Log.Warn("DeployAddonError", "create cluster-api bke config configmap failed: %s", err.Error())
 			return err
 		}
+		if err := e.createClusterAPIPatchconfigCm(); err != nil {
+			e.Ctx.Log.Warn("DeployAddonError", "create cluster-api patch config configmap failed: %s", err.Error())
+			return err
+		}
 	case constant.OpenFuyaoSystemController:
 		if err := e.addControlPlaneLabels(); err != nil {
 			e.Ctx.Log.Warn("AddLabelsError", "add control plane labels failed: %s", err.Error())
@@ -582,6 +586,18 @@ func (e *EnsureAddonDeploy) createClusterAPIBkeconfigCm() error {
 			return err
 		}
 	}
+	log.Info("BeforeCreateCustomOperate", "create cluster-api bke-config cm for cluster-api success")
+	return nil
+}
+
+func (e *EnsureAddonDeploy) createClusterAPIPatchconfigCm() error {
+	ctx, c, bkeCluster, _, log := e.Ctx.Untie()
+
+	if err := phaseutil.MigratePatchConfigCM(ctx, c, e.remoteClient); err != nil {
+		log.Error(constant.InternalErrorReason, "failed to migrate BKECluster %q patch-config cm to remote cluster, err：%v", utils.ClientObjNS(bkeCluster), err)
+		return err
+	}
+
 	log.Info("BeforeCreateCustomOperate", "create cluster-api bke-config cm for cluster-api success")
 	return nil
 }
