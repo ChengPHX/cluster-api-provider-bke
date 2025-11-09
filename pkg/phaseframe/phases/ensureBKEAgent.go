@@ -28,6 +28,8 @@ import (
 
 const (
 	EnsureBKEAgentName confv1beta1.BKEClusterPhase = "EnsureBKEAgent"
+	// DefaultExtendManifestsDir addon安装yaml挂载路径
+	DefaultExtendManifestsDir = "/etc/kubernetes/addons/manifests"
 	// deployCertDir 是远端 registry 的证书目录
 	deployCertDir = "/etc/openFuyao"
 	// deployCACrt 是 本地 CA 证书文件全路径
@@ -278,7 +280,7 @@ func (e *EnsureBKEAgent) sshPushAgent(ctx context.Context, hosts bkessh.Hosts, l
 		FileUp: fileUpList, // 动态列表：仅包含存在的文件
 		Cmds: bkessh.Commands{
 			//在要推送的 节点上创建文件夹，且权限正确
-			fmt.Sprintf("mkdir -p -m 755 %s ", deployCertDir),
+			fmt.Sprintf("mkdir -p -m 755 %s ", deployCertDir), fmt.Sprintf("mkdir -p -m 755 %s ", DefaultExtendManifestsDir),
 			"mv -f /usr/local/bin/bkeagent_* /usr/local/bin/bkeagent",
 			"mkdir -p -m 777 /etc/bkeagent",
 			"chmod +x /usr/local/bin/bkeagent",
