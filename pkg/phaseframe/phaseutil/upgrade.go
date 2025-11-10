@@ -3,7 +3,6 @@ package phaseutil
 import (
 	"context"
 	"fmt"
-	"os"
 	"strings"
 	"time"
 
@@ -116,14 +115,10 @@ type FileDownload struct {
 	Files   []string `json:"files" yaml:"files"`
 }
 
-func GetPatchConfig(fileName string) (*PatchConfig, error) {
+func GetPatchConfig(data string) (*PatchConfig, error) {
 	cfg := &PatchConfig{}
-	yamlFile, err := os.ReadFile(fileName)
-	if err != nil {
-		return nil, errors.Errorf("failed to read %s, err %s", fileName, err)
-	}
-	if err = yaml.Unmarshal(yamlFile, cfg); err != nil {
-		return nil, errors.Errorf("Unable to serialize file %s, err %s", fileName, err)
+	if err := yaml.Unmarshal([]byte(data), cfg); err != nil {
+		return nil, errors.Errorf("Unable to serialize data %s, err %s", data, err)
 	}
 	return cfg, nil
 }
