@@ -26,6 +26,7 @@ import (
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/util/retry"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/kube"
@@ -151,21 +152,35 @@ func (e *EnsureComponentUpgrade) getPatchConfig() (*phaseutil.PatchConfig, error
 	openFuyaoVersion := bkeCluster.Spec.ClusterConfig.Cluster.OpenFuyaoVersion
 	log.Info(constant.ComponentUpgradingReason, "openFuyaoVersion: %v", openFuyaoVersion)
 
+	bkeCmKey := fmt.Sprintf("patch.%s", openFuyaoVersion)
+	patchCmKey := fmt.Sprintf("cm.%s", openFuyaoVersion)
+
 	localConfigMap := &corev1.ConfigMap{}
 	if err := c.Get(ctx, constant.GetLocalConfigMapObjectKey(), localConfigMap); err != nil {
 		log.Error(constant.InternalErrorReason, "failed to get local cluster bke-config cm, err: %v", err)
 		return nil, fmt.Errorf("get cm failed %v", err)
 	}
 
-	cmKey := fmt.Sprintf("patchFile.%s", openFuyaoVersion)
-	log.Info(constant.ComponentUpgradingReason, "local cluster config map: %+v", localConfigMap)
-
-	if _, ok := localConfigMap.Data[cmKey]; !ok {
-		return nil, fmt.Errorf("patchFile %s not found in config", cmKey)
+	if _, ok := localConfigMap.Data[bkeCmKey]; !ok {
+		return nil, fmt.Errorf("patch info %s not found in local config", bkeCmKey)
 	}
 
-	log.Info(constant.ComponentUpgradingReason, "get patch config file: %v", localConfigMap.Data[cmKey])
-	return phaseutil.GetPatchConfig(localConfigMap.Data[cmKey])
+	cmKey := client.ObjectKey{
+		Namespace: "openfuyao-patch",
+		Name:      patchCmKey,
+	}
+	patchConfigMap := &corev1.ConfigMap{}
+	if err := c.Get(ctx, cmKey, patchConfigMap); err != nil {
+		log.Error(constant.InternalErrorReason, "failed to get patch cm, err: %v", err)
+		return nil, fmt.Errorf("get cm failed %v", err)
+	}
+
+	if _, ok := patchConfigMap.Data[openFuyaoVersion]; !ok {
+		return nil, fmt.Errorf("patch info %s not found in patch config", openFuyaoVersion)
+	}
+
+	log.Info(constant.ComponentUpgradingReason, "get patch config file: %v", patchConfigMap.Data[openFuyaoVersion])
+	return phaseutil.GetPatchConfig(patchConfigMap.Data[openFuyaoVersion])
 }
 
 func (e *EnsureComponentUpgrade) processImageUpdates(patchCfg *phaseutil.PatchConfig) error {
