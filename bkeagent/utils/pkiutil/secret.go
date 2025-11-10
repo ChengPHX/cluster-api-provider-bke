@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/pkg/errors"
+	"github.com/wsva/lib_go/crypto"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -18,70 +19,116 @@ import (
 	"gopkg.openfuyao.cn/bkeagent/utils/log"
 )
 
+// StoreClusterAPICert processes and stores cluster API certificates from Kubernetes secrets
+// It handles different types of certificates including service account keys, kubeconfig, and general TLS certificates
 func StoreClusterAPICert(secret *corev1.Secret, pkiPath string) error {
 	bkeCert := convertSecretCertToBKECert(secret)
 	if bkeCert == nil {
 		return errors.Errorf("can't find bke cert for secret %q", secret.Name)
 	}
 	bkeCert.PkiPath = pkiPath
+
 	switch {
 	case bkeCert.BaseName == ServiceAccountKeyBaseName:
-		log.Infof("store sa certification for cluster-api secret %q", secret.Name)
-		var pubKey *rsa.PublicKey
-		var certificateKey []*x509.Certificate
-		isRSACertificate := true
-		pubKey, err := ParsePublicKeyPEM(secret.Data[TLSCrtDataName])
-		if err != nil {
-			isRSACertificate = false
-			certificateKey, err = ParseCertsPEM(secret.Data[TLSCrtDataName])
-			if err != nil {
-				return err
-			}
-		}
-
-		priKey, err := ParsePrivateKeyPEM(secret.Data[TLSKeyDataName])
-		if err != nil {
-			return err
-		}
-
-		err = writePubAndKey(bkeCert, certificateKey, pubKey, priKey, isRSACertificate)
-		if err != nil {
-			return err
-		}
-
+		return storeServiceAccountCert(secret, bkeCert)
 	case bkeCert.BaseName == AdminKubeConfigFileName && bkeCert.Name == LocalKubeConfigFileName:
-
-		log.Infof("store kubeconfig for cluster-api secret %q", secret.Name)
-		if secret.Data["ha"] != nil {
-			log.Infof("store kubeconfig ha data for secret %q", secret.Name)
-			if err := writeKubeConfig(bkeCert, secret.Data["ha"]); err != nil {
-				return err
-			}
-		} else {
-			log.Infof("store kubeconfig value data for secret %q", secret.Name)
-			if err := writeKubeConfig(bkeCert, secret.Data["value"]); err != nil {
-				return err
-			}
-		}
+		return storeKubeConfigCert(secret, bkeCert)
 	default:
-		log.Infof("store certificate for cluster-api secret %q", secret.Name)
-		certs, err := ParseCertsPEM(secret.Data[TLSCrtDataName])
-		if err != nil {
-			return err
-		}
+		return storeDefaultCert(secret, bkeCert)
+	}
+}
 
-		key, err := ParsePrivateKeyPEM(secret.Data[TLSKeyDataName])
+// storeServiceAccountCert handles service account certificate storage
+// It processes RSA public/private key pairs and writes them to the appropriate location
+func storeServiceAccountCert(secret *corev1.Secret, bkeCert *BKECert) error {
+	log.Infof("store sa certification for cluster-api secret %q", secret.Name)
+
+	var pubKey *rsa.PublicKey
+	var certificateKey []*x509.Certificate
+	isRSACertificate := true
+
+	pubKey, err := ParsePublicKeyPEM(secret.Data[TLSCrtDataName])
+	if err != nil {
+		isRSACertificate = false
+		certificateKey, err = crypto.ParseCertsPEM(secret.Data[TLSCrtDataName])
 		if err != nil {
-			return err
-		}
-		if err := WriteCertAndKey(bkeCert, certs[0], key); err != nil {
 			return err
 		}
 	}
+
+	priKeyInterface, err := crypto.ParsePrivateKeyPEM(secret.Data[TLSKeyDataName])
+	if err != nil {
+		return err
+	}
+
+	// Type assertion to ensure it's an RSA private key
+	priKey, ok := priKeyInterface.(*rsa.PrivateKey)
+	if !ok {
+		return fmt.Errorf("expected RSA private key, got %T", priKeyInterface)
+	}
+
+	err = writePubAndKey(bkeCert, certificateKey, pubKey, priKey, isRSACertificate)
+	if err != nil {
+		return err
+	}
+
 	log.Infof("store cluster api cert %q", bkeCert.Name)
 	return nil
 }
 
+// storeKubeConfigCert handles kubeconfig certificate storage
+// It processes kubeconfig data from either 'ha' or 'value' fields in the secret
+func storeKubeConfigCert(secret *corev1.Secret, bkeCert *BKECert) error {
+	log.Infof("store kubeconfig for cluster-api secret %q", secret.Name)
+
+	var data []byte
+	if secret.Data["ha"] != nil {
+		log.Infof("store kubeconfig ha data for secret %q", secret.Name)
+		data = secret.Data["ha"]
+	} else {
+		log.Infof("store kubeconfig value data for secret %q", secret.Name)
+		data = secret.Data["value"]
+	}
+
+	if err := writeKubeConfig(bkeCert, data); err != nil {
+		return err
+	}
+
+	log.Infof("store cluster api cert %q", bkeCert.Name)
+	return nil
+}
+
+// storeDefaultCert handles general TLS certificate storage
+// It processes standard X.509 certificates and RSA private keys
+func storeDefaultCert(secret *corev1.Secret, bkeCert *BKECert) error {
+	log.Infof("store certificate for cluster-api secret %q", secret.Name)
+
+	certs, err := crypto.ParseCertsPEM(secret.Data[TLSCrtDataName])
+	if err != nil {
+		return err
+	}
+
+	keyInterface, err := crypto.ParsePrivateKeyPEM(secret.Data[TLSKeyDataName])
+	if err != nil {
+		return err
+	}
+
+	priKey, ok := keyInterface.(*rsa.PrivateKey)
+	if !ok {
+		return fmt.Errorf("expected RSA private key, got %T", keyInterface)
+	}
+
+	if err := WriteCertAndKey(bkeCert, certs[0], priKey); err != nil {
+		return err
+	}
+
+	log.Infof("store cluster api cert %q", bkeCert.Name)
+	return nil
+}
+
+// convertSecretCertToBKECert converts a Kubernetes secret to a BKECert object
+// It matches the secret name against the list of known BKE certificates and kubeconfigs
+// Special handling is applied for kubeconfig certificates which are renamed to "admin"
 func convertSecretCertToBKECert(secret *corev1.Secret) *BKECert {
 	bkeCertList := GetClusterAPICertList()
 	kubeConfigs := GetKubeConfigs()
@@ -99,6 +146,9 @@ func convertSecretCertToBKECert(secret *corev1.Secret) *BKECert {
 	return nil
 }
 
+// UploadBocloudCertToClusterAPI uploads Bocloud certificate files to the cluster as Kubernetes secrets
+// It reads certificate and key files from the filesystem and creates a secret in the specified namespace
+// If the secret already exists, it logs the information and continues without error
 func UploadBocloudCertToClusterAPI(c client.Client, certSpec *BocloudCert, namespace, clusterName string) error {
 	crtFile, err := os.ReadFile(pathForBocloudCert(certSpec))
 	if err != nil {
@@ -138,6 +188,9 @@ func UploadBocloudCertToClusterAPI(c client.Client, certSpec *BocloudCert, names
 	return nil
 }
 
+// UploadBKECertToClusterAPI uploads BKE certificate files to the cluster as Kubernetes secrets
+// It handles different certificate types including service account keys which use public keys instead of certificates
+// If the secret already exists, it logs the information and continues without error
 func UploadBKECertToClusterAPI(c client.Client, certSpec *BKECert, namespace, clusterName string) error {
 
 	var crtFile []byte

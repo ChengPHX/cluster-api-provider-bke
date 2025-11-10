@@ -298,7 +298,7 @@ func (ep *EnvPlugin) checkHost() error {
 		if host == "" {
 			continue
 		}
-		for _, record := range h.Records() {
+		for _, record := range h.inner.Records() {
 			hostWithIP := strings.Split(strings.TrimSpace(host), ":")
 			if len(hostWithIP) != 2 {
 				return errors.Errorf("check hosts failed,hosts format error, host: %s", host)

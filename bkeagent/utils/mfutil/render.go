@@ -19,10 +19,12 @@ import (
 	bkeinit "gopkg.openfuyao.cn/bkecommon/cluster/initialize"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	bkenet "gopkg.openfuyao.cn/bkecommon/utils/net"
+	kubeadmapi "k8s.io/kubernetes/cmd/kubeadm/app/apis/kubeadm"
+	"k8s.io/kubernetes/cmd/kubeadm/app/util/etcd"
 
 	"gopkg.openfuyao.cn/bkeagent/utils"
 	"gopkg.openfuyao.cn/bkeagent/utils/clientutil"
-	"gopkg.openfuyao.cn/bkeagent/utils/etcd"
+	bkeetcd "gopkg.openfuyao.cn/bkeagent/utils/etcd"
 	"gopkg.openfuyao.cn/bkeagent/utils/log"
 )
 
@@ -117,7 +119,7 @@ func renderEtcd(c *BKEComponent, cfg *BootScope) error {
 	if err != nil {
 		return err
 	}
-	etcdPeerAddress := etcd.GetPeerURL(cfg.HostIP)
+	etcdPeerAddress := etcd.GetPeerURL(&kubeadmapi.APIEndpoint{AdvertiseAddress: cfg.HostIP})
 
 	init, ok := cfg.Extra["Init"]
 	if ok && !init.(bool) {
@@ -151,7 +153,7 @@ func renderEtcd(c *BKEComponent, cfg *BootScope) error {
 			cfg.Extra["EtcdInitialCluster"] = initialCluster
 		} else {
 			log.Infof("adding etcd member: %s", etcdPeerAddress)
-			cfg.Extra["EtcdInitialCluster"], err = etcdClient.AddMemberAsLearner(cfg.HostName, etcdPeerAddress)
+			cfg.Extra["EtcdInitialCluster"], err = etcdClient.AddMember(cfg.HostName, etcdPeerAddress)
 			if err != nil {
 				return err
 			}
@@ -166,16 +168,6 @@ func renderEtcd(c *BKEComponent, cfg *BootScope) error {
 		return err
 	}
 
-	if ok && !init.(bool) {
-		learnerID, err := etcdClient.GetMemberID(etcdPeerAddress)
-		if err != nil {
-			return err
-		}
-		err = etcdClient.MemberPromote(learnerID)
-		if err != nil {
-			return err
-		}
-	}
 	return nil
 }
 
@@ -495,7 +487,7 @@ func etcdFuncMap() *template.FuncMap {
 			if len(members) == 0 {
 				ip, _ := bkenet.GetExternalIP()
 				hostname := utils.HostName()
-				return fmt.Sprintf("%s=https://%s:%d", hostname, ip, etcd.EtcdListenPeerPort)
+				return fmt.Sprintf("%s=https://%s:%d", hostname, ip, bkeetcd.EtcdListenPeerPort)
 			}
 			var result []string
 			for _, member := range members {
