@@ -327,11 +327,15 @@ func (ep *EnvPlugin) initFirewall() error {
 	}
 
 	if initSystem.ServiceExists("ufw") {
-		log.Info("stop ufw")
-		if err := initSystem.ServiceStop("ufw"); err != nil {
-			log.Errorf("Stop ufw failed: %v", err)
-			return err
+
+		if initSystem.ServiceIsActive("ufw") {
+			log.Info("stop ufw")
+			if err := initSystem.ServiceStop("ufw"); err != nil {
+				log.Errorf("Stop ufw failed: %v", err)
+				return err
+			}
 		}
+
 		log.Infof("disable ufw")
 		if err := initSystem.ServiceDisable("ufw"); err != nil {
 			log.Warnf("Disable ufw failed: %v", err)

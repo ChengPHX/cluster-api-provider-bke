@@ -5,24 +5,27 @@ import (
 	"net"
 	"time"
 
-	"gopkg.openfuyao.cn/bkeagent/utils"
 	certutil "k8s.io/client-go/util/cert"
+
+	"gopkg.openfuyao.cn/bkeagent/utils"
 )
 
-// BKECert represents a certificate that bkeagent will create to function properly.
+var (
+	localhost = "127.0.0.1"
+)
+
+// BKECert represents a TLS certificate managed by bkeagent for secure communications.
 type BKECert struct {
-	Name     string
-	LongName string
-	BaseName string
-	CAName   string
-	PkiPath  string
-	IsCA     bool
-	// Some attributes will depend on the InitConfiguration, only known at runtime.
-	// These functions will be run in series, passed both the InitConfiguration and a cert Config.
-	Config CertConfig
+	Name     string // Short identifier for the certificate.
+	LongName string // Detailed description for human readability.
+	BaseName string // Base filename for certificate and key files.
+	CAName   string // Name of the Certificate Authority used for signing.
+	PkiPath  string // Directory path to store the certificate.
+	IsCA     bool   // Indicates whether this certificate is a CA.
+	Config   CertConfig
 }
 
-// CertConfig is a wrapper around certutil.Config extending it with PublicKeyAlgorithm.
+// CertConfig extends certutil.Config by adding key algorithm, validity, and key usage fields.
 type CertConfig struct {
 	certutil.Config
 	BaseUsages         []x509.KeyUsage
@@ -30,20 +33,23 @@ type CertConfig struct {
 	PublicKeyAlgorithm x509.PublicKeyAlgorithm
 
 	KeySize            int
-	Country            []string // C
-	Province           []string // ST
-	Locality           []string // L
-	OrganizationalUnit []string // OU
+	Country            []string // Country (C)
+	Province           []string // State or Province (ST)
+	Locality           []string // Locality or City (L)
+	OrganizationalUnit []string // Organizational Unit (OU)
 }
 
+// Certificates is a slice of BKECert.
 type Certificates []*BKECert
 
+// SetPkiPath sets the PKI path for all certificates in the collection.
 func (c *Certificates) SetPkiPath(pkiPath string) {
 	for _, cert := range *c {
 		cert.PkiPath = pkiPath
 	}
 }
 
+// Export returns a list of certificate and key file paths that should be generated.
 func (c *Certificates) Export(pkiDirPath string) []string {
 	c.SetPkiPath(pkiDirPath)
 	var files []string
@@ -59,19 +65,15 @@ func (c *Certificates) Export(pkiDirPath string) []string {
 	return files
 }
 
-// GetDefaultCertList returns the default list of certificates that should be created.
-// without sa and kubeconfig
-func GetDefaultCertList() Certificates {
+// getCommonCoreCerts returns the common set of certificates used by multiple configurations.
+// This includes root CA, API server, kubelet client, front proxy, and etcd certificates.
+func getCommonCoreCerts() Certificates {
 	return Certificates{
 		BKECertRootCA(),
-
 		BKECertAPIServer(),
-
 		BKECertKubeletClient(),
-		// Front Proxy certs
 		BKECertFrontProxyCA(),
 		BKECertFrontProxyClient(),
-		// etcd certs
 		BKECertEtcdCA(),
 		BKECertEtcdServer(),
 		BKECertEtcdPeer(),
@@ -79,23 +81,27 @@ func GetDefaultCertList() Certificates {
 		BKECertEtcdAPIClient(),
 	}
 }
+
+// GetDefaultCertList returns the default list of certificates to create (excluding SA and kubeconfig).
+func GetDefaultCertList() Certificates {
+	return getCommonCoreCerts()
+}
+
+// GetUserCustomCerts returns the list of certificates for user-defined configurations.
+func GetUserCustomCerts() Certificates {
+	return getCommonCoreCerts()
+}
+
+// GetTargetClusterCertList returns all certificates required for a target cluster deployment.
 func GetTargetClusterCertList() Certificates {
 	return Certificates{
-		// CA
 		BKECertRootCA(),
 		BKECertEtcdCA(),
 		BKECertFrontProxyCA(),
-
-		// SA
 		BKECertServiceAccount(),
-
-		//certificates
 		BKECertAPIServer(),
 		BKECertKubeletClient(),
-
-		// Front Proxy certs
 		BKECertFrontProxyClient(),
-		// etcd certs
 		BKECertEtcdServer(),
 		BKECertEtcdPeer(),
 		BKECertEtcdHealthcheck(),
@@ -103,46 +109,17 @@ func GetTargetClusterCertList() Certificates {
 	}
 }
 
-// GetUserCustomCerts get user custom certs
-func GetUserCustomCerts() Certificates {
-	return Certificates{
-		BKECertRootCA(),
-		BKECertAPIServer(),
-		BKECertKubeletClient(),
-
-		// Front Proxy certs
-		BKECertFrontProxyCA(),
-		BKECertFrontProxyClient(),
-
-		// etcd certs
-		BKECertEtcdCA(),
-		BKECertEtcdServer(),
-		BKECertEtcdPeer(),
-		BKECertEtcdHealthcheck(),
-		BKECertEtcdAPIClient(),
-	}
-}
-
+// GetClusterAPICertList returns all certificates required by the Cluster API.
 func GetClusterAPICertList() Certificates {
 	return Certificates{
-		// CA
 		BKECertRootCA(),
 		BKECertEtcdCA(),
 		BKECertFrontProxyCA(),
-
-		// SA
 		BKECertServiceAccount(),
-
-		// kubeconfig
 		BKEAdminKubeConfig(),
-
-		// certificates
 		BKECertAPIServer(),
 		BKECertKubeletClient(),
-
-		// Front Proxy certs
 		BKECertFrontProxyClient(),
-		// etcd certs
 		BKECertEtcdServer(),
 		BKECertEtcdPeer(),
 		BKECertEtcdHealthcheck(),
@@ -150,14 +127,12 @@ func GetClusterAPICertList() Certificates {
 	}
 }
 
-// GetCertsWithoutCA returns all of the certificates except the CA certs.
+// GetCertsWithoutCA returns all non-CA certificates.
 func GetCertsWithoutCA() Certificates {
 	return Certificates{
 		BKECertAPIServer(),
 		BKECertKubeletClient(),
-		// Front Proxy certs
 		BKECertFrontProxyClient(),
-		// etcd certs
 		BKECertEtcdServer(),
 		BKECertEtcdPeer(),
 		BKECertEtcdHealthcheck(),
@@ -165,7 +140,7 @@ func GetCertsWithoutCA() Certificates {
 	}
 }
 
-// GetCACerts returns all of the CA certificates.
+// GetCACerts returns all CA certificates.
 func GetCACerts() Certificates {
 	return Certificates{
 		BKECertRootCA(),
@@ -174,22 +149,19 @@ func GetCACerts() Certificates {
 	}
 }
 
-// GetCertsWithoutEtcd returns all of the certificates BKE needs when etcd is hosted externally.
+// GetCertsWithoutEtcd returns all certificates excluding etcd-related ones (for external etcd setups).
 func GetCertsWithoutEtcd() Certificates {
 	return Certificates{
-		// CA
 		BKECertRootCA(),
-		// certificates
 		BKECertAPIServer(),
 		BKECertKubeletClient(),
-		// SA
 		BKECertServiceAccount(),
-		// Front Proxy certs
 		BKECertFrontProxyCA(),
 		BKECertFrontProxyClient(),
 	}
 }
 
+// GetEtcdCerts returns all etcd-related certificates.
 func GetEtcdCerts() Certificates {
 	return Certificates{
 		BKECertEtcdCA(),
@@ -200,6 +172,7 @@ func GetEtcdCerts() Certificates {
 	}
 }
 
+// GetKubeConfigs returns all kubeconfig-related certificates.
 func GetKubeConfigs() Certificates {
 	return Certificates{
 		BKEAdminKubeConfig(),
@@ -209,6 +182,7 @@ func GetKubeConfigs() Certificates {
 	}
 }
 
+// BKEAdminKubeConfig returns the admin kubeconfig certificate.
 func BKEAdminKubeConfig() *BKECert {
 	return &BKECert{
 		Name:     "kubeconfig",
@@ -225,6 +199,7 @@ func BKEAdminKubeConfig() *BKECert {
 	}
 }
 
+// BKEKubeletKubeConfig returns the kubeconfig certificate for kubelet.
 func BKEKubeletKubeConfig() *BKECert {
 	nodeName := utils.HostName()
 	return &BKECert{
@@ -242,6 +217,7 @@ func BKEKubeletKubeConfig() *BKECert {
 	}
 }
 
+// BKEControllerKubeConfig returns the kubeconfig certificate for the controller-manager.
 func BKEControllerKubeConfig() *BKECert {
 	return &BKECert{
 		Name:     "controller-manager",
@@ -257,6 +233,7 @@ func BKEControllerKubeConfig() *BKECert {
 	}
 }
 
+// BKESchedulerKubeConfig returns the kubeconfig certificate for the scheduler.
 func BKESchedulerKubeConfig() *BKECert {
 	return &BKECert{
 		Name:     "scheduler",
@@ -272,14 +249,21 @@ func BKESchedulerKubeConfig() *BKECert {
 	}
 }
 
+// BKECertServiceAccount returns the certificate used for service account token signing.
 func BKECertServiceAccount() *BKECert {
 	return &BKECert{
 		Name:     "sa",
 		LongName: "certificate for the service account token issuer",
 		BaseName: ServiceAccountKeyBaseName,
+		Config: CertConfig{
+			Config: certutil.Config{
+				CommonName: ServiceAccountKeyBaseName,
+			},
+		},
 	}
 }
 
+// BKECertRootCA returns the Root CA certificate.
 func BKECertRootCA() *BKECert {
 	return &BKECert{
 		Name:     "ca",
@@ -294,7 +278,7 @@ func BKECertRootCA() *BKECert {
 	}
 }
 
-// BKECertAPIServer is the definition of the cert used to serve the Kubernetes API.
+// BKECertAPIServer returns the certificate used by the Kubernetes API server.
 func BKECertAPIServer() *BKECert {
 	return &BKECert{
 		Name:     "apiserver",
@@ -324,7 +308,7 @@ func BKECertAPIServer() *BKECert {
 	}
 }
 
-// BKECertKubeletClient is the definition of the cert used by the API server to access the kubelet.
+// BKECertKubeletClient returns the certificate used by the API server to connect to kubelet.
 func BKECertKubeletClient() *BKECert {
 	return &BKECert{
 		Name:     "apiserver-kubelet-client",
@@ -341,7 +325,7 @@ func BKECertKubeletClient() *BKECert {
 	}
 }
 
-// BKECertFrontProxyCA is the definition of the CA used for the front end proxy.
+// BKECertFrontProxyCA returns the CA certificate for the front proxy.
 func BKECertFrontProxyCA() *BKECert {
 	return &BKECert{
 		Name:     "proxy",
@@ -356,7 +340,7 @@ func BKECertFrontProxyCA() *BKECert {
 	}
 }
 
-// BKECertFrontProxyClient is the definition of the cert used by the API server to access the front proxy.
+// BKECertFrontProxyClient returns the client certificate for the front proxy.
 func BKECertFrontProxyClient() *BKECert {
 	return &BKECert{
 		Name:     "front-proxy-client",
@@ -372,7 +356,7 @@ func BKECertFrontProxyClient() *BKECert {
 	}
 }
 
-// BKECertEtcdCA is the definition of the root CA used by the hosted etcd server.
+// BKECertEtcdCA returns the self-signed CA certificate used by etcd.
 func BKECertEtcdCA() *BKECert {
 	return &BKECert{
 		Name:     "etcd",
@@ -387,7 +371,7 @@ func BKECertEtcdCA() *BKECert {
 	}
 }
 
-// BKECertEtcdServer is the definition of the cert used to serve etcd to clients.
+// BKECertEtcdServer returns the server certificate for etcd.
 func BKECertEtcdServer() *BKECert {
 	return &BKECert{
 		Name:     "etcd-server",
@@ -396,27 +380,15 @@ func BKECertEtcdServer() *BKECert {
 		CAName:   "etcd-ca",
 		Config: CertConfig{
 			Config: certutil.Config{
-				// TODO: etcd 3.2 introduced an undocumented requirement for ClientAuth usage on the
-				// server cert: https://github.com/coreos/etcd/issues/9785#issuecomment-396715692
-				// Once the upstream issue is resolved, this should be returned to only allowing
-				// ServerAuth usage.
-				Usages: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth},
-				AltNames: certutil.AltNames{
-					DNSNames: []string{
-						"localhost",
-					},
-					IPs: []net.IP{
-						net.IPv4(127, 0, 0, 1),
-						net.IPv6loopback,
-						net.IPv6zero,
-					},
-				},
+				CommonName: "etcd-server",
+				Usages:     []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth},
+				AltNames:   getEtcdAltNames(),
 			},
 		},
 	}
 }
 
-// BKECertEtcdPeer is the definition of the cert used by etcd peers to access each other.
+// BKECertEtcdPeer returns the certificate for etcd peer communication.
 func BKECertEtcdPeer() *BKECert {
 	return &BKECert{
 		Name:     "etcd-peer",
@@ -425,23 +397,15 @@ func BKECertEtcdPeer() *BKECert {
 		CAName:   "etcd-ca",
 		Config: CertConfig{
 			Config: certutil.Config{
-				Usages: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth},
-				AltNames: certutil.AltNames{
-					DNSNames: []string{
-						"localhost",
-					},
-					IPs: []net.IP{
-						net.IPv4(127, 0, 0, 1),
-						net.IPv6loopback,
-						net.IPv6zero,
-					},
-				},
+				CommonName: "etcd-peer",
+				Usages:     []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth},
+				AltNames:   getEtcdAltNames(),
 			},
 		},
 	}
 }
 
-// BKECertEtcdHealthcheck is the definition of the cert used by Kubernetes to check the health of the etcd server.
+// BKECertEtcdHealthcheck returns the certificate used by Kubernetes to perform etcd health checks.
 func BKECertEtcdHealthcheck() *BKECert {
 	return &BKECert{
 		Name:     "etcd-healthcheck-client",
@@ -458,11 +422,11 @@ func BKECertEtcdHealthcheck() *BKECert {
 	}
 }
 
-// BKECertEtcdAPIClient is the definition of the cert used by the API server to access etcd.
+// BKECertEtcdAPIClient returns the certificate used by the API server to access etcd.
 func BKECertEtcdAPIClient() *BKECert {
 	return &BKECert{
 		Name:     "apiserver-etcd-client",
-		LongName: "certificate the apiserver uses to access etcd",
+		LongName: "certificate for the apiserver to access etcd",
 		BaseName: APIServerEtcdClientCertAndKeyBaseName,
 		CAName:   "etcd-ca",
 		Config: CertConfig{
@@ -471,6 +435,18 @@ func BKECertEtcdAPIClient() *BKECert {
 				Organization: []string{SystemPrivilegedGroup},
 				Usages:       []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
 			},
+		},
+	}
+}
+
+// getEtcdAltNames returns common alternative names used by etcd certificates.
+func getEtcdAltNames() certutil.AltNames {
+	return certutil.AltNames{
+		DNSNames: []string{"localhost"},
+		IPs: []net.IP{
+			net.ParseIP(localhost),
+			net.IPv6loopback,
+			net.IPv6zero,
 		},
 	}
 }

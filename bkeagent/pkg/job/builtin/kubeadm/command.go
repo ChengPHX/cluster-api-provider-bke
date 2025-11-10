@@ -19,6 +19,8 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/tools/clientcmd"
+	"k8s.io/kubernetes/cmd/kubeadm/app/util/etcd"
+	kubeadmutil "k8s.io/kubernetes/cmd/kubeadm/app/util/kubeconfig"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	backupPlugin "gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/backup"
@@ -29,8 +31,7 @@ import (
 	kubeletPlugin "gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/kubeadm/kubelet"
 	manifestsPlugin "gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/kubeadm/manifests"
 	"gopkg.openfuyao.cn/bkeagent/utils"
-	"gopkg.openfuyao.cn/bkeagent/utils/clientutil"
-	"gopkg.openfuyao.cn/bkeagent/utils/etcd"
+	bkeetcd "gopkg.openfuyao.cn/bkeagent/utils/etcd"
 	"gopkg.openfuyao.cn/bkeagent/utils/log"
 	"gopkg.openfuyao.cn/bkeagent/utils/mfutil"
 	"gopkg.openfuyao.cn/bkeagent/utils/pkiutil"
@@ -480,7 +481,7 @@ func (k *KubeadmPlugin) backupClusterEtc(clusterType string) error {
 }
 
 func (k *KubeadmPlugin) backupEtcd() error {
-	client, err := clientutil.ClientSetFromFile(pkiutil.GetDefaultKubeConfigPath())
+	client, err := kubeadmutil.ClientSetFromFile(pkiutil.GetDefaultKubeConfigPath())
 	if err != nil {
 		return err
 	}
@@ -506,7 +507,7 @@ func (k *KubeadmPlugin) backupEtcd() error {
 
 	backupPath := filepath.Join(backupDir, backupName)
 
-	return etcdClient.Save(backupPath)
+	return bkeetcd.Save(etcdClient, backupPath)
 }
 
 func getKubeletDataRootDir(boot *mfutil.BootScope) string {
