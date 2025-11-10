@@ -127,6 +127,7 @@ func (e *ENV) New() error {
 	commandSpec := GenerateDefaultCommandSpec()
 	commandSpec.TTLSecondsAfterFinished = 0
 	commandSpec.Commands = []agentv1beta1.ExecCommand{
+
 		// Check whether the host hardware resources are sufficient to run k8s
 		{
 			ID: "node hardware resources check",

@@ -115,11 +115,20 @@ func BKEClusterSpecChange() predicate.Funcs {
 			}
 			return obj != nil
 		},
+		DeleteFunc: func(e event.DeleteEvent) bool {
+			return false
+		},
+		GenericFunc: func(e event.GenericEvent) bool {
+			return false
+		},
 	}
 }
 
 func BKEClusterAnnotationsChange() predicate.Funcs {
 	return predicate.Funcs{
+		CreateFunc: func(e event.CreateEvent) bool {
+			return false
+		},
 		UpdateFunc: func(e event.UpdateEvent) bool {
 			newObj, ok := e.ObjectNew.(*bkev1beta1.BKECluster)
 			if !ok {
@@ -145,6 +154,12 @@ func BKEClusterAnnotationsChange() predicate.Funcs {
 					return true
 				}
 			}
+			return false
+		},
+		DeleteFunc: func(e event.DeleteEvent) bool {
+			return false
+		},
+		GenericFunc: func(e event.GenericEvent) bool {
 			return false
 		},
 	}
