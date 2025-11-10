@@ -517,21 +517,13 @@ func MigrateBKEConfigCM(ctx context.Context, c client.Client, clientSet *kuberne
 func MigratePatchConfigCM(ctx context.Context, c client.Client, clientSet *kubernetes.Clientset) error {
 	patchNamespace := "openfuyao-patch"
 
-	listOpts := &client.ListOptions{
-		Namespace: patchNamespace,
-	}
 	configMapList := &corev1.ConfigMapList{}
-	if err := c.List(ctx, configMapList, listOpts); err != nil {
+	if err := c.List(ctx, configMapList, &client.ListOptions{Namespace: patchNamespace}); err != nil {
 		return errors.Wrapf(err, "failed to list ConfigMaps in namespace %q", patchNamespace)
 	}
 
-	ns := &corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: patchNamespace,
-		},
-	}
-	_, err := clientSet.CoreV1().Namespaces().Create(ctx, ns, metav1.CreateOptions{})
-	if err != nil {
+	ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: patchNamespace}}
+	if _, err := clientSet.CoreV1().Namespaces().Create(ctx, ns, metav1.CreateOptions{}); err != nil {
 		if !apierrors.IsAlreadyExists(err) {
 			return errors.Wrapf(err, "create remote namespace %q failed", patchNamespace)
 		}
@@ -542,6 +534,7 @@ func MigratePatchConfigCM(ctx context.Context, c client.Client, clientSet *kuber
 			fmt.Printf("663241 test cm %s:%s not has prefix cm.\n", patchNamespace, cm.Name)
 			continue
 		}
+
 		cmCopy := &corev1.ConfigMap{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      cm.Name,
@@ -550,20 +543,20 @@ func MigratePatchConfigCM(ctx context.Context, c client.Client, clientSet *kuber
 			Data: cm.Data,
 		}
 
-		_, err = clientSet.CoreV1().ConfigMaps(patchNamespace).Create(ctx, cmCopy, metav1.CreateOptions{})
-		if err != nil {
-			if apierrors.IsAlreadyExists(err) {
-				_, updateErr := clientSet.CoreV1().ConfigMaps(patchNamespace).Update(ctx, cmCopy, metav1.UpdateOptions{})
-				if updateErr != nil {
-					return errors.Wrapf(updateErr, "update remote ConfigMap %s/%s failed", patchNamespace, cm.Name)
-				}
-				fmt.Printf("663241 test Updated ConfigMap: %s/%s\n", patchNamespace, cm.Name)
-			} else {
-				return errors.Wrapf(err, "create remote ConfigMap %s/%s failed", patchNamespace, cm.Name)
-			}
-		} else {
+		_, err := clientSet.CoreV1().ConfigMaps(patchNamespace).Create(ctx, cmCopy, metav1.CreateOptions{})
+		if err == nil {
 			fmt.Printf("663241 test Created ConfigMap: %s/%s\n", patchNamespace, cm.Name)
+			continue
 		}
+
+		if !apierrors.IsAlreadyExists(err) {
+			return errors.Wrapf(err, "create remote ConfigMap %s/%s failed", patchNamespace, cm.Name)
+		}
+
+		if _, updateErr := clientSet.CoreV1().ConfigMaps(patchNamespace).Update(ctx, cmCopy, metav1.UpdateOptions{}); updateErr != nil {
+			return errors.Wrapf(updateErr, "update remote ConfigMap %s/%s failed", patchNamespace, cm.Name)
+		}
+		fmt.Printf("663241 test Updated ConfigMap: %s/%s\n", patchNamespace, cm.Name)
 	}
 
 	return nil
