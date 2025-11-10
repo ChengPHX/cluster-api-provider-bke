@@ -30,6 +30,7 @@ import (
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/record"
 	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
+	"sigs.k8s.io/cluster-api/controllers/remote"
 	"sigs.k8s.io/cluster-api/util"
 	"sigs.k8s.io/cluster-api/util/annotations"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -55,7 +56,7 @@ import (
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/config"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
 	l "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/predicates"
+	bkepredicates "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/predicates"
 )
 
 // BKEClusterReconciler reconciles a BKECluster object
@@ -64,7 +65,7 @@ type BKEClusterReconciler struct {
 	Scheme     *runtime.Scheme
 	Recorder   record.EventRecorder
 	RestConfig *rest.Config
-	Tracker    *clustertracker.ClusterCacheTracker
+	Tracker    *remote.ClusterCacheTracker
 	controller controller.Controller
 }
 
@@ -127,15 +128,13 @@ func (r *BKEClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 
 	if clustertracker.AllowTrackerRemoteCluster(phaseCtx.BKECluster) {
 		// 监听集群节点状态，如果有节点状态变更，触发集群健康检查
-		watchInput := clustertracker.WatchInput{
-			Name:          utils.ClientObjNS(phaseCtx.BKECluster),
-			Cluster:       util.ObjectKey(phaseCtx.BKECluster),
-			BKECluster:    phaseCtx.BKECluster,
-			Watcher:       r.controller,
-			Kind:          &corev1.Node{},
-			EventHandler:  handler.EnqueueRequestsFromMapFunc(nodeToBKEClusterMapFunc(ctx, r.Client)),
-			EventRecorder: r.Recorder,
-			Predicates:    []predicate.Predicate{predicates.NodeNotReadyPredicate()},
+		watchInput := remote.WatchInput{
+			Name:         utils.ClientObjNS(phaseCtx.BKECluster),
+			Cluster:      util.ObjectKey(phaseCtx.BKECluster),
+			Watcher:      r.controller,
+			Kind:         &corev1.Node{},
+			EventHandler: handler.EnqueueRequestsFromMapFunc(nodeToBKEClusterMapFunc(ctx, r.Client)),
+			Predicates:   []predicate.Predicate{bkepredicates.NodeNotReadyPredicate()},
 		}
 
 		if err := r.Tracker.Watch(ctx, watchInput); err != nil {
@@ -156,15 +155,15 @@ func (r *BKEClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 func (r *BKEClusterReconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager, options controller.Options) error {
 	c, err := ctrl.NewControllerManagedBy(mgr).
 		For(&bkev1beta1.BKECluster{}).
-		WithEventFilter(predicates.OR(
-			predicates.BKEClusterAnnotationsChange(),
-			predicates.BKEClusterSpecChange(),
+		WithEventFilter(predicate.Or(
+			bkepredicates.BKEClusterAnnotationsChange(),
+			bkepredicates.BKEClusterSpecChange(),
 		)).
 		WithOptions(options).
 		Watches(
 			&clusterv1.Cluster{},
 			handler.EnqueueRequestsFromMapFunc(clusterToBKEClusterMapFunc(ctx, bkev1beta1.GroupVersion.WithKind("BKECluster"), mgr.GetClient(), &bkev1beta1.BKECluster{})),
-			builder.WithPredicates(predicates.ClusterUnPause()),
+			builder.WithPredicates(bkepredicates.ClusterUnPause()),
 		).Build(r)
 	if err != nil {
 		return errors.Errorf("failed setting up with a controller manager: %v", err)

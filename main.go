@@ -18,6 +18,7 @@ import (
 	"net/http"
 	"net/http/pprof"
 	"os"
+	"sigs.k8s.io/cluster-api/controllers/remote"
 	"strings"
 	"time"
 
@@ -47,7 +48,6 @@ import (
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/controllers"
 	bkemetrics "gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/metrics"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/clustertracker"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/config"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
 	scriptshelper "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/scriptshelper"
@@ -132,10 +132,10 @@ func main() {
 		setupLog.Error(err, "unable to create scripts configmaps")
 	}
 
-	tracker, err := clustertracker.NewClusterCacheTracker(
+	tracker, err := remote.NewClusterCacheTracker(
 		mgr,
-		clustertracker.ClusterCacheTrackerOptions{
-			Indexes: clustertracker.DefaultIndexes,
+		remote.ClusterCacheTrackerOptions{
+			Indexes: remote.DefaultIndexes,
 		},
 	)
 	if err != nil {
