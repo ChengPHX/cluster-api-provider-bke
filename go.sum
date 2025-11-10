@@ -13,8 +13,8 @@ cloud.google.com/go/storage v1.0.0/go.mod h1:IhtSnM/ZTZV8YYJWCY8RULGVqBDmpoyjwiy
 dario.cat/mergo v1.0.1 h1:Ra4+bf83h2ztPIQYNP99R6m+Y7KfnARDfID+a+vLl4s=
 dario.cat/mergo v1.0.1/go.mod h1:uNxQE+84aUszobStD9th8a29P2fMDhsBdgRYvZOxGmk=
 dmitri.shuralyov.com/gpu/mtl v0.0.0-20190408044501-666a987793e9/go.mod h1:H6x//7gZCb22OMCxBHrMx7a5I7Hp++hsVxbQ4BYO7hU=
-gitcode.com/youou1/bkeagent v0.0.0-20251106103930-fd1d9f15a92d h1:lEATkYmeh9yS5wXkXppjI48OpevHZDSh/s+mmildZ5g=
-gitcode.com/youou1/bkeagent v0.0.0-20251106103930-fd1d9f15a92d/go.mod h1:wfhgdeGhHnYUKCqxtqbtPAaWZg5hrRpWWuJiR0VYRVA=
+gitcode.com/youou1/bkeagent v0.0.0-20251110063857-f2203222d93a h1:FiIYCu5jFkIJtK6jL+3eVEBnhgz4NDcgp++TbVV4M2s=
+gitcode.com/youou1/bkeagent v0.0.0-20251110063857-f2203222d93a/go.mod h1:wfhgdeGhHnYUKCqxtqbtPAaWZg5hrRpWWuJiR0VYRVA=
 gitcode.com/youou1/bkecommon v0.0.0-20251030025406-11a647297f93 h1:+3bQzXv1x+Vtdsd3FABu4uRGjaEMPPZwrkcY6pkMsz0=
 gitcode.com/youou1/bkecommon v0.0.0-20251030025406-11a647297f93/go.mod h1:K9WeRDdSHLJsqhzOTnZVhRSumyR+D2Fb/4V+GPc9DzI=
 github.com/AdaLogics/go-fuzz-headers v0.0.0-20240806141605-e8a1dd7889d6 h1:He8afgbRMd7mFxO99hRNu+6tazq8nFF9lIwo9JFroBk=
@@ -389,8 +389,9 @@ github.com/stoewer/go-strcase v1.2.0/go.mod h1:IBiWB2sKIp3wVVQ3Y035++gc+knqhUQag
 github.com/stretchr/objx v0.1.0/go.mod h1:HFkY916IF+rwdDfMAkV7OtwuqBVzrE8GR6GFx+wExME=
 github.com/stretchr/objx v0.1.1/go.mod h1:HFkY916IF+rwdDfMAkV7OtwuqBVzrE8GR6GFx+wExME=
 github.com/stretchr/objx v0.4.0/go.mod h1:YvHI0jy2hoMjB+UWwv71VJQ9isScKT/TqJzVSSt89Yw=
-github.com/stretchr/objx v0.5.0 h1:1zr/of2m5FGMsad5YfcqgdqdWrIhu+EBEJRhR1U7z/c=
 github.com/stretchr/objx v0.5.0/go.mod h1:Yh+to48EsGEfYuaHDzXPcE3xhTkx73EhmCGUpEOglKo=
+github.com/stretchr/objx v0.5.2 h1:xuMeJ0Sdp5ZMRXx/aWO6RZxdr3beISkG5/G/aIRr3pY=
+github.com/stretchr/objx v0.5.2/go.mod h1:FRsXN1f5AsAjCGJKqEizvkpNtU+EGNCLh3NxZ/8L+MA=
 github.com/stretchr/testify v1.2.2/go.mod h1:a8OnRcib4nhh0OaRAV+Yts87kKdq0PP7pXfy6kDkUVs=
 github.com/stretchr/testify v1.3.0/go.mod h1:M5WIy9Dh21IEIfnGCwXGc5bZfKNJtfHm1UVUgZn+9EI=
 github.com/stretchr/testify v1.6.1/go.mod h1:6Fq8oRcR53rry900zMqJjRRixrwX3KX962/h/Wwjteg=
