@@ -232,13 +232,25 @@ func ClusterEndDeployed(ctx context.Context, c client.Client, cluster *clusterv1
 	if err != nil {
 		return false
 	}
-	expectBootNodeNum := len(bkeCluster.Spec.ClusterConfig.Nodes)
-	failedBootNodeNum, successBootNodeNum := CalculateBKEMachineBootNum(bkeMachines)
-	// 如果成功的加失败的数量不为spec中的节点数量，说明还有节点没有进行引导
-	if successBootNodeNum+failedBootNodeNum != expectBootNodeNum {
-		return false
+
+	// 计算 needSkip 节点数
+	skipNodeCount := 0
+	for _, nodeState := range bkeCluster.Status.NodesStatus {
+		if nodeState.NeedSkip {
+			skipNodeCount++
+		}
 	}
-	return true
+
+	// 期望引导的节点数 = 总数 - needSkip 数
+	totalNodes := len(bkeCluster.Spec.ClusterConfig.Nodes)
+	expectBootNodeNum := totalNodes - skipNodeCount
+	failedBootNodeNum, successBootNodeNum := CalculateBKEMachineBootNum(bkeMachines)
+
+	// 如果成功+失败的数量达到期望数量，说明所有非 needSkip 节点都完成了引导
+	if successBootNodeNum+failedBootNodeNum >= expectBootNodeNum {
+		return true
+	}
+	return false
 }
 
 func ClusterAllowTracker(bkeCluster *bkev1beta1.BKECluster, cluster *clusterv1beta1.Cluster) bool {

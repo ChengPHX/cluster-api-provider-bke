@@ -80,6 +80,9 @@ func IsEtcdNode(node *confv1beta1.Node) bool {
 func GetBKENodesFromNodesStatus(nodesStatus confv1beta1.NodesStates) bkenode.Nodes {
 	bkeNodes := bkenode.Nodes{}
 	for _, nodeStatus := range nodesStatus {
+		if nodeStatus.NeedSkip {
+			continue
+		}
 		bkeNodes = append(bkeNodes, nodeStatus.Node)
 	}
 	return bkeNodes
@@ -98,18 +101,50 @@ func ConvertELBNodesToBKENodes(elbNodes []string, src bkenode.Nodes) bkenode.Nod
 	return nodes
 }
 
-// GetNeedPushAgentNodes returns nodes that need agent installation.
-func GetNeedPushAgentNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes) {
-	for _, nodeStatus := range bkeCluster.Status.NodesStatus {
-		if bkeCluster.GetNodeStateFlag(nodeStatus.Node.IP, bkev1beta1.NodeFailedFlag) {
+type NodeFilterOption func(*nodeFilterConfig)
+
+func WithExcludeAppointmentNodes() NodeFilterOption {
+	return func(c *nodeFilterConfig) {
+		c.excludeAppointment = true
+	}
+}
+
+type nodeFilterConfig struct {
+	excludeAppointment bool
+}
+
+type NodePredicate func(ip string, nodeState *confv1beta1.NodeState) bool
+
+// filterNodes 公共核心函数
+func filterNodes(
+	bkeCluster *bkev1beta1.BKECluster,
+	predicate NodePredicate,
+	opts ...NodeFilterOption,
+) bkenode.Nodes {
+	var cfg nodeFilterConfig
+	for _, opt := range opts {
+		opt(&cfg)
+	}
+
+	var nodes bkenode.Nodes
+	for _, nodeState := range bkeCluster.Status.NodesStatus {
+		if bkeCluster.GetNodeStateFlag(nodeState.Node.IP, bkev1beta1.NodeFailedFlag) {
 			continue
 		}
-		if bkeCluster.GetNodeStateFlag(nodeStatus.Node.IP, bkev1beta1.NodeDeletingFlag) {
+		if bkeCluster.GetNodeStateFlag(nodeState.Node.IP, bkev1beta1.NodeDeletingFlag) {
 			continue
 		}
-		if !bkeCluster.GetNodeStateFlag(nodeStatus.Node.IP, bkev1beta1.NodeAgentPushedFlag) {
-			nodes = append(nodes, nodeStatus.Node)
+		if nodeState.NeedSkip {
+			continue
 		}
+
+		if predicate(nodeState.Node.IP, &nodeState) {
+			nodes = append(nodes, nodeState.Node)
+		}
+	}
+
+	if !cfg.excludeAppointment {
+		return nodes
 	}
 
 	appointmentNodes := GetAppointmentAddNodes(bkeCluster)
@@ -117,7 +152,7 @@ func GetNeedPushAgentNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nod
 		return nodes
 	}
 
-	finalNodes := bkenode.Nodes{}
+	var finalNodes bkenode.Nodes
 	for _, node := range nodes {
 		if appointmentNodes.Filter(bkenode.FilterOptions{"IP": node.IP}).Length() == 0 {
 			finalNodes = append(finalNodes, node)
@@ -128,6 +163,16 @@ func GetNeedPushAgentNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nod
 }
 
 // GetAgentPushedNodes returns nodes that have agents installed.
+func GetNeedPushAgentNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes) {
+	return filterNodes(bkeCluster,
+		func(ip string, ns *confv1beta1.NodeState) bool {
+			return !bkeCluster.GetNodeStateFlag(ip, bkev1beta1.NodeAgentPushedFlag)
+		},
+		WithExcludeAppointmentNodes(),
+	)
+}
+
+// GetAgentPushedNodes 获取已推送agent的节点
 func GetAgentPushedNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes) {
 	for _, nodeStatus := range bkeCluster.Status.NodesStatus {
 		if bkeCluster.GetNodeStateFlag(nodeStatus.Node.IP, bkev1beta1.NodeAgentPushedFlag) {
@@ -138,51 +183,25 @@ func GetAgentPushedNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes
 }
 
 // GetNeedInitEnvNodes returns nodes that need environment initialization.
-func GetNeedInitEnvNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes) {
-	for _, nodeStatus := range bkeCluster.Status.NodesStatus {
-		if bkeCluster.GetNodeStateFlag(nodeStatus.Node.IP, bkev1beta1.NodeFailedFlag) {
-			continue
-		}
-		if bkeCluster.GetNodeStateFlag(nodeStatus.Node.IP, bkev1beta1.NodeDeletingFlag) {
-			continue
-		}
-		if !bkeCluster.GetNodeStateFlag(nodeStatus.Node.IP, bkev1beta1.NodeEnvFlag) {
-			nodes = append(nodes, nodeStatus.Node)
-		}
-	}
-
-	appointmentNodes := GetAppointmentAddNodes(bkeCluster)
-	if appointmentNodes.Length() == 0 {
-		return nodes
-	}
-
-	finalNodes := bkenode.Nodes{}
-	for _, node := range nodes {
-		if appointmentNodes.Filter(bkenode.FilterOptions{"IP": node.IP}).Length() == 0 {
-			finalNodes = append(finalNodes, node)
-		}
-	}
-
-	return finalNodes
+func GetNeedInitEnvNodes(bkeCluster *bkev1beta1.BKECluster) bkenode.Nodes {
+	return filterNodes(bkeCluster,
+		func(ip string, ns *confv1beta1.NodeState) bool {
+			return !bkeCluster.GetNodeStateFlag(ip, bkev1beta1.NodeEnvFlag)
+		},
+		WithExcludeAppointmentNodes(),
+	)
 }
 
 // ----------join--------------------
 
-// GetNeedJoinNodes returns nodes that need to join the cluster.
-func GetNeedJoinNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes) {
-	for _, nodeStatus := range bkeCluster.Status.NodesStatus {
-		if bkeCluster.GetNodeStateFlag(nodeStatus.Node.IP, bkev1beta1.NodeFailedFlag) {
-			continue
-		}
-		if bkeCluster.GetNodeStateFlag(nodeStatus.Node.IP, bkev1beta1.NodeDeletingFlag) {
-			continue
-		}
-		// Nodes without boot and init flags
-		if !bkeCluster.GetNodeStateFlag(nodeStatus.Node.IP, bkev1beta1.NodeBootFlag) && !bkeCluster.GetNodeStateFlag(nodeStatus.Node.IP, bkev1beta1.MasterInitFlag) {
-			nodes = append(nodes, nodeStatus.Node)
-		}
-	}
-	return nodes
+// GetNeedJoinNodes 获取需要加入集群的节点
+func GetNeedJoinNodes(bkeCluster *bkev1beta1.BKECluster) bkenode.Nodes {
+	return filterNodes(bkeCluster,
+		func(ip string, ns *confv1beta1.NodeState) bool {
+			return !bkeCluster.GetNodeStateFlag(ip, bkev1beta1.NodeBootFlag) &&
+				!bkeCluster.GetNodeStateFlag(ip, bkev1beta1.MasterInitFlag)
+		},
+	)
 }
 
 // GetNeedJoinMasterNodes returns master nodes that need to join the cluster.
