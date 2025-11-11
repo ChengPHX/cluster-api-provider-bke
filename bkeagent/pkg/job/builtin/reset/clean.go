@@ -542,92 +542,49 @@ func ManifestsClean(cfg *bkev1beta1.BKEConfig, extra ExtraClean) error {
 
 func ExtraToClean(cfg *bkev1beta1.BKEConfig, extra ExtraClean) error {
 	log.Infof("Clean extra")
-
-	// clean calicoctl
 	extra.AddFileToClean("/usr/bin/calicoctl")
-	// clean calico config
 	extra.AddDirToClean("/etc/calico")
 
-	// skip clean iptables if all in one mode
+	cleanIptables := func(cmd, name string) {
+		if out, err := extra.Executor.ExecuteCommandWithCombinedOutput("/bin/sh", "-c", cmd); err != nil {
+			log.Warnf("clean %s rule failed: %s, %v", name, out, err)
+		}
+	}
+
 	if v, ok := cfg.CustomExtra["allInOne"]; !ok || v == "false" {
-		// remove kubectl
+		extra.AddDirToClean("/etc/openFuyao/addons")
 		extra.AddFileToClean("/usr/bin/kubectl")
-		// clean iptables rule
-		cmd := "iptables -F -t raw && iptables -F -t filter && iptables -t nat -F && iptables -t mangle -F && iptables -X -t nat && iptables -X -t raw && iptables -X -t mangle && iptables -X -t filter"
-		output, err := extra.Executor.ExecuteCommandWithCombinedOutput("/bin/sh", "-c", cmd)
-		if err != nil {
-			log.Warnf("clean iptables rule failed: %s, %v", output, err)
-		}
-		// clean iptables-legacy rule
-		cmd = "iptables-legacy -F -t raw && iptables-legacy -F -t filter && iptables-legacy -t nat -F && iptables-legacy -t mangle -F && iptables-legacy -X -t nat && iptables-legacy -X -t raw && iptables-legacy -X -t mangle && iptables-legacy -X -t filter"
-		output, err = extra.Executor.ExecuteCommandWithCombinedOutput("/bin/sh", "-c", cmd)
-		if err != nil {
-			log.Warnf("clean iptables-legacy rule failed: %s, %v", output, err)
-		}
-
-		// clean iptables6 rule
-		cmd = "ip6tables -F -t raw && ip6tables -F -t filter && ip6tables -t nat -F && ip6tables -t mangle -F && ip6tables -X -t nat && ip6tables -X -t raw && ip6tables -X -t mangle && ip6tables -X -t filter"
-		output, err = extra.Executor.ExecuteCommandWithCombinedOutput("/bin/sh", "-c", cmd)
-		if err != nil {
-			log.Warnf("clean iptables6 rule failed: %s, %v", output, err)
-		}
-
+		cleanIptables("iptables -F -t raw && iptables -F -t filter && iptables -t nat -F && iptables -t mangle -F && iptables -X -t nat && iptables -X -t raw && iptables -X -t mangle && iptables -X -t filter", "iptables")
+		cleanIptables("iptables-legacy -F -t raw && iptables-legacy -F -t filter && iptables-legacy -t nat -F && iptables-legacy -t mangle -F && iptables-legacy -X -t nat && iptables-legacy -X -t raw && iptables-legacy -X -t mangle && iptables-legacy -X -t filter", "iptables-legacy")
+		cleanIptables("ip6tables -F -t raw && ip6tables -F -t filter && ip6tables -t nat -F && ip6tables -t mangle -F && ip6tables -X -t nat && ip6tables -X -t raw && ip6tables -X -t mangle && ip6tables -X -t filter", "iptables6")
 	}
 
-	// clean ip route about boc0 and cali
-	cmd := "ip route show all | awk '($1!=\"default\" && $3~/^(boc0|cali.*)$/) {printf \"%s %s %s\\n\",$1,$2,$3}'"
-	output, err := extra.Executor.ExecuteCommandWithCombinedOutput("/bin/sh", "-c", cmd)
-	if err != nil {
-		log.Warnf("get route failed: %s, %v", output, err)
-	} else {
-		routes := strings.Split(output, "\n")
-		for _, route := range routes {
-			// delete route
-			if route != "" {
-				log.Infof("delete route: %s", route)
-				output, err = extra.Executor.ExecuteCommandWithCombinedOutput("/bin/sh", "-c", "ip route del "+route)
-				if err != nil {
-					log.Warnf("delete route failed: %s, %v", output, err)
-				}
-			}
-
+	cleanIPRules := func(cmdGet, cmdDelPrefix string, desc string) {
+		out, err := extra.Executor.ExecuteCommandWithCombinedOutput("/bin/sh", "-c", cmdGet)
+		if err != nil {
+			log.Warnf("get %s failed: %s, %v", desc, out, err)
+			return
 		}
-	}
-
-	// clean ip neighbor about boc0 and cali
-	cmd = "ip neigh show all | awk '($3~/^(boc0|cali.*)$/) {print}' | awk '$4 == \"lladdr\" || $4 == \"FAILED\" {printf \"%s %s %s\\n\",$1,$2,$3}'"
-	output, err = extra.Executor.ExecuteCommandWithCombinedOutput("/bin/sh", "-c", cmd)
-	if err != nil {
-		log.Warnf("delete neighbor failed: %s, %v", output, err)
-	} else {
-		neighbors := strings.Split(output, "\n")
-		for _, neighbor := range neighbors {
-			// delete neighbor
-			if neighbor != "" {
-				log.Infof("delete neighbor: %s", neighbor)
-				output, err = extra.Executor.ExecuteCommandWithCombinedOutput("/bin/sh", "-c", "ip neigh del "+neighbor)
-				if err != nil {
-					log.Warnf("delete neighbor failed: %s, %v", output, err)
+		for _, item := range strings.Split(out, "\n") {
+			if item != "" {
+				log.Infof("delete %s: %s", desc, item)
+				if out2, err2 := extra.Executor.ExecuteCommandWithCombinedOutput("/bin/sh", "-c", cmdDelPrefix+" "+item); err2 != nil {
+					log.Warnf("delete %s failed: %s, %v", desc, out2, err2)
 				}
 			}
 		}
 	}
 
-	// clean virtual interface about calico and fabric
-	// fabric interface name vxlan_sys_4789 gre_sys genev_sys_6081 erspan_sys
-	// calico interface name
+	cleanIPRules(`ip route show all | awk '($1!="default" && $3~/^(boc0|cali.*)$/) {printf "%s %s %s\n",$1,$2,$3}'`, "ip route del", "route")
+	cleanIPRules(`ip neigh show all | awk '($3~/^(boc0|cali.*)$/) {print}' | awk '$4 == "lladdr" || $4 == "FAILED" {printf "%s %s %s\n",$1,$2,$3}'`, "ip neigh del", "neighbor")
 
 	needRemoveInters := []string{"vxlan_sys_4789", "gre_sys", "genev_sys_6081", "erspan_sys", "vxlan.calico"}
-	cmd = "ip link | awk '/state/ {gsub(/:/, \"\"); print $2}'"
-	output, err = extra.Executor.ExecuteCommandWithCombinedOutput("/bin/sh", "-c", cmd)
-	if err != nil {
-		log.Warnf("get interface failed: %s, %v", output, err)
-	} else {
-		inters := strings.Split(output, "\n")
-		for _, inter := range inters {
+	out, err := extra.Executor.ExecuteCommandWithCombinedOutput("/bin/sh", "-c", `ip link | awk '/state/ {gsub(/:/, ""); print $2}'`)
+	if err == nil {
+		for _, inter := range strings.Split(out, "\n") {
 			if utils.ContainsString(needRemoveInters, inter) {
 				log.Infof("down interface: %s", inter)
-				output, err = extra.Executor.ExecuteCommandWithCombinedOutput("/bin/sh", "-c", "ip link set "+inter+" down")
+				output, err := extra.Executor.ExecuteCommandWithCombinedOutput("/bin/sh", "-c", "ip link set "+inter+" down")
 				if err != nil {
 					log.Warnf("down interface failed: %s, %v", output, err)
 				}
@@ -642,6 +599,5 @@ func ExtraToClean(cfg *bkev1beta1.BKEConfig, extra ExtraClean) error {
 
 	extra.AddDirToClean("/etc/kubernetes")
 	extra.AddDirToClean(cfg.Cluster.Etcd.DataDir)
-
 	return extra.CleanAll()
 }
