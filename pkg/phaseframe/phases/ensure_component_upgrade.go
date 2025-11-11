@@ -179,7 +179,7 @@ func (e *EnsureComponentUpgrade) getPatchConfig() (*phaseutil.PatchConfig, error
 		return nil, fmt.Errorf("patch info %s not found in patch config", openFuyaoVersion)
 	}
 
-	log.Info(constant.ComponentUpgradingReason, "get patch config file: %v", patchConfigMap.Data[openFuyaoVersion])
+	log.Info(constant.ComponentUpgradingReason, "get patch config data: %v", patchConfigMap.Data[openFuyaoVersion])
 	return phaseutil.GetPatchConfig(patchConfigMap.Data[openFuyaoVersion])
 }
 
