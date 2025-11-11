@@ -24,14 +24,13 @@ import (
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/clusterutil"
 )
 
-const (
-	DefaultRightVersionFields = 4
-)
+// DefaultRightVersionFields defines the default number of fields in a normalized version string.
+const DefaultRightVersionFields = 4
 
-var (
-	OnceFunc sync.Once
-)
+// OnceFunc provides a sync.Once instance for one-time initialization.
+var OnceFunc sync.Once
 
+// NodeInfo returns a formatted string representation of a node (hostname/IP).
 func NodeInfo(node confv1beta1.Node) string {
 	if node.Hostname == "" {
 		return node.IP
@@ -42,10 +41,12 @@ func NodeInfo(node confv1beta1.Node) string {
 	return fmt.Sprintf("%s/%s", node.Hostname, node.IP)
 }
 
+// NodeRoleString returns a semicolon-separated string of node roles.
 func NodeRoleString(node confv1beta1.Node) string {
 	return strings.Join(node.Role, ";")
 }
 
+// IsMasterNode checks if the node has the master role.
 func IsMasterNode(node *confv1beta1.Node) bool {
 	for _, role := range node.Role {
 		if role == bkenode.MasterNodeRole {
@@ -55,6 +56,7 @@ func IsMasterNode(node *confv1beta1.Node) bool {
 	return false
 }
 
+// IsWorkerNode checks if the node has the worker role.
 func IsWorkerNode(node *confv1beta1.Node) bool {
 	for _, role := range node.Role {
 		if role == bkenode.WorkerNodeRole {
@@ -64,6 +66,7 @@ func IsWorkerNode(node *confv1beta1.Node) bool {
 	return false
 }
 
+// IsEtcdNode checks if the node has the etcd role.
 func IsEtcdNode(node *confv1beta1.Node) bool {
 	for _, role := range node.Role {
 		if role == bkenode.EtcdNodeRole {
@@ -73,6 +76,7 @@ func IsEtcdNode(node *confv1beta1.Node) bool {
 	return false
 }
 
+// GetBKENodesFromNodesStatus extracts BKE nodes from NodesStates.
 func GetBKENodesFromNodesStatus(nodesStatus confv1beta1.NodesStates) bkenode.Nodes {
 	bkeNodes := bkenode.Nodes{}
 	for _, nodeStatus := range nodesStatus {
@@ -84,6 +88,7 @@ func GetBKENodesFromNodesStatus(nodesStatus confv1beta1.NodesStates) bkenode.Nod
 	return bkeNodes
 }
 
+// ConvertELBNodesToBKENodes converts ELB node IPs to BKE node objects.
 func ConvertELBNodesToBKENodes(elbNodes []string, src bkenode.Nodes) bkenode.Nodes {
 	var nodes bkenode.Nodes
 	for _, ip := range elbNodes {
@@ -157,7 +162,7 @@ func filterNodes(
 	return finalNodes
 }
 
-// GetNeedPushAgentNodes 获取需要推送agent的节点
+// GetAgentPushedNodes returns nodes that have agents installed.
 func GetNeedPushAgentNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes) {
 	return filterNodes(bkeCluster,
 		func(ip string, ns *confv1beta1.NodeState) bool {
@@ -177,7 +182,7 @@ func GetAgentPushedNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes
 	return nodes
 }
 
-// GetNeedInitEnvNodes 获取需要初始化环境的节点
+// GetNeedInitEnvNodes returns nodes that need environment initialization.
 func GetNeedInitEnvNodes(bkeCluster *bkev1beta1.BKECluster) bkenode.Nodes {
 	return filterNodes(bkeCluster,
 		func(ip string, ns *confv1beta1.NodeState) bool {
@@ -199,7 +204,7 @@ func GetNeedJoinNodes(bkeCluster *bkev1beta1.BKECluster) bkenode.Nodes {
 	)
 }
 
-// GetNeedJoinMasterNodes 获取需要加入集群的master节点
+// GetNeedJoinMasterNodes returns master nodes that need to join the cluster.
 func GetNeedJoinMasterNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes) {
 	needAddNodes := GetNeedJoinNodes(bkeCluster).Master()
 	if needAddNodes.Length() == 0 {
@@ -214,7 +219,7 @@ func GetNeedJoinMasterNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.No
 	return needAddNodes
 }
 
-// GetNeedJoinWorkerNodes 获取需要加入集群的worker节点
+// GetNeedJoinWorkerNodes returns worker nodes that need to join the cluster.
 func GetNeedJoinWorkerNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes) {
 	needAddNodes := GetNeedJoinNodes(bkeCluster).Worker()
 	if needAddNodes.Length() == 0 {
@@ -229,7 +234,7 @@ func GetNeedJoinWorkerNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.No
 	return needAddNodes
 }
 
-// GetAppointmentAddNodes 获取预约加入的节点
+// GetAppointmentAddNodes returns nodes scheduled for addition via annotation.
 func GetAppointmentAddNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes) {
 	v, found := annotation.HasAnnotation(bkeCluster, annotation.AppointmentAddNodesAnnotationKey)
 	if !found {
@@ -246,10 +251,10 @@ func GetAppointmentAddNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.No
 	return nodes
 }
 
-// ComputeFinalAddNodes 计算最终加入的节点
+// ComputeFinalAddNodes computes the final set of nodes to be added.
 func ComputeFinalAddNodes(needAddNodes bkenode.Nodes, appointmentNodes bkenode.Nodes) (nodes bkenode.Nodes) {
 	for _, node := range needAddNodes {
-		// 如果需要加入的节点非预约节点则需要现在安装
+		// Non-appointment nodes need immediate installation
 		if appointmentNodes.Filter(bkenode.FilterOptions{"IP": node.IP}).Length() == 0 {
 			nodes = append(nodes, node)
 		}
@@ -259,7 +264,7 @@ func ComputeFinalAddNodes(needAddNodes bkenode.Nodes, appointmentNodes bkenode.N
 
 // ----------delete--------------------
 
-// GetNeedDeleteNodes 获取需要删除的节点
+// GetNeedDeleteNodes returns nodes that need to be deleted from the cluster.
 func GetNeedDeleteNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes) {
 	statusNodes := GetBKENodesFromNodesStatus(bkeCluster.Status.NodesStatus)
 	nodeTs, ok := bkenode.CompareBKEConfigNode(statusNodes, bkeCluster.Spec.ClusterConfig.Nodes)
@@ -274,7 +279,7 @@ func GetNeedDeleteNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes)
 	return
 }
 
-// GetNeedDeleteWorkerNodes 获取需要删除的worker节点
+// GetNeedDeleteWorkerNodes returns worker nodes that need to be deleted.
 func GetNeedDeleteWorkerNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes) {
 	appointmentNodes := GetAppointmentDeletedNodes(bkeCluster)
 	if appointmentNodes.Length() == 0 {
@@ -287,7 +292,7 @@ func GetNeedDeleteWorkerNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.
 	return ComputeFinalDeleteNodes(needDepleteNodes, appointmentNodes)
 }
 
-// GetNeedDeleteMasterNodes 获取需要删除的master节点
+// GetNeedDeleteMasterNodes returns master nodes that need to be deleted.
 func GetNeedDeleteMasterNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes) {
 	appointmentNodes := GetAppointmentDeletedNodes(bkeCluster)
 	if appointmentNodes.Length() == 0 {
@@ -300,7 +305,7 @@ func GetNeedDeleteMasterNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.
 	return ComputeFinalDeleteNodes(needDepleteNodes, appointmentNodes)
 }
 
-// GetAppointmentDeletedNodes 从注释中获取预约删除的节点
+// GetAppointmentDeletedNodes returns nodes scheduled for deletion via annotation.
 func GetAppointmentDeletedNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes) {
 	v, found := annotation.HasAnnotation(bkeCluster, annotation.AppointmentDeletedNodesAnnotationKey)
 	if !found {
@@ -317,6 +322,7 @@ func GetAppointmentDeletedNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenod
 	return nodes
 }
 
+// RemoveAppointmentDeletedNodes removes a node from the appointment deletion list.
 func RemoveAppointmentDeletedNodes(bkeCluster *bkev1beta1.BKECluster, nodeIP string) {
 	v, found := annotation.HasAnnotation(bkeCluster, annotation.AppointmentDeletedNodesAnnotationKey)
 	if !found {
@@ -332,7 +338,7 @@ func RemoveAppointmentDeletedNodes(bkeCluster *bkev1beta1.BKECluster, nodeIP str
 	annotation.SetAnnotation(bkeCluster, annotation.AppointmentDeletedNodesAnnotationKey, strings.Join(nodesIP, ","))
 }
 
-// ComputeFinalDeleteNodes 计算最终需要删除的节点
+// ComputeFinalDeleteNodes computes the final set of nodes to be deleted.
 func ComputeFinalDeleteNodes(needDepleteNodes bkenode.Nodes, appointmentNodes bkenode.Nodes) (nodes bkenode.Nodes) {
 	for _, node := range needDepleteNodes {
 		if appointmentNodes.Filter(bkenode.FilterOptions{"IP": node.IP}).Length() != 0 {
@@ -344,12 +350,12 @@ func ComputeFinalDeleteNodes(needDepleteNodes bkenode.Nodes, appointmentNodes bk
 
 // ----------upgrade--------------------
 
-// NormalizeVersion 将版本号归一化为 vX.Y.Z 格式，去除前导零
+// NormalizeVersion normalizes a version string to vX.Y.Z format, removing leading zeros.
 func NormalizeVersion(version string) (string, error) {
-	// 移除可能的 "v" 前缀并转换为小写
+	// Remove possible "v" prefix and convert to lowercase
 	clean := strings.TrimPrefix(strings.ToLower(version), "v")
 
-	// 使用正则表达式提取数字部分
+	// Use regex to extract number parts
 	re := regexp.MustCompile(`(\d+)\.?(\d*)\.?(\d*)`)
 	matches := re.FindStringSubmatch(clean)
 
@@ -374,7 +380,7 @@ func NormalizeVersion(version string) (string, error) {
 	return "v" + strings.Join(parts, "."), nil
 }
 
-// GetNeedUpgradeNodes 获取需要升级的节点
+// GetNeedUpgradeNodes returns nodes that need to be upgraded.
 func GetNeedUpgradeNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes) {
 	newConfig := bkeCluster.Spec.ClusterConfig
 
@@ -420,25 +426,25 @@ func GetNeedUpgradeNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes
 	return nil
 }
 
-// GetNeedUpgradeMasterNodes 获取需要升级的master节点
+// GetNeedUpgradeMasterNodes returns master nodes that need to be upgraded.
 func GetNeedUpgradeMasterNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes) {
 	return GetNeedUpgradeNodes(bkeCluster).Master()
 }
 
-// GetNeedUpgradeWorkerNodes 获取需要升级的worker节点
+// GetNeedUpgradeWorkerNodes returns worker nodes that need to be upgraded.
 func GetNeedUpgradeWorkerNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes) {
 	return GetNeedUpgradeNodes(bkeCluster).Worker()
 }
 
 // ----------loadbalance--------------------
 
-// GetNeedLoadBalanceNodes 获取需要负载均衡的节点
+// GetNeedLoadBalanceNodes returns nodes that need load balancing.
 func GetNeedLoadBalanceNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes) {
 
 	needJoinMaster := GetNeedJoinMasterNodes(bkeCluster)
 	needDeleteMaster := GetNeedDeleteMasterNodes(bkeCluster)
 
-	// 获取两者交集
+	// Get intersection of both
 	nodesMap := make(map[string]confv1beta1.Node)
 	for _, node := range needJoinMaster {
 		nodesMap[node.IP] = node
@@ -455,6 +461,7 @@ func GetNeedLoadBalanceNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.N
 
 // ----------bke-config--------------------
 
+// GetBKEConfigCMData retrieves BKE configuration data from ConfigMap.
 func GetBKEConfigCMData(ctx context.Context, c client.Client) (map[string]string, error) {
 	config := &corev1.ConfigMap{}
 	err := c.Get(ctx, clusterutil.BKEConfigCmKey(), config)
@@ -464,6 +471,7 @@ func GetBKEConfigCMData(ctx context.Context, c client.Client) (map[string]string
 	return config.Data, nil
 }
 
+// GetRemoteBKEConfigCM retrieves BKE configuration ConfigMap from remote cluster.
 func GetRemoteBKEConfigCM(ctx context.Context, clientSet *kubernetes.Clientset) (*corev1.ConfigMap, error) {
 	config, err := clientSet.CoreV1().ConfigMaps(clusterutil.BKEConfigCmKey().Namespace).Get(ctx, clusterutil.BKEConfigCmKey().Name, metav1.GetOptions{})
 	if err != nil {
@@ -475,6 +483,7 @@ func GetRemoteBKEConfigCM(ctx context.Context, clientSet *kubernetes.Clientset) 
 	return config, nil
 }
 
+// MigrateBKEConfigCM migrates BKE configuration ConfigMap to remote cluster.
 func MigrateBKEConfigCM(ctx context.Context, c client.Client, clientSet *kubernetes.Clientset) error {
 	config := &corev1.ConfigMap{}
 	err := c.Get(ctx, clusterutil.BKEConfigCmKey(), config)
@@ -516,6 +525,7 @@ func MigrateBKEConfigCM(ctx context.Context, c client.Client, clientSet *kuberne
 
 // ----------bootstrap--------------------
 
+// GetReadyBootstrapNodes returns nodes that are ready for bootstrap.
 func GetReadyBootstrapNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes) {
 	statusNodes := GetBKENodesFromNodesStatus(bkeCluster.Status.NodesStatus)
 	for _, node := range statusNodes {
@@ -529,10 +539,12 @@ func GetReadyBootstrapNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.No
 	return nodes
 }
 
+// GetRemoteNodeByBKENode retrieves a Kubernetes node by BKE node information.
 func GetRemoteNodeByBKENode(ctx context.Context, clientSet *kubernetes.Clientset, node confv1beta1.Node) (*corev1.Node, error) {
 	return clientSet.CoreV1().Nodes().Get(ctx, node.Hostname, metav1.GetOptions{})
 }
 
+// GetClientURLByIP formats an etcd client URL from an IP address.
 func GetClientURLByIP(ip string) string {
 	return fmt.Sprintf("https://%s:2379", ip)
 }

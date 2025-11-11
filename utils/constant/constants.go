@@ -236,3 +236,8 @@ const (
 	// OpenFuyaoSystemController defines the controller name of openfuyao system
 	OpenFuyaoSystemController = "openfuyao-system-controller"
 )
+
+const (
+	// Check your certificate 30 days in advance to see if it is about to expire
+	CertExpireAlertDays = 30
+)

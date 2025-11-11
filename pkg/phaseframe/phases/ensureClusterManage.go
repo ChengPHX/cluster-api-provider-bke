@@ -536,7 +536,10 @@ func (e *EnsureClusterManage) compatibilityPatch() error {
 		if _, ok := annotation.HasAnnotation(&pod, annotation.EtcdAdvertiseClientUrlsAnnotationKey); ok {
 			continue
 		}
-		annotation.SetAnnotation(&pod, annotation.EtcdAdvertiseClientUrlsAnnotationKey, phaseutil.GetClientURLByIP(nodes[0].IP))
+		annotation.SetAnnotation(
+			&pod,
+			annotation.EtcdAdvertiseClientUrlsAnnotationKey,
+			phaseutil.GetClientURLByIP(nodes[0].IP))
 		// update etcd pod
 		_, err = clientSet.CoreV1().Pods(metav1.NamespaceSystem).Update(ctx, &pod, metav1.UpdateOptions{})
 		if err != nil {

@@ -22,7 +22,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/cli-runtime/pkg/genericclioptions"
-	"k8s.io/cli-runtime/pkg/resource"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
@@ -30,11 +29,13 @@ import (
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 )
 
-const (
-	WaitTimeout  = 4 * time.Minute
-	WaitInterval = 2 * time.Second
-)
+// WaitTimeout defines the default timeout duration for waiting operations.
+const WaitTimeout = 4 * time.Minute
 
+// WaitInterval defines the default interval duration between checks during waiting operations.
+const WaitInterval = 2 * time.Second
+
+// waiter handles waiting for Kubernetes resources to become ready.
 type waiter struct {
 	// The object to wait for.
 	unstructuredObj *unstructured.Unstructured
@@ -47,6 +48,7 @@ type waiter struct {
 	ctx             context.Context
 }
 
+// readyChecker checks if Kubernetes resources are ready.
 type readyChecker struct {
 	client        *kubernetes.Clientset
 	dynamicClient dynamic.Interface
@@ -55,7 +57,7 @@ type readyChecker struct {
 	pausedAsReady bool
 	fullComplete  bool
 
-	// 添加Helm客户端引用
+	// helmClient holds the reference to Helm client for waiting operations.
 	helmClient *kube.Client
 }
 
@@ -64,19 +66,22 @@ type readyChecker struct {
 // It wraps the object into a kube.ResourceList and delegates the waiting logic.
 func (w *waiter) waitWithHelm(obj *unstructured.Unstructured, task *Task) error {
 	resources := kube.ResourceList{
-		&resource.Info{Object: obj},
+		{
+			Object: obj,
+		},
 	}
-	// 直接使用 checker 中的 helmClient
+	// Use the helmClient from checker directly
 	return w.checker.helmClient.Wait(resources, task.Timeout)
 }
 
-// NewClient 创建一个 Helm 的 kube.Client
+// NewClient creates a new Helm kube.Client instance.
+// If getter is nil, it uses in-cluster configuration.
 func NewClient(getter genericclioptions.RESTClientGetter) *kube.Client {
 	if getter == nil {
-		// 使用 in-cluster 配置
+		// Use in-cluster configuration
 		config, err := rest.InClusterConfig()
 		if err != nil {
-			// 记录错误日志并抛出异常
+			// Log error and panic
 			panic(fmt.Sprintf("Failed to load in-cluster config: %v", err))
 		}
 		return kube.New(&genericclioptions.ConfigFlags{
@@ -88,15 +93,17 @@ func NewClient(getter genericclioptions.RESTClientGetter) *kube.Client {
 	return kube.New(getter)
 }
 
-// 修改Wait方法以使用Helm的Wait功能
+// Wait waits for a Kubernetes object to become ready using Helm's wait functionality.
+// For custom resources (like Paas), it uses our own implementation.
 func (c *Client) Wait(obj *unstructured.Unstructured, task *Task) error {
-
-	// 对于自定义资源（如Paas），使用我们自己的实现
+	// For custom resources (like Paas), use our own implementation
 	return newWaiterFromUnstructured(obj).
 		setPoller(task).
 		setChecker(c).
 		waitWithHelm(obj, task)
 }
+
+// setPoller configures the polling parameters for the waiter.
 func (w *waiter) setPoller(task *Task) *waiter {
 	w.timeout = task.Timeout
 	w.interval = task.Interval
@@ -104,6 +111,7 @@ func (w *waiter) setPoller(task *Task) *waiter {
 	return w
 }
 
+// setChecker configures the readiness checker for the waiter.
 func (w *waiter) setChecker(c *Client) *waiter {
 	w.checker = newCheckerFromKubeClient(c)
 	w.checker.fullComplete = w.block
@@ -111,6 +119,7 @@ func (w *waiter) setChecker(c *Client) *waiter {
 	return w
 }
 
+// newCheckerFromKubeClient creates a new readyChecker from a kube Client.
 func newCheckerFromKubeClient(c *Client) *readyChecker {
 	return &readyChecker{
 		client:        c.ClientSet,
@@ -121,6 +130,8 @@ func newCheckerFromKubeClient(c *Client) *readyChecker {
 		helmClient:    NewClient(nil),
 	}
 }
+
+// newWaiterFromUnstructured creates a new waiter from an unstructured Kubernetes object.
 func newWaiterFromUnstructured(obj *unstructured.Unstructured) *waiter {
 	return &waiter{
 		unstructuredObj: obj,
@@ -129,7 +140,7 @@ func newWaiterFromUnstructured(obj *unstructured.Unstructured) *waiter {
 	}
 }
 
-// ProductStatus defines the desired state of product status
+// ProductStatus defines the status information of a product.
 type ProductStatus struct {
 	Name           string            `json:"name"`
 	StartTime      *metav1.Time      `json:"startTime,omitempty"`
@@ -140,7 +151,7 @@ type ProductStatus struct {
 	Reason         string            `json:"reason"`
 }
 
-// ComponentStatus defines the desired state of component status
+// ComponentStatus defines the status information of a component within a product.
 type ComponentStatus struct {
 	Name     string `json:"name"`
 	Resource string `json:"resource"`
@@ -148,4 +159,5 @@ type ComponentStatus struct {
 	Message  string `json:"message"`
 }
 
+// paasProductComponentStatus stores the health status of PaaS product components.
 var paasProductComponentStatus map[string]map[string]bool

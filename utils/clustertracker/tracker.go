@@ -10,6 +10,10 @@
  * See the Mulan PSL v2 for more details.
  ******************************************************************/
 
+// Package clustertracker provides functionality for tracking and monitoring
+// BKE cluster states and determining when remote cluster tracking is allowed.
+// It includes utilities for checking cluster conditions and operational states
+// to ensure proper cluster management and health monitoring.
 package clustertracker
 
 import (
@@ -19,19 +23,20 @@ import (
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/condition"
 )
 
-// AllowTrackerRemoteCluster 判断是否允许追踪远程集群
-// 当集群暂停，删除，reset，agent切换监听状态为true时,加入节点时，不允许追踪
+// AllowTrackerRemoteCluster determines whether remote cluster tracking is allowed.
+// Tracking is not allowed when the cluster is paused, being deleted, reset,
+// agent switching is in progress, or during node addition.
 func AllowTrackerRemoteCluster(bkeCluster *bkev1beta1.BKECluster) bool {
 	if bkeCluster == nil {
 		return false
 	}
 
-	// 检查集群基本状态
+	// Check cluster basic state
 	if isClusterInInvalidState(bkeCluster) {
 		return false
 	}
 
-	// 检查集群操作状态
+	// Check cluster operation state
 	if isClusterInOperationState(bkeCluster) {
 		return false
 	}
@@ -39,7 +44,7 @@ func AllowTrackerRemoteCluster(bkeCluster *bkev1beta1.BKECluster) bool {
 	return condition.HasConditionStatus(bkev1beta1.TargetClusterReadyCondition, bkeCluster, confv1beta1.ConditionTrue)
 }
 
-// isClusterInInvalidState 检查集群是否处于无效状态（暂停、删除中、重置中）
+// isClusterInInvalidState checks if the cluster is in an invalid state (paused, being deleted, resetting).
 func isClusterInInvalidState(bkeCluster *bkev1beta1.BKECluster) bool {
 	return bkeCluster.Spec.Pause ||
 		!bkeCluster.DeletionTimestamp.IsZero() ||
@@ -47,9 +52,9 @@ func isClusterInInvalidState(bkeCluster *bkev1beta1.BKECluster) bool {
 		condition.HasConditionStatus(bkev1beta1.SwitchBKEAgentCondition, bkeCluster, confv1beta1.ConditionTrue)
 }
 
-// isClusterInOperationState 检查集群是否处于操作状态（扩缩容、初始化、暂停、升级中）
+// isClusterInOperationState checks if the cluster is in an operational state (scaling, initializing, paused, upgrading).
 func isClusterInOperationState(bkeCluster *bkev1beta1.BKECluster) bool {
-	// 定义不允许追踪的集群状态集合
+	// Define set of cluster states where tracking is not allowed
 	invalidStates := map[confv1beta1.ClusterStatus]bool{
 		bkev1beta1.ClusterMasterScalingUp:   true,
 		bkev1beta1.ClusterMasterScalingDown: true,
