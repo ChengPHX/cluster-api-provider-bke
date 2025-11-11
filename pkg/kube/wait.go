@@ -67,7 +67,9 @@ type readyChecker struct {
 func (w *waiter) waitWithHelm(obj *unstructured.Unstructured, task *Task) error {
 	resources := kube.ResourceList{
 		{
-			Object: obj,
+			Name:      obj.GetName(),
+			Namespace: obj.GetNamespace(),
+			Object:    obj,
 		},
 	}
 	// Use the helmClient from checker directly
