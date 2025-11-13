@@ -540,7 +540,6 @@ func MigratePatchConfigCM(ctx context.Context, c client.Client, clientSet *kuber
 
 	for _, cm := range configMapList.Items {
 		if !strings.HasPrefix(cm.Name, "cm.") {
-			fmt.Printf("663241 test cm %s:%s not has prefix cm.\n", patchNamespace, cm.Name)
 			continue
 		}
 
@@ -554,7 +553,6 @@ func MigratePatchConfigCM(ctx context.Context, c client.Client, clientSet *kuber
 
 		_, err := clientSet.CoreV1().ConfigMaps(patchNamespace).Create(ctx, cmCopy, metav1.CreateOptions{})
 		if err == nil {
-			fmt.Printf("663241 test Created ConfigMap: %s/%s\n", patchNamespace, cm.Name)
 			continue
 		}
 
@@ -565,7 +563,6 @@ func MigratePatchConfigCM(ctx context.Context, c client.Client, clientSet *kuber
 		if _, updateErr := clientSet.CoreV1().ConfigMaps(patchNamespace).Update(ctx, cmCopy, metav1.UpdateOptions{}); updateErr != nil {
 			return errors.Wrapf(updateErr, "update remote ConfigMap %s/%s failed", patchNamespace, cm.Name)
 		}
-		fmt.Printf("663241 test Updated ConfigMap: %s/%s\n", patchNamespace, cm.Name)
 	}
 
 	return nil
