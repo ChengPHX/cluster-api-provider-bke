@@ -26,6 +26,7 @@ import (
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/util/retry"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/kube"
@@ -79,7 +80,6 @@ func (e *EnsureComponentUpgrade) loadLocalKubeConfig() error {
 // getRemoteClient get remote cluster client
 func (e *EnsureComponentUpgrade) getRemoteClient() error {
 	ctx, c, bkeCluster, _, log := e.Ctx.Untie()
-	log.Error(constant.ComponentUpgradingReason, "bke cluster is: %+v", *bkeCluster)
 	targetClusterClient, err := kube.NewRemoteClientByBKECluster(ctx, c, bkeCluster)
 	if err != nil {
 		log.Error(constant.InternalErrorReason, "failed to get BKECluster %q remote cluster client", utils.ClientObjNS(bkeCluster))
@@ -151,21 +151,35 @@ func (e *EnsureComponentUpgrade) getPatchConfig() (*phaseutil.PatchConfig, error
 	openFuyaoVersion := bkeCluster.Spec.ClusterConfig.Cluster.OpenFuyaoVersion
 	log.Info(constant.ComponentUpgradingReason, "openFuyaoVersion: %v", openFuyaoVersion)
 
+	bkeCmKey := fmt.Sprintf("patch.%s", openFuyaoVersion)
+	patchCmKey := fmt.Sprintf("cm.%s", openFuyaoVersion)
+
 	localConfigMap := &corev1.ConfigMap{}
 	if err := c.Get(ctx, constant.GetLocalConfigMapObjectKey(), localConfigMap); err != nil {
 		log.Error(constant.InternalErrorReason, "failed to get local cluster bke-config cm, err: %v", err)
 		return nil, fmt.Errorf("get cm failed %v", err)
 	}
 
-	cmKey := fmt.Sprintf("patchFile.%s", openFuyaoVersion)
-	log.Info(constant.ComponentUpgradingReason, "local cluster config map: %+v", localConfigMap)
-
-	if _, ok := localConfigMap.Data[cmKey]; !ok {
-		return nil, fmt.Errorf("patchFile %s not found in config", cmKey)
+	if _, ok := localConfigMap.Data[bkeCmKey]; !ok {
+		return nil, fmt.Errorf("patch info %s not found in local config", bkeCmKey)
 	}
 
-	log.Info(constant.ComponentUpgradingReason, "get patch config file: %v", localConfigMap.Data[cmKey])
-	return phaseutil.GetPatchConfig(localConfigMap.Data[cmKey])
+	cmKey := client.ObjectKey{
+		Namespace: "openfuyao-patch",
+		Name:      patchCmKey,
+	}
+	patchConfigMap := &corev1.ConfigMap{}
+	if err := c.Get(ctx, cmKey, patchConfigMap); err != nil {
+		log.Error(constant.InternalErrorReason, "failed to get patch cm, err: %v", err)
+		return nil, fmt.Errorf("get cm failed %v", err)
+	}
+
+	if _, ok := patchConfigMap.Data[openFuyaoVersion]; !ok {
+		return nil, fmt.Errorf("patch info %s not found in patch config", openFuyaoVersion)
+	}
+
+	log.Info(constant.ComponentUpgradingReason, "get patch config data: %v", patchConfigMap.Data[openFuyaoVersion])
+	return phaseutil.GetPatchConfig(patchConfigMap.Data[openFuyaoVersion])
 }
 
 func (e *EnsureComponentUpgrade) processImageUpdates(patchCfg *phaseutil.PatchConfig) error {
@@ -214,7 +228,7 @@ func (e *EnsureComponentUpgrade) updateSingleImage(image phaseutil.Image) error 
 			NameSpace: podInfo.NameSpace,
 			NewTag:    tag,
 		}
-		log.Error(constant.ComponentUpgradeFailed, "update info is %+v", updateInfo)
+		log.Info(constant.ComponentUpgradingReason, "update info is %+v", updateInfo)
 		if err := e.updatePodImageTag(updateInfo); err != nil {
 			log.Error(constant.ComponentUpgradeFailed, "update image %s tag failed, err: %v", image.Name, err)
 			return err
@@ -225,13 +239,16 @@ func (e *EnsureComponentUpgrade) updateSingleImage(image phaseutil.Image) error 
 }
 
 func (e *EnsureComponentUpgrade) updatePodImageTag(update *phaseutil.ImageUpdate) error {
+	_, _, _, _, log := e.Ctx.Untie()
 	pods, err := e.findMatchingPods(update.NameSpace, update.PodPrefix)
 	if err != nil {
 		return fmt.Errorf("failed to find matching %s/%s pods: %v", update.NameSpace, update.PodPrefix, err)
+
 	}
 
 	if len(pods) == 0 {
-		return fmt.Errorf("no pods found in %s with prefix %s", update.NameSpace, update.PodPrefix)
+		log.Info(constant.ComponentUpgradingReason, "no pods found in %s with prefix %s", update.NameSpace, update.PodPrefix)
+		return nil
 	}
 	return e.upgradePodImage(pods[0], update)
 }
@@ -258,7 +275,7 @@ func (e *EnsureComponentUpgrade) upgradePodImage(pod corev1.Pod, update *phaseut
 	if err != nil {
 		return fmt.Errorf("failed to get controller for pod %s: %v", pod.Name, err)
 	}
-	log.Error(constant.ComponentUpgradingReason, "Pod %s is managed by %s: %s", pod.Name, controllerType, controller.GetName())
+	log.Info(constant.ComponentUpgradingReason, "Pod %s is managed by %s: %s", pod.Name, controllerType, controller.GetName())
 
 	switch controllerType {
 	case "Deployment":
@@ -389,13 +406,13 @@ func (e *EnsureComponentUpgrade) upgradeDeploymentImage(deployment *appsv1.Deplo
 
 		needUpdated := false
 		for i, container := range deploymentCfg.Spec.Template.Spec.Containers {
-			log.Error(constant.ComponentUpgradingReason, "Updating Deployment image info %s: %s -> %s", container.Image, update.ImageName, update.NewTag)
+			log.Info(constant.ComponentUpgradingReason, "Updating Deployment image info %s: %s -> %s", container.Image, update.ImageName, update.NewTag)
 			if e.isMatchingImage(container.Image, update.ImageName) {
 				newImage := e.buildNewImage(container.Image, update.NewTag)
 				if container.Image != newImage {
 					deploymentCfg.Spec.Template.Spec.Containers[i].Image = newImage
 					needUpdated = true
-					log.Error(constant.ComponentUpgradingReason, "Updating Deployment %s: %s -> %s", deployment.Name, container.Image, newImage)
+					log.Info(constant.ComponentUpgradingReason, "Updating Deployment %s: %s -> %s", deployment.Name, container.Image, newImage)
 				}
 			}
 		}
@@ -404,7 +421,7 @@ func (e *EnsureComponentUpgrade) upgradeDeploymentImage(deployment *appsv1.Deplo
 			_, err = e.remoteClient.AppsV1().Deployments(namespace).Update(ctx, deploymentCfg, metav1.UpdateOptions{})
 			return err
 		}
-		log.Error(constant.ComponentUpgradingReason, "No containers with image '%s' found in Deployment %s", update.ImageName, deployment.Name)
+		log.Info(constant.ComponentUpgradingReason, "No containers with image '%s' found in Deployment %s", update.ImageName, deployment.Name)
 		return nil
 	})
 }
@@ -423,13 +440,13 @@ func (e *EnsureComponentUpgrade) upgradeStatefulSetImage(statefulSet *appsv1.Sta
 
 		needUpdated := false
 		for i, container := range stsCfg.Spec.Template.Spec.Containers {
-			log.Error(constant.ComponentUpgradingReason, "Updating StatefulSet image info %s: %s -> %s", container.Image, update.ImageName, update.NewTag)
+			log.Info(constant.ComponentUpgradingReason, "Updating StatefulSet image info %s: %s -> %s", container.Image, update.ImageName, update.NewTag)
 			if e.isMatchingImage(container.Image, update.ImageName) {
 				newImage := e.buildNewImage(container.Image, update.NewTag)
 				if container.Image != newImage {
 					stsCfg.Spec.Template.Spec.Containers[i].Image = newImage
 					needUpdated = true
-					log.Error(constant.ComponentUpgradingReason, "Updating StatefulSet %s: %s -> %s", statefulSet.Name, container.Image, newImage)
+					log.Info(constant.ComponentUpgradingReason, "Updating StatefulSet %s: %s -> %s", statefulSet.Name, container.Image, newImage)
 				}
 			}
 		}
@@ -439,7 +456,7 @@ func (e *EnsureComponentUpgrade) upgradeStatefulSetImage(statefulSet *appsv1.Sta
 			return err
 		}
 
-		log.Error(constant.ComponentUpgradingReason, "No containers with image '%s' found in StatefulSet %s", update.ImageName, statefulSet.Name)
+		log.Info(constant.ComponentUpgradingReason, "No containers with image '%s' found in StatefulSet %s", update.ImageName, statefulSet.Name)
 		return nil
 	})
 }
@@ -458,13 +475,13 @@ func (e *EnsureComponentUpgrade) upgradeDaemonSetImage(daemonSet *appsv1.DaemonS
 
 		dsUpdated := false
 		for i, container := range dsCfg.Spec.Template.Spec.Containers {
-			log.Error(constant.ComponentUpgradingReason, "Updating DaemonSet image info %s: %s -> %s", container.Image, update.ImageName, update.NewTag)
+			log.Info(constant.ComponentUpgradingReason, "Updating DaemonSet image info %s: %s -> %s", container.Image, update.ImageName, update.NewTag)
 			if e.isMatchingImage(container.Image, update.ImageName) {
 				newImage := e.buildNewImage(container.Image, update.NewTag)
 				if container.Image != newImage {
 					dsCfg.Spec.Template.Spec.Containers[i].Image = newImage
 					dsUpdated = true
-					log.Error(constant.ComponentUpgradingReason, "Updating DaemonSet %s: %s -> %s", daemonSet.Name, container.Image, newImage)
+					log.Info(constant.ComponentUpgradingReason, "Updating DaemonSet %s: %s -> %s", daemonSet.Name, container.Image, newImage)
 				}
 			}
 		}
@@ -474,7 +491,7 @@ func (e *EnsureComponentUpgrade) upgradeDaemonSetImage(daemonSet *appsv1.DaemonS
 			return err
 		}
 
-		log.Error(constant.ComponentUpgradingReason, "No containers with image '%s' found in DaemonSet %s", update.ImageName, daemonSet.Name)
+		log.Info(constant.ComponentUpgradingReason, "No containers with image '%s' found in DaemonSet %s", update.ImageName, daemonSet.Name)
 		return nil
 	})
 }
@@ -493,12 +510,13 @@ func (e *EnsureComponentUpgrade) upgradeReplicaSetImage(replicaSet *appsv1.Repli
 
 		rsUpdated := false
 		for i, container := range rsCfg.Spec.Template.Spec.Containers {
+			log.Info(constant.ComponentUpgradingReason, "Updating ReplicaSet image info %s: %s -> %s", container.Image, update.ImageName, update.NewTag)
 			if e.isMatchingImage(container.Image, update.ImageName) {
 				newImage := e.buildNewImage(container.Image, update.NewTag)
 				if container.Image != newImage {
 					rsCfg.Spec.Template.Spec.Containers[i].Image = newImage
 					rsUpdated = true
-					log.Error(constant.ComponentUpgradingReason, "Updating ReplicaSet %s: %s -> %s", replicaSet.Name, container.Image, newImage)
+					log.Info(constant.ComponentUpgradingReason, "Updating ReplicaSet %s: %s -> %s", replicaSet.Name, container.Image, newImage)
 				}
 			}
 		}
@@ -507,7 +525,7 @@ func (e *EnsureComponentUpgrade) upgradeReplicaSetImage(replicaSet *appsv1.Repli
 			_, err = e.remoteClient.AppsV1().ReplicaSets(namespace).Update(ctx, rsCfg, metav1.UpdateOptions{})
 			return err
 		}
-		log.Error(constant.ComponentUpgradingReason, "No containers with image '%s' found in ReplicaSet %s", update.ImageName, replicaSet.Name)
+		log.Info(constant.ComponentUpgradingReason, "No containers with image '%s' found in ReplicaSet %s", update.ImageName, replicaSet.Name)
 		return nil
 	})
 }
