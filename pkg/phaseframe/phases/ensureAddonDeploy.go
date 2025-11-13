@@ -3,7 +3,6 @@ package phases
 import (
 	"crypto/sha256"
 	"fmt"
-	"k8s.io/client-go/dynamic"
 	"strings"
 
 	"github.com/pkg/errors"
@@ -21,6 +20,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	kerrors "k8s.io/apimachinery/pkg/util/errors"
+	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
 	"sigs.k8s.io/cluster-api/util/annotations"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -207,53 +207,18 @@ func (e *EnsureAddonDeploy) reconcileAddon() error {
 	return nil
 }
 
-func (e *EnsureAddonDeploy) addonBeforeCreateCustomOperate(addon *confv1beta1.Product) (err error) {
+func (e *EnsureAddonDeploy) addonBeforeCreateCustomOperate(addon *confv1beta1.Product) error {
 	switch addon.Name {
 	case "etcdbackup":
-		if err := e.createEtcdBackupDir(addon.Param["backupDir"]); err != nil {
-			e.Ctx.Log.Warn("DeployAddonError", "create etcdbackup dir failed: %s", err.Error())
-			return err
-		}
-		if err := e.createEtcdCertSecret(); err != nil {
-			e.Ctx.Log.Warn("DeployAddonError", "create etcd cert secret for addon etcdbackup failed: %s", err.Error())
-			return err
-		}
+		return e.handleEtcdBackup(addon)
 	case "beyondELB":
-		vip, lbNodes := clusterutil.GetIngressConfig(e.Ctx.BKECluster.Spec.ClusterConfig.Addons)
-		if vip == "" && len(lbNodes) == 0 {
-			e.Ctx.Log.Warn("DeployAddonWarn", "(bke ignore)create beyondELB failed: vip or lbNodes is empty")
-		} else {
-			if err := e.createBeyondELBVIP(vip, lbNodes); err != nil {
-				e.Ctx.Log.Warn("DeployAddonError", "create beyondELB VIP failed: %s", err.Error())
-				return err
-			}
-			if err := e.labelNodesForELB(lbNodes); err != nil {
-				e.Ctx.Log.Warn("DeployAddonError", "label nodes for beyondELB failed: %s", err.Error())
-				return err
-			}
-		}
+		return e.handleBeyondELB()
 	case "cluster-api":
-		if err := e.createClusterAPILocalkubeconfigSecret(); err != nil {
-			e.Ctx.Log.Warn("DeployAddonError", "create cluster-api local kubeconfig secret failed: %s", err.Error())
-			return err
-		}
-		if err := e.switchBKEAgentToBKECluster(); err != nil {
-			e.Ctx.Log.Warn("DeployAddonError", "switch bkeagent to bkecluster failed: %s", err.Error())
-			return err
-		}
-		if err := e.createClusterAPIBkeconfigCm(); err != nil {
-			e.Ctx.Log.Warn("DeployAddonError", "create cluster-api bke config configmap failed: %s", err.Error())
-			return err
-		}
+		return e.handleClusterAPI()
 	case constant.OpenFuyaoSystemController:
-		if err := e.addControlPlaneLabels(); err != nil {
-			e.Ctx.Log.Warn("AddLabelsError", "add control plane labels failed: %s", err.Error())
-		}
+		return e.addControlPlaneLabels()
 	case "gpu-manager":
-		if err = e.reCreateKubeSchedulerStaticPodYaml(); err != nil {
-			e.Ctx.Log.Error("DeployAddonError", "recreate kube-scheduler static pod yaml failed: %s", err.Error())
-			return err
-		}
+		return e.handleGPUManager()
 	// 在环境初始化时额外处理
 	//case "calico":
 	//	if err = e.downloadCalicoCtl(addon.Version); err != nil {
@@ -261,8 +226,66 @@ func (e *EnsureAddonDeploy) addonBeforeCreateCustomOperate(addon *confv1beta1.Pr
 	//		return nil
 	//	}
 	default:
+		return nil
 	}
-	return
+	return nil
+}
+
+func (e *EnsureAddonDeploy) handleEtcdBackup(addon *confv1beta1.Product) error {
+	if err := e.createEtcdBackupDir(addon.Param["backupDir"]); err != nil {
+		e.Ctx.Log.Warn("DeployAddonError", "create etcdbackup dir failed: %s", err.Error())
+		return err
+	}
+	if err := e.createEtcdCertSecret(); err != nil {
+		e.Ctx.Log.Warn("DeployAddonError", "create etcd cert secret for addon etcdbackup failed: %s", err.Error())
+		return err
+	}
+	return nil
+}
+
+func (e *EnsureAddonDeploy) handleBeyondELB() error {
+	vip, lbNodes := clusterutil.GetIngressConfig(e.Ctx.BKECluster.Spec.ClusterConfig.Addons)
+	if vip == "" && len(lbNodes) == 0 {
+		e.Ctx.Log.Warn("DeployAddonWarn", "(bke ignore)create beyondELB failed: vip or lbNodes is empty")
+		return nil
+	}
+	if err := e.createBeyondELBVIP(vip, lbNodes); err != nil {
+		e.Ctx.Log.Warn("DeployAddonError", "create beyondELB VIP failed: %s", err.Error())
+		return err
+	}
+	if err := e.labelNodesForELB(lbNodes); err != nil {
+		e.Ctx.Log.Warn("DeployAddonError", "label nodes for beyondELB failed: %s", err.Error())
+		return err
+	}
+	return nil
+}
+
+func (e *EnsureAddonDeploy) handleClusterAPI() error {
+	if err := e.createClusterAPILocalkubeconfigSecret(); err != nil {
+		e.Ctx.Log.Warn("DeployAddonError", "create cluster-api local kubeconfig secret failed: %s", err.Error())
+		return err
+	}
+	if err := e.switchBKEAgentToBKECluster(); err != nil {
+		e.Ctx.Log.Warn("DeployAddonError", "switch bkeagent to bkecluster failed: %s", err.Error())
+		return err
+	}
+	if err := e.createClusterAPIBkeconfigCm(); err != nil {
+		e.Ctx.Log.Warn("DeployAddonError", "create cluster-api bke config configmap failed: %s", err.Error())
+		return err
+	}
+	if err := e.createClusterAPIPatchconfigCm(); err != nil {
+		e.Ctx.Log.Warn("DeployAddonError", "create cluster-api patch config configmap failed: %s", err.Error())
+		return err
+	}
+	return nil
+}
+
+func (e *EnsureAddonDeploy) handleGPUManager() error {
+	if err := e.reCreateKubeSchedulerStaticPodYaml(); err != nil {
+		e.Ctx.Log.Error("DeployAddonError", "recreate kube-scheduler static pod yaml failed: %s", err.Error())
+		return err
+	}
+	return nil
 }
 
 func (e *EnsureAddonDeploy) addonAfterCreateCustomOperate(addon *confv1beta1.Product, bkeCluster *bkev1beta1.BKECluster) {
@@ -580,6 +603,18 @@ func (e *EnsureAddonDeploy) createClusterAPIBkeconfigCm() error {
 			return err
 		}
 	}
+	log.Info("BeforeCreateCustomOperate", "create cluster-api bke-config cm for cluster-api success")
+	return nil
+}
+
+func (e *EnsureAddonDeploy) createClusterAPIPatchconfigCm() error {
+	ctx, c, bkeCluster, _, log := e.Ctx.Untie()
+
+	if err := phaseutil.MigratePatchConfigCM(ctx, c, e.remoteClient); err != nil {
+		log.Error(constant.InternalErrorReason, "failed to migrate BKECluster %q patch-config cm to remote cluster, err：%v", utils.ClientObjNS(bkeCluster), err)
+		return err
+	}
+
 	log.Info("BeforeCreateCustomOperate", "create cluster-api bke-config cm for cluster-api success")
 	return nil
 }
