@@ -98,11 +98,15 @@ func NewClient(getter genericclioptions.RESTClientGetter) *kube.Client {
 // Wait waits for a Kubernetes object to become ready using Helm's wait functionality.
 // For custom resources (like Paas), it uses our own implementation.
 func (c *Client) Wait(obj *unstructured.Unstructured, task *Task) error {
-	// For custom resources (like Paas), use our own implementation
-	return newWaiterFromUnstructured(obj).
+	waiter := newWaiterFromUnstructured(obj).
 		setPoller(task).
-		setChecker(c).
-		waitWithHelm(obj, task)
+		setChecker(c)
+
+	if obj.GetObjectKind().GroupVersionKind().Kind == "CustomResourceDefinition" {
+		return nil
+	}
+
+	return waiter.waitWithHelm(obj, task)
 }
 
 // setPoller configures the polling parameters for the waiter.
