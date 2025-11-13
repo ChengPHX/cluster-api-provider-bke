@@ -668,7 +668,7 @@ func (k *KubeadmPlugin) uploadUserCustomConfigAndGlobalCA() error {
 	}
 	log.Infof("Cluster API server is ready")
 	log.Infof("Begin to upload Global CA to Secret")
-	if err := k.uploadGlobalCAToSecret(currentClusterClient); err != nil {
+	if err := k.uploadGlobalCAAndCertChainToSecret(currentClusterClient); err != nil {
 		return errors.Wrap(err, "failed to upload user's Global CA to cluster secret")
 	}
 
@@ -720,7 +720,8 @@ func (k *KubeadmPlugin) waitForClusterReady(currentClusterClient client.Client) 
 	return errors.Errorf("cluster API Server is not ready after %d attempts", maxRetries)
 }
 
-func (k *KubeadmPlugin) uploadGlobalCAToSecret(currentClusterClient client.Client) error {
+// uploadGlobalCAAndCertChainToSecret save global ca crt and key and certificate chain to secret
+func (k *KubeadmPlugin) uploadGlobalCAAndCertChainToSecret(currentClusterClient client.Client) error {
 	globalCACert := &pkiutil.BKECert{
 		Name:     "global-ca",
 		BaseName: pkiutil.GlobalCACertAndKeyBaseName,
@@ -734,7 +735,7 @@ func (k *KubeadmPlugin) uploadGlobalCAToSecret(currentClusterClient client.Clien
 	}
 
 	// 加载本地全局 CA 到 Secret
-	if err := pkiutil.SaveGlobalCAToSecret(currentClusterClient, globalCACert); err != nil {
+	if err := pkiutil.SaveGlobalCAAndCertChainToSecret(currentClusterClient, globalCACert); err != nil {
 		return errors.Wrap(err, "failed to upload global CA to cluster secret")
 	}
 
@@ -742,7 +743,7 @@ func (k *KubeadmPlugin) uploadGlobalCAToSecret(currentClusterClient client.Clien
 	return nil
 }
 
-// 将本地证书配置写入当前集群的 ConfigMap
+// createConfigMapForCertConfig load csr config and signing policy config to ConfigMap
 func (k *KubeadmPlugin) createConfigMapForCertConfig(currentClusterClient client.Client) error {
 	log.Infof("creating cert config ConfigMap %s/%s from local dir %s",
 		pkiutil.CertConfigMapNamespace, pkiutil.CertConfigMapName, pkiutil.CertConfigDir)

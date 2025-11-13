@@ -6,6 +6,7 @@ import (
 	"crypto/x509"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/pkg/errors"
@@ -19,8 +20,13 @@ import (
 	"gopkg.openfuyao.cn/bkeagent/utils/log"
 )
 
-// StoreClusterAPICert processes and stores cluster API certificates from Kubernetes secrets
-// It handles different types of certificates including service account keys, kubeconfig, and general TLS certificates
+const (
+	// CertChainFileName defines certificate chain name
+	CertChainFileName = "trust-chain.crt"
+	// ChainCrtDataName is the key used to store a certificate chain in the secret's data field.
+	ChainCrtDataName = "trust-chain.crt"
+)
+
 func StoreClusterAPICert(secret *corev1.Secret, pkiPath string) error {
 	bkeCert := convertSecretCertToBKECert(secret)
 	if bkeCert == nil {
@@ -240,9 +246,8 @@ func UploadBKECertToClusterAPI(c client.Client, certSpec *BKECert, namespace, cl
 	return nil
 }
 
-// SaveGlobalCAToSecret save local global ca to cluster secret
-func SaveGlobalCAToSecret(c client.Client, certSpec *BKECert) error {
-
+// SaveGlobalCAAndCertChainToSecret save local global ca and certificate chain to cluster secret
+func SaveGlobalCAAndCertChainToSecret(c client.Client, certSpec *BKECert) error {
 	crtFile, err := os.ReadFile(pathForCert(certSpec))
 	if err != nil {
 		return errors.Wrapf(err, "failed to read certificate %q cert file %q", certSpec.Name, pathForCert(certSpec))
@@ -250,6 +255,22 @@ func SaveGlobalCAToSecret(c client.Client, certSpec *BKECert) error {
 	keyFile, err := os.ReadFile(pathForKey(certSpec))
 	if err != nil {
 		return errors.Wrapf(err, "failed to read certificate %q key file %q", certSpec.Name, pathForKey(certSpec))
+	}
+
+	secretData := map[string][]byte{
+		TLSCrtDataName: crtFile,
+		TLSKeyDataName: keyFile,
+	}
+
+	chainPath := filepath.Join(certSpec.PkiPath, CertChainFileName)
+	if utils.Exists(chainPath) {
+		chainFile, err := os.ReadFile(chainPath)
+		if err != nil {
+			log.Warnf("failed to read certificate chain file %q: %v", chainPath, err)
+		} else {
+			secretData[ChainCrtDataName] = chainFile
+			log.Infof("certificate chain file found and will be included in secret")
+		}
 	}
 
 	certSecret := &corev1.Secret{
@@ -261,10 +282,7 @@ func SaveGlobalCAToSecret(c client.Client, certSpec *BKECert) error {
 			Kind:       "Secret",
 			APIVersion: "v1",
 		},
-		Data: map[string][]byte{
-			TLSCrtDataName: crtFile,
-			TLSKeyDataName: keyFile,
-		},
+		Data: secretData,
 		Type: corev1.SecretTypeOpaque,
 	}
 
