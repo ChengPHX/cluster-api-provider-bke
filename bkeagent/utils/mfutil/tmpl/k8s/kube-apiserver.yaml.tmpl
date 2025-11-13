@@ -14,7 +14,7 @@ spec:
         - /kube-apiserver
         - --advertise-address={{ . | advertiseAddress }}
         - --allow-privileged=true
-        - --client-ca-file=/etc/kubernetes/pki/ca.crt
+        - --client-ca-file={{ . | clientCAFile }}
         - --etcd-cafile=/etc/kubernetes/pki/etcd/ca.crt
         - --etcd-certfile=/etc/kubernetes/pki/apiserver-etcd-client.crt
         - --etcd-keyfile=/etc/kubernetes/pki/apiserver-etcd-client.key

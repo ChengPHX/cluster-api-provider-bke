@@ -26,17 +26,22 @@ import (
 	"gopkg.openfuyao.cn/bkeagent/utils/clientutil"
 	bkeetcd "gopkg.openfuyao.cn/bkeagent/utils/etcd"
 	"gopkg.openfuyao.cn/bkeagent/utils/log"
+	"gopkg.openfuyao.cn/bkeagent/utils/pkiutil"
 )
 
 //
 //go:embed  tmpl/*
 var f embed.FS
 
-const keepalivedBaseTmpl = `
+const (
+	keepalivedBaseTmpl = `
 {{ range $instance := .instances }}
 {{ $instance }}
 {{ end }}
 `
+	// CertChainFileName defines certificate ca and chain name
+	CertCAAndChainFileName = "ca-chain.crt"
+)
 
 func renderK8sAndStore(c *BKEComponent, tmpl []byte, cfg interface{}, funcMap *template.FuncMap) error {
 	var t *template.Template
@@ -454,6 +459,13 @@ func apiServerFuncMap() *template.FuncMap {
 		},
 		"imageInfo": func(cfg *BootScope) string {
 			return fmt.Sprintf("%s:of-%s", bkeinit.DefaultAPIServerImageName, cfg.BkeConfig.Cluster.KubernetesVersion)
+		},
+		"clientCAFile": func(cfg *BootScope) string {
+			caChainPath := fmt.Sprintf("%s/%s", cfg.BkeConfig.Cluster.CertificatesDir, CertCAAndChainFileName)
+			if utils.Exists(caChainPath) {
+				return caChainPath
+			}
+			return fmt.Sprintf("%s/%s", cfg.BkeConfig.Cluster.CertificatesDir, pkiutil.CACertName)
 		},
 		"extraArgs": func(cfg *BootScope) []string {
 			if cfg.CurrentNode.APIServer != nil && cfg.CurrentNode.APIServer.ExtraArgs != nil {

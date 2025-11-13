@@ -2,6 +2,8 @@ package certs
 
 import (
 	"context"
+	"crypto/rsa"
+	"crypto/x509"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -25,6 +27,8 @@ import (
 
 const (
 	Name = "Cert"
+	// CertChainFileName defines certificate ca and chain name
+	CertCAAndChainFileName = "ca-chain.crt"
 )
 
 type CertPlugin struct {
@@ -284,6 +288,11 @@ func (cp *CertPlugin) handleLoadAdminKubeconfig(certParamMap map[string]string) 
 // handleManagerCluster handles management cluster specific logic
 func (cp *CertPlugin) handleIsManagerCluster(certParamMap map[string]string) error {
 	if certParamMap["isManagerCluster"] != "true" {
+		globalCAAndCertChainSecret, err := cp.getGlobalCASecretFromParentCluster()
+		if err != nil {
+			return err
+		}
+		cp.saveCertChain(globalCAAndCertChainSecret)
 		return nil
 	}
 
@@ -573,69 +582,244 @@ func (cp *CertPlugin) copyAdminKubeConfig(user string) {
 	}
 }
 
-// loadGlobalCACert 从上级集群加载全局 CA 并保存到本地文件系统
+// loadGlobalCACert loads the global CA from the parent cluster and saves it to the local filesystem
 func (cp *CertPlugin) loadGlobalCACert() error {
-	// 从上级集群获取全局 CA
-	globalCASecret := &corev1.Secret{}
+	globalCAAndCertChainSecret, err := cp.getGlobalCASecretFromParentCluster()
+	if err != nil {
+		return err
+	}
+	if globalCAAndCertChainSecret == nil {
+		log.Warnf("No data in global CA secret")
+		return nil
+	}
 
-	log.Debugf("loading global CA from parent cluster secret %s/%s", utils.GlobalCANamespace, utils.GlobalCASecretName)
+	certBytes, keyBytes, err := cp.validateGlobalCASecretData(globalCAAndCertChainSecret)
+	if err != nil {
+		log.Errorf("failed to validate global CA secret: %v", err)
+		return err
+	}
+	if certBytes == nil || keyBytes == nil {
+		log.Infof("No certBytes or keyBytes in global CA secret")
+		return nil
+	}
+
+	cert, key, err := cp.parseGlobalCACertAndKey(certBytes, keyBytes)
+	if err != nil {
+		return err
+	}
+
+	if err := cp.saveGlobalCACertAndKey(cert, key); err != nil {
+		return err
+	}
+
+	cp.saveCertChain(globalCAAndCertChainSecret)
+	return nil
+}
+
+// getGlobalCASecretFromParentCluster gets the global CA Secret from the parent cluster
+func (cp *CertPlugin) getGlobalCASecretFromParentCluster() (*corev1.Secret, error) {
+	globalCASecret := &corev1.Secret{}
+	secretNamespace := utils.GlobalCANamespace
+	secretName := utils.GlobalCASecretName
+
+	log.Debugf("loading global CA from parent cluster secret %s/%s", secretNamespace, secretName)
 
 	err := cp.k8sClient.Get(
 		context.Background(),
-		client.ObjectKey{Namespace: utils.GlobalCANamespace, Name: utils.GlobalCASecretName},
+		client.ObjectKey{Namespace: secretNamespace, Name: secretName},
 		globalCASecret,
 	)
 	if err != nil {
 		if apierrors.IsNotFound(err) {
-			log.Infof("global CA secret %s/%s not in parent cluster", utils.GlobalCANamespace, utils.GlobalCASecretName)
-			return nil
+			log.Infof("global CA secret %s/%s not in parent cluster", secretNamespace, secretName)
+			return nil, nil
 		}
-		return errors.Wrapf(err,
-			"failed to get global CA secret %s/%s from parent cluster",
-			utils.GlobalCANamespace, utils.GlobalCASecretName)
+		return nil, errors.Wrapf(err, "failed to get global CA secret %s/%s from parent cluster", secretNamespace, secretName)
+	}
+	return globalCASecret, nil
+}
+
+// validateGlobalCASecretData validates whether the global CA Secret data is valid
+func (cp *CertPlugin) validateGlobalCASecretData(secret *corev1.Secret) ([]byte, []byte, error) {
+	secretNamespace := utils.GlobalCANamespace
+	secretName := utils.GlobalCASecretName
+
+	if secret.Data == nil {
+		log.Warnf("global CA secret %s/%s has no data", secretNamespace, secretName)
+		return nil, nil, nil
 	}
 
-	// 验证 Secret 数据
-	if globalCASecret.Data == nil {
-		log.Warnf("global CA secret %s/%s has no data", utils.GlobalCANamespace, utils.GlobalCASecretName)
-		return nil
-	}
-
-	crtBytes, hasCert := globalCASecret.Data[pkiutil.TLSCrtDataName]
-	keyBytes, hasKey := globalCASecret.Data[pkiutil.TLSKeyDataName]
+	certBytes, hasCert := secret.Data[pkiutil.TLSCrtDataName]
+	keyBytes, hasKey := secret.Data[pkiutil.TLSKeyDataName]
 
 	if !hasCert || !hasKey {
-		log.Warnf("global CA secret %s/%s missing certificate or key data", utils.GlobalCANamespace, utils.GlobalCASecretName)
-		return nil
+		log.Warnf("global CA secret %s/%s missing certificate or key data", secretNamespace, secretName)
+		return nil, nil, nil
 	}
 
-	if len(crtBytes) == 0 || len(keyBytes) == 0 {
-		log.Warnf("global CA secret %s/%s has empty data", utils.GlobalCANamespace, utils.GlobalCASecretName)
-		return nil
+	if len(certBytes) == 0 || len(keyBytes) == 0 {
+		log.Warnf("global CA secret %s/%s has empty data", secretNamespace, secretName)
+		return nil, nil, nil
 	}
 
-	certs, err := pkiutil.ParseCertsPEM(crtBytes)
+	return certBytes, keyBytes, nil
+}
+
+// parseGlobalCACertAndKey parses the global CA certificate and key
+func (cp *CertPlugin) parseGlobalCACertAndKey(certBytes, keyBytes []byte) (*x509.Certificate, *rsa.PrivateKey, error) {
+	certs, err := pkiutil.ParseCertsPEM(certBytes)
 	if err != nil {
-		return err
+		return nil, nil, errors.Wrap(err, "failed to parse global CA certificate")
 	}
 
 	key, err := pkiutil.ParsePrivateKeyPEM(keyBytes)
 	if err != nil {
-		return err
+		return nil, nil, errors.Wrap(err, "failed to parse global CA key")
 	}
 
+	return certs[0], key, nil
+}
+
+// saveGlobalCACertAndKey saves the global CA certificate and key to the local filesystem
+func (cp *CertPlugin) saveGlobalCACertAndKey(cert *x509.Certificate, key *rsa.PrivateKey) error {
 	globalCACert := &pkiutil.BKECert{
 		Name:     "global-ca",
 		BaseName: pkiutil.GlobalCACertAndKeyBaseName,
 		IsCA:     true,
 		Config:   pkiutil.CertConfig{},
+		PkiPath:  cp.pkiPath,
 	}
 
-	err = pkiutil.WriteCertAndKey(globalCACert, certs[0], key)
-	if err != nil {
-		return err
+	if err := pkiutil.WriteCertAndKey(globalCACert, cert, key); err != nil {
+		return errors.Wrap(err, "failed to write global CA certificate and key")
 	}
 	return nil
+}
+
+// saveCertChain saves the certificate chain to local filesystem. If the chain exists in the Secret,
+// it gets the CA cert from cluster CA secret and merges them together
+func (cp *CertPlugin) saveCertChain(secret *corev1.Secret) {
+	if secret.Data == nil {
+		log.Infof("global CA secret %s/%s has no data for cert chain", secret.Namespace, secret.Name)
+		return
+	}
+
+	chainBytes, hasChain := secret.Data[pkiutil.ChainCrtDataName]
+	if !hasChain || len(chainBytes) == 0 {
+		log.Infof("global CA secret %s/%s missing chain data", secret.Namespace, secret.Name)
+		return
+	}
+
+	caCertBytes, err := cp.getCACertFromClusterSecret()
+	if err != nil {
+		log.Warnf("failed to get CA cert from cluster secret: %v", err)
+		return
+	}
+
+	chainCerts, err := cp.parseChainCerts(chainBytes)
+	if err != nil {
+		log.Warnf("failed to parse certificate chain: %v", err)
+		return
+	}
+
+	allCerts, err := cp.mergeCertChain(caCertBytes, chainBytes)
+	if err != nil {
+		log.Warnf("failed to merge certificate chain: %v", err)
+		return
+	}
+
+	chainPath := filepath.Join(cp.pkiPath, pkiutil.CertChainFileName)
+	caChainPath := filepath.Join(cp.pkiPath, CertCAAndChainFileName)
+
+	if err := cp.writeCertChainToFile(chainPath, chainCerts); err != nil {
+		log.Warnf("failed to write chain only file: %v", err)
+	}
+
+	if err := cp.writeCertChainToFile(caChainPath, allCerts); err != nil {
+		log.Warnf("failed to write CA and chain file: %v", err)
+		return
+	}
+}
+
+// getCACertFromClusterSecret gets the CA certificate from the cluster CA secret
+func (cp *CertPlugin) getCACertFromClusterSecret() ([]byte, error) {
+	if cp.clusterName == "" || cp.namespace == "" {
+		return nil, errors.New("clusterName and namespace are required to get CA cert")
+	}
+
+	caSecretName := fmt.Sprintf("%s-%s", cp.clusterName, pkiutil.CACertAndKeyBaseName)
+	caSecret := &corev1.Secret{}
+
+	log.Debugf("get CA cert from secret %s/%s", cp.namespace, caSecretName)
+
+	err := cp.k8sClient.Get(context.Background(), client.ObjectKey{Namespace: cp.namespace, Name: caSecretName}, caSecret)
+	if err != nil {
+		return nil, errors.Wrapf(err, "failed to get CA secret %s/%s", cp.namespace, caSecretName)
+	}
+
+	if caSecret.Data == nil {
+		return nil, errors.Errorf("CA secret %s/%s has no data", cp.namespace, caSecretName)
+	}
+
+	caCertBytes, hasCert := caSecret.Data[pkiutil.TLSCrtDataName]
+	if !hasCert || len(caCertBytes) == 0 {
+		return nil, errors.Errorf("CA secret %s/%s missing tls.crt data", cp.namespace, caSecretName)
+	}
+
+	return caCertBytes, nil
+}
+
+// parseChainCerts parses the certificate chain byte array into a certificate list
+func (cp *CertPlugin) parseChainCerts(chainBytes []byte) ([]*x509.Certificate, error) {
+	chainCerts, err := pkiutil.ParseCertsPEM(chainBytes)
+	if err != nil {
+		return nil, errors.Wrap(err, "failed to parse certificate chain")
+	}
+	return chainCerts, nil
+}
+
+// mergeCertChain merges the CA certificate and certificate chain
+func (cp *CertPlugin) mergeCertChain(caCertBytes, chainBytes []byte) ([]*x509.Certificate, error) {
+	caCerts, err := pkiutil.ParseCertsPEM(caCertBytes)
+	if err != nil {
+		return nil, errors.Wrap(err, "failed to parse CA certificate")
+	}
+
+	chainCerts, err := pkiutil.ParseCertsPEM(chainBytes)
+	if err != nil {
+		return nil, errors.Wrap(err, "failed to parse certificate chain")
+	}
+
+	allCerts := append(caCerts, chainCerts...)
+	return allCerts, nil
+}
+
+// writeCertChainToFile writes the certificate chain to the specified file path
+func (cp *CertPlugin) writeCertChainToFile(filePath string, certs []*x509.Certificate) error {
+	if !utils.Exists(cp.pkiPath) {
+		if err := os.MkdirAll(cp.pkiPath, pkiutil.DirDefaultPermission); err != nil {
+			return errors.Wrapf(err, "failed to create directory %s", cp.pkiPath)
+		}
+	}
+
+	chainPEM := cp.encodeCertsToPEM(certs)
+	if err := os.WriteFile(filePath, chainPEM, pkiutil.FileDefaultPermission); err != nil {
+		return errors.Wrapf(err, "failed to write certificate chain to %s", filePath)
+	}
+	log.Infof("saved certificate chain to %s", filePath)
+	return nil
+}
+
+// encodeCertsToPEM encodes the certificate list to PEM format
+func (cp *CertPlugin) encodeCertsToPEM(certs []*x509.Certificate) []byte {
+	if len(certs) == 0 {
+		return nil
+	}
+	chainPEM := pkiutil.EncodeCertToPEM(certs[0])
+	for i := 1; i < len(certs); i++ {
+		chainPEM = append(chainPEM, pkiutil.EncodeCertToPEM(certs[i])...)
+	}
+	return chainPEM
 }
 
 // loadConfigMapFromParentCluster load config from cluster api and save locally
