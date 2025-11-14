@@ -292,6 +292,10 @@ func (cp *CertPlugin) handleIsManagerCluster(certParamMap map[string]string) err
 		if err != nil {
 			return err
 		}
+		if globalCAAndCertChainSecret == nil {
+			log.Warnf("No data in global CA secret")
+			return nil
+		}
 		cp.saveCertChain(globalCAAndCertChainSecret)
 		return nil
 	}
