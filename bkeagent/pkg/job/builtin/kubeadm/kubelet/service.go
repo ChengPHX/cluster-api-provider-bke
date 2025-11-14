@@ -16,11 +16,14 @@ import (
 	"bytes"
 	_ "embed"
 	"fmt"
-	"gopkg.openfuyao.cn/bkeagent/utils"
-	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	"os"
 	"path/filepath"
 	"text/template"
+
+	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
+
+	"gopkg.openfuyao.cn/bkeagent/pkg/executor/exec"
+	"gopkg.openfuyao.cn/bkeagent/utils"
 )
 
 const (
@@ -50,7 +53,9 @@ func NewServiceData(configPath string) *ServiceGenerator {
 	}
 }
 
-func (s *ServiceGenerator) GenerateService(config *confv1beta1.KubeletService) error {
+// GenerateService generate kubelet.service file
+func (s *ServiceGenerator) GenerateService(config *confv1beta1.KubeletService, commandConfig map[string]string,
+	exec exec.Executor) error {
 	if config == nil {
 		return fmt.Errorf("service config is nil")
 	}
@@ -62,6 +67,19 @@ func (s *ServiceGenerator) GenerateService(config *confv1beta1.KubeletService) e
 	configContent, err := s.generateServiceContent(config)
 	if err != nil {
 		return fmt.Errorf("failed to generate content: %w", err)
+	}
+
+	// 如果启用了变量替换，对服务内容进行变量替换
+	if commandConfig != nil && commandConfig["enableVariableSubstitution"] == "true" {
+		substitutor := &VariableSubstitutor{
+			config: commandConfig,
+			exec:   exec,
+		}
+		substitutedContent, err := substitutor.Substitute(configContent)
+		if err != nil {
+			return fmt.Errorf("failed to substitute variables in service content: %v", err)
+		}
+		configContent = substitutedContent
 	}
 
 	ServicePath := filepath.Join(s.ConfigPath, KubeletFileName)
