@@ -193,6 +193,14 @@ func (c *Client) CheckAllComponentsHealth(cluster *bkev1beta1.BKECluster, log *z
 		if checkItemContains(addon.Name, neededAddons) {
 			continue
 		}
+		// 判断 Addon 是否在 extraAddonComponents 中（需要校验的 Addon）
+		_, needCheck := findAddonComponent(addon.Name)
+		if !needCheck {
+			// 2. 不在 extraAddonComponents 中 → 自动跳过（用户自定义 Addon 无需校验）
+			log.Debugf("addon %q is not in extraAddonComponents, skip health check", addon.Name)
+			continue
+		}
+		// 仅对「在 extraAddonComponents 中定义的 Addon」执行校验
 		if err := c.processAddonComponentCheck(addon.Name); err != nil {
 			errs = append(errs, err)
 		}
