@@ -120,6 +120,7 @@ func (k *KubeadmPlugin) installKubeletCommand() error {
 	// bccluster CR中不填KubeletConfigRef 或者 KubeletConfigRef.Name为空就是默认的值
 	if k.boot.KubeletConfigRef != nil && k.boot.KubeletConfigRef.Name != "" {
 		command = append(command, "useDeliveredConfig=true")
+		command = append(command, "enableVariableSubstitution=true")
 		command = append(command, fmt.Sprintf("kubeletConfigName=%s", k.boot.KubeletConfigRef.Name))
 		if k.boot.KubeletConfigRef.Namespace != "" {
 			command = append(command, fmt.Sprintf("kubeletConfigNamespace=%s", k.boot.KubeletConfigRef.Namespace))

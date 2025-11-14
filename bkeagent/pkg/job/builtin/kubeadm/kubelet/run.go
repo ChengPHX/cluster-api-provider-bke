@@ -272,6 +272,14 @@ func (kp *kubeletPlugin) Param() map[string]plugin.PluginParam {
 			Default:     "/etc/kubernetes",
 			Description: "base path for delivered files",
 		},
+		"enableVariableSubstitution": {
+			Key:      "enableVariableSubstitution",
+			Value:    "",
+			Required: false,
+			Default:  "false",
+			Description: "enable variable substitution in kubelet config and service files, " +
+				"supports ${VAR_NAME} and ${EXPR|command|END}",
+		},
 	}
 }
 
@@ -370,16 +378,15 @@ func (kp *kubeletPlugin) readConfigFromKubeletConfigCR(config map[string]string)
 		return fmt.Errorf("failed to convert unstructured object to KubeletConfig: %v", err)
 	}
 
-	log.Infof("kubeletConfig.Spec:%v", kubeletConfig.Spec)
-
 	// 处理 KubeletConfiguration (kubelet.conf)
 	if err := kp.processKubeletConfiguration(kubeletConfig.Spec.KubeletConfig, config); err != nil {
 		return fmt.Errorf("failed to process kubelet configuration: %v", err)
 	}
+	log.Infof("process kubelet configuration successfully")
 	// 处理 KubeletService (kubelet.service)
 	if kubeletConfig.Spec.KubeletService != nil {
 		log.Infof("kubelet.service:%v", kubeletConfig.Spec.KubeletService.Service)
-		if err := kp.processKubeletService(&kubeletConfig.Spec.KubeletService.Service); err != nil {
+		if err := kp.processKubeletService(&kubeletConfig.Spec.KubeletService.Service, config); err != nil {
 			return fmt.Errorf("failed to process kubelet service: %v", err)
 		}
 	}
@@ -387,10 +394,11 @@ func (kp *kubeletPlugin) readConfigFromKubeletConfigCR(config map[string]string)
 	return nil
 }
 
-func (kp *kubeletPlugin) processKubeletService(kubeletService *confv1beta1.KubeletService) error {
+func (kp *kubeletPlugin) processKubeletService(kubeletService *confv1beta1.KubeletService,
+	config map[string]string) error {
 	//处理 kubelet.service
 	if kubeletService != nil {
-		if err := generateService(kubeletService); err != nil {
+		if err := generateService(kubeletService, config, kp.exec); err != nil {
 			return fmt.Errorf("generate kubelet service failed: %v", err)
 		}
 		return nil
@@ -398,12 +406,12 @@ func (kp *kubeletPlugin) processKubeletService(kubeletService *confv1beta1.Kubel
 	return fmt.Errorf("kubelet.service is nil")
 }
 
-func generateService(service *confv1beta1.KubeletService) error {
+func generateService(service *confv1beta1.KubeletService, config map[string]string, exec exec.Executor) error {
 	generate := NewServiceData("")
 	if generate == nil {
 		return fmt.Errorf("new service in cr failed")
 	}
-	return generate.GenerateService(service)
+	return generate.GenerateService(service, config, exec)
 }
 
 type VariableSubstitutor struct {
@@ -412,41 +420,56 @@ type VariableSubstitutor struct {
 }
 
 func (vs *VariableSubstitutor) Substitute(content string) (string, error) {
-	// 支持多种变量格式：
-	// ${VAR_NAME} - 简单变量替换
-	// ${EXPR:command} - 执行命令获取值
-	// ${EXPR:hostname} - 系统命令
-	// ${EXPR:hostname -I | awk '{print $1}'} - 复杂命令
+	// Step 1: 处理转义（可选）
+	content = strings.ReplaceAll(content, "\\$\\{", "${ESCAPED}")
+	content = strings.ReplaceAll(content, "\\}", "ESCAPED_BRACE")
 
-	re := regexp.MustCompile(`\\$\\{([^}]+)\\}`)
-	return re.ReplaceAllStringFunc(content, func(match string) string {
-		// 提取变量名
+	// Step 2: 定义 EXPR 正则：匹配 ${EXPR|...|END} 或 ${expr|...|END}
+	reExpr := regexp.MustCompile(`\$\{(?i:expr)\|([\s\S]*?)\|END\}`)
+
+	content = reExpr.ReplaceAllStringFunc(content, func(match string) string {
+		// 提取命令部分（第1组）
+		command := reExpr.FindStringSubmatch(match)[1]
+
+		// 还原转义（如果需要）
+		command = strings.ReplaceAll(command, "ESCAPED_BRACE", "}")
+		command = strings.ReplaceAll(command, "${ESCAPED}", "${")
+
+		command = strings.TrimSpace(command)
+		if command == "" {
+			log.Warnf("empty EXPR command in: %s", match)
+			return match
+		}
+
+		log.Debugf("Executing EXPR command: %s", command)
+		output, err := vs.exec.ExecuteCommandWithOutput("sh", "-c", command)
+		if err != nil {
+			log.Warnf("EXPR command failed '%s': %v (output: %s)", command, err, output)
+			return match // 保留原样
+		}
+
+		result := strings.TrimSpace(output)
+		log.Debugf("EXPR result: %s", result)
+		return result
+	})
+
+	// Step 3: 处理普通变量 ${VAR}（不变）
+	reNormalVar := regexp.MustCompile(`\$\{([\w]+)\}`)
+	content = reNormalVar.ReplaceAllStringFunc(content, func(match string) string {
 		varName := strings.Trim(match, "${}")
-
-		// 检查是否是表达式
-		if strings.HasPrefix(varName, "EXPR:") {
-			command := strings.TrimPrefix(varName, "EXPR:")
-			value, err := vs.exec.ExecuteCommandWithOutput("sh", "-c", command)
-			if err != nil {
-				log.Warnf("failed to execute expression %s: %v", command, err)
-				return match // 返回原始字符串
-			}
-			return strings.TrimSpace(value)
+		if val, ok := vs.config[varName]; ok {
+			return val
 		}
-
-		// 简单变量替换
-		if value, exists := vs.config[varName]; exists {
-			return value
+		if val := os.Getenv(varName); val != "" {
+			return val
 		}
+		log.Warnf("variable not found: %s", varName)
+		return match
+	})
 
-		// 系统环境变量
-		if value := os.Getenv(varName); value != "" {
-			return value
-		}
-
-		log.Warnf("variable %s not found", varName)
-		return match // 返回原始字符串
-	}), nil
+	// Step 4: 还原转义占位符（如果之前用了）
+	content = strings.ReplaceAll(content, "${ESCAPED}", "${")
+	return content, nil
 }
 
 func (kp *kubeletPlugin) processKubeletConfiguration(kubeletConfiguration map[string]Runtime.RawExtension, config map[string]string) error {
