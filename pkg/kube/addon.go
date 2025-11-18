@@ -32,6 +32,8 @@ const (
 	keyValueSeparatorCount     = 2  // for parseNodeSelector key=value splitting
 	bocOperatorTimeoutMinutes  = 30 // timeout for bocoperator addon in minutes
 	bocOperatorIntervalSeconds = 30 // interval for bocoperator addon in seconds
+	bocBlockTimeoutMinutes     = 90
+	bocBlockIntervalSeconds    = 30
 )
 
 type Task struct {
@@ -284,6 +286,10 @@ func (c *Client) createAddonTask(config *addonApplyConfig, fileName, file string
 
 	if config.addonT.Operate == bkeaddon.CreateAddon && config.addon.Name == "bocoperator" {
 		task.SetWaiter(config.addon.Block, bocOperatorTimeoutMinutes*time.Minute, bocOperatorIntervalSeconds*time.Second)
+	}
+
+	if config.addonT.Operate == bkeaddon.CreateAddon && config.addon.Name == constant.OpenFuyaoSystemController {
+		task.SetWaiter(config.addon.Block, bocBlockTimeoutMinutes*time.Minute, bocBlockIntervalSeconds*time.Second)
 	}
 
 	return task
