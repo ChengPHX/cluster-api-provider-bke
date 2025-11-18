@@ -1,14 +1,29 @@
+/*
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * openFuyao is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain a copy of Mulan PSL v2 at:
+ *          http://license.coscl.org.cn/MulanPSL2
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
+ */
+
 package phases
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"strings"
 	"time"
 
+	"github.com/coreos/go-semver/semver"
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	corev1 "k8s.io/api/core/v1"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/phaseframe"
@@ -55,20 +70,21 @@ func (p *EnsureProviderSelfUpgrade) NeedExecute(old, new *bkev1beta1.BKECluster)
 func (p *EnsureProviderSelfUpgrade) isProviderNeedUpgrade(old, new *bkev1beta1.BKECluster) bool {
 	ctx, c, _, _, log := p.Ctx.Untie()
 
-	if new.Status.OpenFuyaoVersion != "" &&
-		new.Status.OpenFuyaoVersion == new.Spec.ClusterConfig.Cluster.OpenFuyaoVersion {
-		log.Info(constant.ProviderSelfUpgradeReason, "版本未变化，跳过自升级")
-		return false
+	// 初次安装（Status.OpenFuyaoVersion 为空）
+	if new.Status.OpenFuyaoVersion == "" {
+		if !p.isPatchVersion(new.Spec.ClusterConfig.Cluster.OpenFuyaoVersion) {
+			log.Info(constant.ProviderSelfUpgradeReason, "初次安装且非补丁版本，跳过自升级")
+			return false
+		}
+	} else {
+		// 非初次安装，版本未变化则跳过
+		if new.Status.OpenFuyaoVersion == new.Spec.ClusterConfig.Cluster.OpenFuyaoVersion {
+			log.Info(constant.ProviderSelfUpgradeReason, "版本未变化，跳过自升级")
+			return false
+		}
 	}
 
-	// 获取目标镜像
-	targetImage, err := p.getProviderTargetImage(new)
-	if err != nil || targetImage == "" {
-		log.Info(constant.ProviderSelfUpgradeReason, "无法解析 provider 目标镜像，跳过自升级, err: %v", err)
-		return false
-	}
-
-	// 读取当前 Deployment 镜像
+	// 先检查 Deployment 镜像
 	currentImage, err := phaseutil.GetDeploymentImage(
 		ctx, c,
 		providerNamespace,
@@ -80,7 +96,17 @@ func (p *EnsureProviderSelfUpgrade) isProviderNeedUpgrade(old, new *bkev1beta1.B
 		return false
 	}
 
-	// 镜像一致则跳过（幂等）
+	targetImage, err := p.getProviderTargetImage(new)
+	if err != nil {
+		log.Info(constant.ProviderSelfUpgradeReason, "无法解析 provider 目标镜像，跳过自升级, err: %v", err)
+		return false
+	}
+
+	if targetImage == "" {
+		log.Info(constant.ProviderSelfUpgradeReason, "目标镜像为空，跳过自升级")
+		return false
+	}
+
 	if currentImage == targetImage {
 		log.Info(constant.ProviderSelfUpgradeReason, "当前镜像已是目标镜像，跳过自升级, image: %s", currentImage)
 		return false
@@ -88,6 +114,15 @@ func (p *EnsureProviderSelfUpgrade) isProviderNeedUpgrade(old, new *bkev1beta1.B
 
 	log.Info(constant.ProviderSelfUpgradeReason, "检测到镜像不一致，需要自升级, current: %s, target: %s", currentImage, targetImage)
 	return true
+}
+
+func (p *EnsureProviderSelfUpgrade) isPatchVersion(version string) bool {
+	cleanVersion := strings.TrimPrefix(version, "v")
+	v, err := semver.NewVersion(cleanVersion)
+	if err != nil {
+		return false
+	}
+	return v.Patch > 0 && v.PreRelease == ""
 }
 
 // Execute 执行自升级
@@ -98,7 +133,6 @@ func (p *EnsureProviderSelfUpgrade) Execute() (ctrl.Result, error) {
 func (p *EnsureProviderSelfUpgrade) rolloutProvider() (ctrl.Result, error) {
 	ctx, c, bkeCluster, _, log := p.Ctx.Untie()
 
-	// 获取目标镜像
 	targetImage, err := p.getProviderTargetImage(bkeCluster)
 	if err != nil || targetImage == "" {
 		errMsg := fmt.Sprintf("无法解析目标镜像: %v", err)
@@ -106,37 +140,30 @@ func (p *EnsureProviderSelfUpgrade) rolloutProvider() (ctrl.Result, error) {
 		return ctrl.Result{}, fmt.Errorf(errMsg)
 	}
 
-	// Patch Deployment 镜像
 	log.Info(constant.ProviderSelfUpgradeReason, "开始 patch Deployment 镜像, target: %s", targetImage)
-	if err := phaseutil.PatchDeploymentImage(
-		ctx, c,
-		providerNamespace,
-		providerDeploymentName,
-		providerContainerName,
-		targetImage,
-	); err != nil {
+	if err := phaseutil.PatchDeploymentImage(ctx, c, providerNamespace, providerDeploymentName, providerContainerName, targetImage); err != nil {
 		errMsg := fmt.Sprintf("patch Deployment 失败: %v", err)
 		log.Error(constant.ProviderSelfUpgradeFailed, errMsg)
 		return ctrl.Result{}, fmt.Errorf(errMsg)
 	}
 
-	// 等待 Deployment Available 与新 Pod Ready
 	log.Info(constant.ProviderSelfUpgradeReason, "等待新版本 Pod 就绪...")
-	if err := phaseutil.WaitDeploymentReady(
-		ctx, c,
-		providerNamespace,
-		providerDeploymentName,
-		targetImage,
-		deploymentReadyTimeout,
-	); err != nil {
+	if err := phaseutil.WaitDeploymentReady(ctx, c, providerNamespace, providerDeploymentName, targetImage, deploymentReadyTimeout); err != nil {
+		// 检查是否为 context canceled 且镜像已更新（说明被新 Pod 接管）
+		if strings.Contains(err.Error(), "context canceled") {
+			currentImage, getErr := phaseutil.GetDeploymentImage(context.Background(), c, providerNamespace, providerDeploymentName, providerContainerName)
+			if getErr == nil && currentImage == targetImage {
+				log.Info(constant.ProviderSelfUpgradeSuccess, "检测到 context canceled 但镜像已更新，判定为自升级成功")
+				return ctrl.Result{Requeue: true}, nil
+			}
+		}
+
 		errMsg := fmt.Sprintf("等待 Deployment 就绪失败: %v", err)
 		log.Error(constant.ProviderSelfUpgradeFailed, errMsg)
 		return ctrl.Result{}, fmt.Errorf(errMsg)
 	}
 
 	log.Info(constant.ProviderSelfUpgradeSuccess, "provider 自升级完成")
-
-	// 成功返回 Requeue，本轮不再执行后续 phase
 	return ctrl.Result{Requeue: true}, nil
 }
 
@@ -151,7 +178,6 @@ func (p *EnsureProviderSelfUpgrade) PostHook(err error) error {
 	if err == nil {
 		_, _, _, _, log := p.Ctx.Untie()
 		log.Info(constant.ProviderSelfUpgradeSuccess, "自升级成功，旧进程即将退出")
-
 		time.Sleep(gracefulShutdownDuration)
 		os.Exit(0)
 	}
@@ -161,7 +187,7 @@ func (p *EnsureProviderSelfUpgrade) PostHook(err error) error {
 
 // getProviderTargetImage 从 PatchConfig 中获取 provider 目标镜像
 func (p *EnsureProviderSelfUpgrade) getProviderTargetImage(bkeCluster *bkev1beta1.BKECluster) (string, error) {
-	ctx, c, _, _, log := p.Ctx.Untie()
+	_, _, _, _, log := p.Ctx.Untie()
 
 	// 获取 patch 配置
 	patchCfg, err := p.getPatchConfig(bkeCluster)
@@ -173,13 +199,16 @@ func (p *EnsureProviderSelfUpgrade) getProviderTargetImage(bkeCluster *bkev1beta
 	for _, repo := range patchCfg.Repos {
 		for _, subImage := range repo.SubImages {
 			for _, image := range subImage.Images {
-				// 匹配 provider 镜像
 				if p.isProviderImage(image) {
 					if len(image.Tag) == 0 {
 						return "", fmt.Errorf("provider 镜像 %s 没有 tag", image.Name)
 					}
-					// 构造完整镜像地址
-					fullImage := p.buildFullImage(patchCfg.Registry.ImageAddress, subImage.TargetRepo, image.Name, image.Tag[0])
+
+					fullImage := fmt.Sprintf("%s/%s:%s",
+						strings.TrimSuffix(subImage.SourceRepo, "/"),
+						strings.TrimPrefix(image.Name, "/"),
+						image.Tag[0])
+
 					log.Info(constant.ProviderSelfUpgradeReason, "找到 provider 目标镜像: %s", fullImage)
 					return fullImage, nil
 				}
@@ -196,24 +225,39 @@ func (p *EnsureProviderSelfUpgrade) getPatchConfig(bkeCluster *bkev1beta1.BKEClu
 	openFuyaoVersion := bkeCluster.Spec.ClusterConfig.Cluster.OpenFuyaoVersion
 	log.Info(constant.ProviderSelfUpgradeReason, "openFuyaoVersion: %v", openFuyaoVersion)
 
-	// 获取 ConfigMap
+	bkeCmKey := fmt.Sprintf("patch.%s", openFuyaoVersion)
+	patchCmKey := fmt.Sprintf("cm.%s", openFuyaoVersion)
+
 	localConfigMap := &corev1.ConfigMap{}
 	if err := c.Get(ctx, constant.GetLocalConfigMapObjectKey(), localConfigMap); err != nil {
 		log.Error(constant.ProviderSelfUpgradeFailed, "failed to get local cluster bke-config cm, err: %v", err)
 		return nil, fmt.Errorf("get cm failed %v", err)
 	}
 
-	// 读取对应版本的 patchFile
-	cmKey := fmt.Sprintf("patchFile.%s", openFuyaoVersion)
-	log.Info(constant.ProviderSelfUpgradeReason, "读取 patch 配置文件 key: %v", cmKey)
-
-	patchFilePath, ok := localConfigMap.Data[cmKey]
-	if !ok {
-		return nil, fmt.Errorf("patchFile %s not found in config", cmKey)
+	// 检查 patch.<version> key 是否存在
+	if _, ok := localConfigMap.Data[bkeCmKey]; !ok {
+		log.Info(constant.ProviderSelfUpgradeReason, "patch 配置 %s 不存在（可能是基础版本），跳过", bkeCmKey)
+		return nil, fmt.Errorf("patch info %s not found (non-patch version)", bkeCmKey)
 	}
 
-	log.Info(constant.ProviderSelfUpgradeReason, "patch 配置文件路径: %v", patchFilePath)
-	return phaseutil.GetPatchConfig(patchFilePath)
+	// 读取 openfuyao-patch/cm.<version> ConfigMap
+	cmKey := client.ObjectKey{
+		Namespace: "openfuyao-patch",
+		Name:      patchCmKey,
+	}
+	patchConfigMap := &corev1.ConfigMap{}
+	if err := c.Get(ctx, cmKey, patchConfigMap); err != nil {
+		log.Error(constant.ProviderSelfUpgradeFailed, "failed to get patch cm, err: %v", err)
+		return nil, fmt.Errorf("get cm failed %v", err)
+	}
+
+	// 解析 yaml 配置
+	if _, ok := patchConfigMap.Data[openFuyaoVersion]; !ok {
+		return nil, fmt.Errorf("patch info %s not found in patch config", openFuyaoVersion)
+	}
+
+	log.Info(constant.ProviderSelfUpgradeReason, "get patch config data length: %d", len(patchConfigMap.Data[openFuyaoVersion]))
+	return phaseutil.GetPatchConfig(patchConfigMap.Data[openFuyaoVersion])
 }
 
 // isProviderImage 判断是否为 provider 镜像
@@ -231,17 +275,4 @@ func (p *EnsureProviderSelfUpgrade) isProviderImage(image phaseutil.Image) bool 
 	}
 
 	return false
-}
-
-// buildFullImage 构造完整镜像地址
-func (p *EnsureProviderSelfUpgrade) buildFullImage(registry, repo, name, tag string) string {
-	// registry/repo/name:tag
-	registry = strings.TrimSuffix(registry, "/")
-	repo = strings.Trim(repo, "/")
-	name = strings.TrimPrefix(name, "/")
-
-	if repo != "" {
-		return fmt.Sprintf("%s/%s/%s:%s", registry, repo, name, tag)
-	}
-	return fmt.Sprintf("%s/%s:%s", registry, name, tag)
 }
