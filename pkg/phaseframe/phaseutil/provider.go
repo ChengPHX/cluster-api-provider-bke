@@ -1,3 +1,15 @@
+/*
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * openFuyao is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain a copy of Mulan PSL v2 at:
+ *          http://license.coscl.org.cn/MulanPSL2
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
+ */
+
 package phaseutil
 
 import (
@@ -11,6 +23,10 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/wait"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+)
+
+const (
+	gracefulShutdownDuration = 2 * time.Second
 )
 
 // GetDeploymentImage 读取指定 Deployment 容器的当前镜像
@@ -62,19 +78,24 @@ func PatchDeploymentImage(ctx context.Context, cli client.Client, namespace, nam
 
 // WaitDeploymentReady 等待 Deployment Available 且存在使用目标镜像的 Ready Pod
 func WaitDeploymentReady(ctx context.Context, cli client.Client, namespace, name, targetImage string, timeout time.Duration) error {
-	return wait.PollUntilContextTimeout(ctx, 2*time.Second, timeout, true, func(ctx context.Context) (bool, error) {
+	return wait.PollUntilContextTimeout(ctx, gracefulShutdownDuration, timeout, true, func(ctx context.Context) (bool, error) {
+		// 检查 context 是否已取消（用于提前退出）
+		select {
+		case <-ctx.Done():
+			return false, ctx.Err()
+		default:
+		}
+
 		var deploy appsv1.Deployment
 		if err := cli.Get(ctx, types.NamespacedName{Namespace: namespace, Name: name}, &deploy); err != nil {
 			return false, err
 		}
 
-		// 判据：UpdatedReplicas == Replicas && AvailableReplicas == Replicas
 		if deploy.Status.UpdatedReplicas != *deploy.Spec.Replicas ||
 			deploy.Status.AvailableReplicas != *deploy.Spec.Replicas {
 			return false, nil
 		}
 
-		// 检查是否存在使用目标镜像的 Ready Pod
 		selector := labels.SelectorFromSet(deploy.Spec.Selector.MatchLabels)
 		var podList corev1.PodList
 		if err := cli.List(ctx, &podList, &client.ListOptions{
@@ -85,7 +106,6 @@ func WaitDeploymentReady(ctx context.Context, cli client.Client, namespace, name
 		}
 
 		for _, pod := range podList.Items {
-			// 判断 Pod 是否使用目标镜像且 Ready
 			if podHasImage(pod, targetImage) && podIsReady(pod) {
 				return true, nil
 			}
