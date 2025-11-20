@@ -1,16 +1,15 @@
 /*
- *
- * Copyright (c) 2025 Bocloud Technologies Co., Ltd.
- * installer is licensed under Mulan PSL v2.
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * openFuyao is licensed under Mulan PSL v2.
  * You can use this software according to the terms and conditions of the Mulan PSL v2.
- * You may obtain n copy of Mulan PSL v2 at:
+ * You may obtain a copy of Mulan PSL v2 at:
  *          http://license.coscl.org.cn/MulanPSL2
  * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
  * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
  * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
  * See the Mulan PSL v2 for more details.
- *
  */
+
 package phases
 
 import (
@@ -20,12 +19,16 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	v12 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/client-go/kubernetes/fake"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/record"
 	v1beta12 "sigs.k8s.io/cluster-api/api/v1beta1"
@@ -69,6 +72,7 @@ func initNewBkeClusterFun() {
 				Cluster: confv1beta1.Cluster{
 					ImageRepo:         confv1beta1.Repo{Domain: "deploy.bocloud.k8s", Port: "40443", Prefix: "kubernetes"},
 					KubernetesVersion: "v1.29.2",
+					OpenFuyaoVersion:  "v2.1.0",
 				},
 				Nodes: []confv1beta1.Node{
 					{Hostname: "cluster", Port: "22", Role: []string{bkenode.MasterWorkerNodeRole, bkenode.EtcdNodeRole,
@@ -245,4 +249,115 @@ func TestEnsureAddonDeploy(t *testing.T) {
 		pp.NeedExecute(&initOldBkeCluster, deepBkeCluster)
 
 	})
+}
+
+func newLocalAndPatchCMs(version string) (*corev1.ConfigMap, *corev1.ConfigMap) {
+	bkeCMKey := "patch." + version
+	patchCMKey := "cm." + version
+
+	localCM := &corev1.ConfigMap{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "bke-config",
+			Namespace: "cluster-system",
+		},
+		Data: map[string]string{
+			bkeCMKey: patchCMKey,
+		},
+	}
+
+	patchCM := &corev1.ConfigMap{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      patchCMKey,
+			Namespace: "openfuyao-patch",
+		},
+		Data: map[string]string{
+			version: "new-patch-content",
+		},
+	}
+	return localCM, patchCM
+}
+
+func TestEnsureAddonDeployDistributePatchCMFailGetLocalCM(t *testing.T) {
+	InitinitPhaseContextFun()
+	if initClient == nil {
+		t.Fatal("initClient is nil")
+	}
+	fakeClient := initClient.GetClient()
+	version := "v2.1.0"
+	patchCM := &corev1.ConfigMap{
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace: "openfuyao-patch",
+			Name:      fmt.Sprintf("cm.%s", version),
+		},
+		Data: map[string]string{version: "new-patch-content"},
+	}
+	require.NoError(t, fakeClient.Create(context.Background(), patchCM))
+
+	ppAny := NewEnsureAddonDeploy(initPhaseContext)
+	pp, ok := ppAny.(*EnsureAddonDeploy)
+	require.True(t, ok, "NewEnsureAddonDeploy should return *EnsureAddonDeploy")
+	fakeRemoteClient := fake.NewSimpleClientset()
+	pp.mockClient = fakeRemoteClient
+
+	err := pp.distributePatchCM()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "get cm failed")
+}
+
+func TestEnsureAddonDeployDistributePatchCMFailGetPatchCM(t *testing.T) {
+	InitinitPhaseContextFun()
+	version := "v2.1.0"
+	localCM := &corev1.ConfigMap{
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace: "cluster-system",
+			Name:      "bke-config",
+		},
+		Data: map[string]string{fmt.Sprintf("patch.%s", version): "some-data"},
+	}
+	if initClient == nil {
+		t.Fatal("initClient is nil")
+	}
+	fakeClient := initClient.GetClient()
+	require.NoError(t, fakeClient.Create(context.Background(), localCM))
+
+	ppAny := NewEnsureAddonDeploy(initPhaseContext)
+	pp, ok := ppAny.(*EnsureAddonDeploy)
+	require.True(t, ok, "NewEnsureAddonDeploy should return *EnsureAddonDeploy")
+
+	fakeRemoteClient := fake.NewSimpleClientset()
+	pp.mockClient = fakeRemoteClient
+
+	err := pp.distributePatchCM()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "get patch cm failed")
+}
+
+func TestEnsureAddonDeployDistributePatchCMSSuccessCreate(t *testing.T) {
+	InitinitPhaseContextFun()
+	version := "v2.1.0"
+	localCM, patchCM := newLocalAndPatchCMs(version)
+	if initClient == nil {
+		t.Fatal("initClient is nil")
+	}
+	fakeClient := initClient.GetClient()
+	require.NoError(t, fakeClient.Create(context.Background(), localCM))
+	require.NoError(t, fakeClient.Create(context.Background(), patchCM))
+
+	ppAny := NewEnsureAddonDeploy(initPhaseContext)
+	pp, ok := ppAny.(*EnsureAddonDeploy)
+	require.True(t, ok, "NewEnsureAddonDeploy should return *EnsureAddonDeploy")
+
+	fakeRemoteClient := fake.NewSimpleClientset()
+	pp.mockClient = fakeRemoteClient
+
+	err := pp.distributePatchCM()
+	require.NoError(t, err)
+
+	remoteCM, err := fakeRemoteClient.CoreV1().ConfigMaps(constant.OpenFuyaoSystemController).Get(
+		context.Background(),
+		"patch-config",
+		metav1.GetOptions{},
+	)
+	require.NoError(t, err)
+	assert.Equal(t, "new-patch-content", remoteCM.Data["patch-data"])
 }

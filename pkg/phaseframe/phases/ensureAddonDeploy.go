@@ -24,6 +24,7 @@ import (
 	"k8s.io/client-go/kubernetes"
 	"sigs.k8s.io/cluster-api/util/annotations"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/certs"
@@ -51,6 +52,7 @@ type EnsureAddonDeploy struct {
 	addons              []*bkeaddon.AddonTransfer
 	targetClusterClient kube.RemoteKubeClient
 	remoteClient        *kubernetes.Clientset
+	mockClient          kubernetes.Interface
 	remoteDynamicClient dynamic.Interface
 	addonRecorders      []*kube.AddonRecorder
 }
@@ -216,7 +218,7 @@ func (e *EnsureAddonDeploy) addonBeforeCreateCustomOperate(addon *confv1beta1.Pr
 	case "cluster-api":
 		return e.handleClusterAPI()
 	case constant.OpenFuyaoSystemController:
-		return e.addControlPlaneLabels()
+		return e.handleOpenFuyaoSystemController()
 	case "gpu-manager":
 		return e.handleGPUManager()
 	// 在环境初始化时额外处理
@@ -354,6 +356,82 @@ func (e *EnsureAddonDeploy) addControlPlaneLabels() error {
 			}
 			log.Info("BeforeCreateCustomOperate", "set control-plane label to node %s success", node.Name)
 		}
+	}
+	return nil
+}
+
+func (e *EnsureAddonDeploy) getClient() kubernetes.Interface {
+	if e.mockClient != nil {
+		return e.mockClient
+	}
+	return e.remoteClient
+}
+
+func (e *EnsureAddonDeploy) distributePatchCM() error {
+	ctx, c, bkeCluster, _, log := e.Ctx.Untie()
+	openFuyaoVersion := bkeCluster.Spec.ClusterConfig.Cluster.OpenFuyaoVersion
+	bkeCMKey := fmt.Sprintf("patch.%s", openFuyaoVersion)
+	patchCMKey := fmt.Sprintf("cm.%s", openFuyaoVersion)
+
+	// Get local ConfigMap
+	localCM := &corev1.ConfigMap{}
+	if err := c.Get(ctx, constant.GetLocalConfigMapObjectKey(), localCM); err != nil {
+		log.Error(constant.InternalErrorReason, "failed to get local cluster bke-config cm, err: %v", err)
+		return fmt.Errorf("get cm failed: %w", err)
+	}
+	if _, ok := localCM.Data[bkeCMKey]; !ok {
+		return fmt.Errorf("patch info %s not found in local config", bkeCMKey)
+	}
+
+	// Get patch ConfigMap
+	patchCM := &corev1.ConfigMap{}
+	if err := c.Get(ctx, client.ObjectKey{Namespace: "openfuyao-patch", Name: patchCMKey}, patchCM); err != nil {
+		return fmt.Errorf("get patch cm failed: %w", err)
+	}
+	data, ok := patchCM.Data[openFuyaoVersion]
+	if !ok {
+		return fmt.Errorf("patch info %s not found in patch config", openFuyaoVersion)
+	}
+
+	clSet := e.getClient()
+	// Ensure namespace exists
+	nsName := constant.OpenFuyaoSystemController
+	ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: nsName}}
+	if _, err := clSet.CoreV1().Namespaces().Create(ctx, ns, metav1.CreateOptions{}); err != nil && !apierrors.IsAlreadyExists(err) {
+		return errors.Errorf("create remote ns %q failed: %v", nsName, err)
+	}
+
+	// Create or update remote ConfigMap
+	remoteCM := &corev1.ConfigMap{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "patch-config",
+			Namespace: nsName,
+		},
+		Data: map[string]string{"patch-data": data},
+	}
+
+	if _, err := clSet.CoreV1().ConfigMaps(nsName).Create(ctx, remoteCM, metav1.CreateOptions{}); err != nil {
+		if !apierrors.IsAlreadyExists(err) {
+			return errors.Errorf("create remote cm failed: %v", err)
+		}
+		if _, err := clSet.CoreV1().ConfigMaps(nsName).Update(ctx, remoteCM, metav1.UpdateOptions{}); err != nil {
+			return errors.Errorf("update remote cm failed: %v", err)
+		}
+	}
+	return nil
+}
+
+func (e *EnsureAddonDeploy) handleOpenFuyaoSystemController() error {
+	err := e.addControlPlaneLabels()
+	if err != nil {
+		e.Ctx.Log.Error("addControlPlaneLabels", "failed to add controller plane labels before deploy openfuyao-system, err: %v", err)
+		return err
+	}
+	// 下发patch configmap到目标集群
+	err = e.distributePatchCM()
+	if err != nil {
+		e.Ctx.Log.Error("distributePatchCM", "failed to distribute patch cm before deploy openfuyao-system, err: %v", err)
+		return err
 	}
 	return nil
 }
