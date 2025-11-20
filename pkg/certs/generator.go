@@ -38,6 +38,9 @@ const (
 
 	// TLSCrtDataName is the key used to store a TLS certificate in the secret's data field.
 	TLSCrtDataName = "tls.crt"
+
+	// ChainDataName is the key used to store a chain certificate in the secret's data field.
+	ChainDataName = "trust-chain.crt"
 )
 
 type BKEKubernetesCertGenerator struct {
@@ -766,7 +769,17 @@ func (k *BKEKubernetesCertGenerator) loadLocalGlobalCA() (map[string][]byte, err
 		k.log.Errorf("invalid local CA key: path=%s, error=%v", GlobalCAKeyPath, err)
 		return nil, errors.Errorf("invalid local CA key: %v", err)
 	}
-	return map[string][]byte{TLSCrtDataName: crtBytes, TLSKeyDataName: keyBytes}, nil
+	chainBytes, err := os.ReadFile(CertChainPath)
+	if err != nil {
+		k.log.Warnf("global CA cert file read error: path=%s, error=%v", CertChainPath, err)
+	}
+	if len(chainBytes) == 0 {
+		k.log.Warnf("global CA cert file is empty: path=%s", CertChainPath)
+	}
+	if _, err := pkiutil.ParseCertsPEM(chainBytes); err != nil {
+		k.log.Errorf("invalid local chain certification: path=%s, error=%v", CertChainPath, err)
+	}
+	return map[string][]byte{TLSCrtDataName: crtBytes, TLSKeyDataName: keyBytes, ChainDataName: chainBytes}, nil
 }
 
 func (k *BKEKubernetesCertGenerator) createGlobalCASecret(data map[string][]byte) error {
