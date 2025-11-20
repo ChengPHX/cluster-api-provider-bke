@@ -50,14 +50,21 @@ func NewEnsureProviderSelfUpgrade(ctx *phaseframe.PhaseContext) phaseframe.Phase
 	return &EnsureProviderSelfUpgrade{BasePhase: base}
 }
 
+// getProviderDeploymentTarget 返回 provider Deployment 目标信息
+func getProviderDeploymentTarget() phaseutil.DeploymentTarget {
+	return phaseutil.DeploymentTarget{
+		Namespace: providerNamespace,
+		Name:      providerDeploymentName,
+		Container: providerContainerName,
+	}
+}
+
 // NeedExecute 判断是否需要执行自升级
 func (p *EnsureProviderSelfUpgrade) NeedExecute(old, new *bkev1beta1.BKECluster) bool {
-	// 通用拦截
 	if !p.BasePhase.DefaultNeedExecute(old, new) {
 		return false
 	}
 
-	// 是否需要升级 provider
 	if !p.isProviderNeedUpgrade(old, new) {
 		return false
 	}
@@ -73,24 +80,20 @@ func (p *EnsureProviderSelfUpgrade) isProviderNeedUpgrade(old, new *bkev1beta1.B
 	// 初次安装（Status.OpenFuyaoVersion 为空）
 	if new.Status.OpenFuyaoVersion == "" {
 		if !p.isPatchVersion(new.Spec.ClusterConfig.Cluster.OpenFuyaoVersion) {
-			log.Info(constant.ProviderSelfUpgradeReason, "初次安装且非补丁版本，跳过自升级")
+			log.Debug(constant.ProviderSelfUpgradeReason, "初次安装且非补丁版本，跳过自升级")
 			return false
 		}
 	} else {
 		// 非初次安装，版本未变化则跳过
 		if new.Status.OpenFuyaoVersion == new.Spec.ClusterConfig.Cluster.OpenFuyaoVersion {
-			log.Info(constant.ProviderSelfUpgradeReason, "版本未变化，跳过自升级")
+			log.Debug(constant.ProviderSelfUpgradeReason, "provider-bke版本未变化")
 			return false
 		}
 	}
 
 	// 先检查 Deployment 镜像
-	currentImage, err := phaseutil.GetDeploymentImage(
-		ctx, c,
-		providerNamespace,
-		providerDeploymentName,
-		providerContainerName,
-	)
+	target := getProviderDeploymentTarget()
+	currentImage, err := phaseutil.GetDeploymentImage(ctx, c, target)
 	if err != nil {
 		log.Error(constant.ProviderSelfUpgradeFailed, "读取当前 Deployment 镜像失败, err: %v", err)
 		return false
@@ -132,6 +135,7 @@ func (p *EnsureProviderSelfUpgrade) Execute() (ctrl.Result, error) {
 
 func (p *EnsureProviderSelfUpgrade) rolloutProvider() (ctrl.Result, error) {
 	ctx, c, bkeCluster, _, log := p.Ctx.Untie()
+	target := getProviderDeploymentTarget()
 
 	targetImage, err := p.getProviderTargetImage(bkeCluster)
 	if err != nil || targetImage == "" {
@@ -141,17 +145,17 @@ func (p *EnsureProviderSelfUpgrade) rolloutProvider() (ctrl.Result, error) {
 	}
 
 	log.Info(constant.ProviderSelfUpgradeReason, "开始 patch Deployment 镜像, target: %s", targetImage)
-	if err := phaseutil.PatchDeploymentImage(ctx, c, providerNamespace, providerDeploymentName, providerContainerName, targetImage); err != nil {
+	if err := phaseutil.PatchDeploymentImage(ctx, c, target, targetImage); err != nil {
 		errMsg := fmt.Sprintf("patch Deployment 失败: %v", err)
 		log.Error(constant.ProviderSelfUpgradeFailed, errMsg)
 		return ctrl.Result{}, fmt.Errorf(errMsg)
 	}
 
 	log.Info(constant.ProviderSelfUpgradeReason, "等待新版本 Pod 就绪...")
-	if err := phaseutil.WaitDeploymentReady(ctx, c, providerNamespace, providerDeploymentName, targetImage, deploymentReadyTimeout); err != nil {
-		// 检查是否为 context canceled 且镜像已更新（说明被新 Pod 接管）
+	if err := phaseutil.WaitDeploymentReady(ctx, c, target, targetImage, deploymentReadyTimeout); err != nil {
+		// 检查是否为 context canceled 且镜像已更新
 		if strings.Contains(err.Error(), "context canceled") {
-			currentImage, getErr := phaseutil.GetDeploymentImage(context.Background(), c, providerNamespace, providerDeploymentName, providerContainerName)
+			currentImage, getErr := phaseutil.GetDeploymentImage(context.Background(), c, target)
 			if getErr == nil && currentImage == targetImage {
 				log.Info(constant.ProviderSelfUpgradeSuccess, "检测到 context canceled 但镜像已更新，判定为自升级成功")
 				return ctrl.Result{Requeue: true}, nil
@@ -169,12 +173,10 @@ func (p *EnsureProviderSelfUpgrade) rolloutProvider() (ctrl.Result, error) {
 
 // PostHook 在 Report 成功后立即退出旧进程
 func (p *EnsureProviderSelfUpgrade) PostHook(err error) error {
-	// 调用默认 PostHook（Report 状态）
 	if hookErr := p.DefaultPostHook(err); hookErr != nil {
 		return hookErr
 	}
 
-	// 仅在成功时退出
 	if err == nil {
 		_, _, _, _, log := p.Ctx.Untie()
 		log.Info(constant.ProviderSelfUpgradeSuccess, "自升级成功，旧进程即将退出")
@@ -189,34 +191,47 @@ func (p *EnsureProviderSelfUpgrade) PostHook(err error) error {
 func (p *EnsureProviderSelfUpgrade) getProviderTargetImage(bkeCluster *bkev1beta1.BKECluster) (string, error) {
 	_, _, _, _, log := p.Ctx.Untie()
 
-	// 获取 patch 配置
 	patchCfg, err := p.getPatchConfig(bkeCluster)
 	if err != nil {
 		return "", err
 	}
 
-	// 从 PatchConfig 中查找 cluster-api-provider-bke 镜像
+	fullImage, err := p.findProviderImageInPatchConfig(patchCfg)
+	if err != nil {
+		return "", err
+	}
+
+	log.Info(constant.ProviderSelfUpgradeReason, "找到 provider 目标镜像: %s", fullImage)
+	return fullImage, nil
+}
+
+// findProviderImageInPatchConfig 从 PatchConfig 中查找 provider 镜像
+func (p *EnsureProviderSelfUpgrade) findProviderImageInPatchConfig(patchCfg *phaseutil.PatchConfig) (string, error) {
 	for _, repo := range patchCfg.Repos {
 		for _, subImage := range repo.SubImages {
-			for _, image := range subImage.Images {
-				if p.isProviderImage(image) {
-					if len(image.Tag) == 0 {
-						return "", fmt.Errorf("provider 镜像 %s 没有 tag", image.Name)
-					}
-
-					fullImage := fmt.Sprintf("%s/%s:%s",
-						strings.TrimSuffix(subImage.SourceRepo, "/"),
-						strings.TrimPrefix(image.Name, "/"),
-						image.Tag[0])
-
-					log.Info(constant.ProviderSelfUpgradeReason, "找到 provider 目标镜像: %s", fullImage)
-					return fullImage, nil
-				}
+			if image, found := p.findProviderImageInSubImage(subImage); found {
+				return image, nil
 			}
 		}
 	}
-
 	return "", fmt.Errorf("未在 patch 配置中找到 provider 镜像")
+}
+
+// findProviderImageInSubImage 在 SubImage 中查找 provider 镜像
+func (p *EnsureProviderSelfUpgrade) findProviderImageInSubImage(subImage phaseutil.SubImage) (string, bool) {
+	for _, image := range subImage.Images {
+		if p.isProviderImage(image) {
+			if len(image.Tag) == 0 {
+				continue
+			}
+			fullImage := fmt.Sprintf("%s/%s:%s",
+				strings.TrimSuffix(subImage.SourceRepo, "/"),
+				strings.TrimPrefix(image.Name, "/"),
+				image.Tag[0])
+			return fullImage, true
+		}
+	}
+	return "", false
 }
 
 // getPatchConfig 获取 patch 配置
