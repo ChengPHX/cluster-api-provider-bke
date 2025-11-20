@@ -30,11 +30,11 @@ import (
 const (
 	EnsureBKEAgentName confv1beta1.BKEClusterPhase = "EnsureBKEAgent"
 	// deployCertDir 是远端 registry 的证书目录
-	deployCertDir = "/etc/openFuyao"
+	deployCertDir = "/etc/openFuyao/certs"
 	// deployCACrt 是 本地 CA 证书文件全路径
 	deployCACrt = deployCertDir + "/trust-chain.crt"
 	// certConfigDir 是本地证书配置文件目录
-	certConfigDir = "/etc/openFuyao/cert_config"
+	certConfigDir = "/etc/openFuyao/certs/cert_config"
 )
 
 type EnsureBKEAgent struct {
