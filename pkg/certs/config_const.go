@@ -72,9 +72,9 @@ const (
 	CertConfigMapNamespace = "kube-system"
 
 	// GlobalCACertPath is the path for global-ca.crt
-	GlobalCACertPath = "/etc/openFuyao/global-ca.crt"
+	GlobalCACertPath = "/etc/openFuyao/certs/global-ca.crt"
 	// GlobalCAKeyPath is the path for global-ca.key
-	GlobalCAKeyPath = "/etc/openFuyao/global-ca.key"
+	GlobalCAKeyPath = "/etc/openFuyao/certs/global-ca.key"
 	// KubeConfigCertName define kubeconfig certification name
 	KubeConfigCertName = "kubeconfig"
 )
