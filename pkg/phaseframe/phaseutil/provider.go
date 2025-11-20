@@ -29,42 +29,48 @@ const (
 	gracefulShutdownDuration = 2 * time.Second
 )
 
+type DeploymentTarget struct {
+	Namespace string
+	Name      string
+	Container string
+}
+
 // GetDeploymentImage 读取指定 Deployment 容器的当前镜像
-func GetDeploymentImage(ctx context.Context, cli client.Client, namespace, name, container string) (string, error) {
+func GetDeploymentImage(ctx context.Context, cli client.Client, target DeploymentTarget) (string, error) {
 	var deploy appsv1.Deployment
-	if err := cli.Get(ctx, types.NamespacedName{Namespace: namespace, Name: name}, &deploy); err != nil {
-		return "", fmt.Errorf("get Deployment %s/%s: %w", namespace, name, err)
+	if err := cli.Get(ctx, types.NamespacedName{Namespace: target.Namespace, Name: target.Name}, &deploy); err != nil {
+		return "", fmt.Errorf("get Deployment %s/%s: %w", target.Namespace, target.Name, err)
 	}
 
 	for _, c := range deploy.Spec.Template.Spec.Containers {
-		if c.Name == container {
+		if c.Name == target.Container {
 			return c.Image, nil
 		}
 	}
-	return "", fmt.Errorf("容器 %s 未找到", container)
+	return "", fmt.Errorf("容器 %s 未找到", target.Container)
 }
 
-// PatchDeploymentImage 更新 Deployment 指定容器的镜像（并打时间戳注解强制滚动）
-func PatchDeploymentImage(ctx context.Context, cli client.Client, namespace, name, container, image string) error {
+// PatchDeploymentImage 更新 Deployment 指定容器的镜像
+func PatchDeploymentImage(ctx context.Context, cli client.Client, target DeploymentTarget, image string) error {
 	var deploy appsv1.Deployment
-	if err := cli.Get(ctx, types.NamespacedName{Namespace: namespace, Name: name}, &deploy); err != nil {
+	if err := cli.Get(ctx, types.NamespacedName{Namespace: target.Namespace, Name: target.Name}, &deploy); err != nil {
 		return fmt.Errorf("get Deployment: %w", err)
 	}
 
 	// 更新容器镜像
 	updated := false
 	for i := range deploy.Spec.Template.Spec.Containers {
-		if deploy.Spec.Template.Spec.Containers[i].Name == container {
+		if deploy.Spec.Template.Spec.Containers[i].Name == target.Container {
 			deploy.Spec.Template.Spec.Containers[i].Image = image
 			updated = true
 			break
 		}
 	}
 	if !updated {
-		return fmt.Errorf("容器 %s 未找到", container)
+		return fmt.Errorf("容器 %s 未找到", target.Container)
 	}
 
-	// 打时间戳注解触发滚动（确保即使镜像 tag 未变也能重建 Pod）
+	// 打时间戳注解触发滚动
 	if deploy.Spec.Template.Annotations == nil {
 		deploy.Spec.Template.Annotations = make(map[string]string)
 	}
@@ -77,9 +83,8 @@ func PatchDeploymentImage(ctx context.Context, cli client.Client, namespace, nam
 }
 
 // WaitDeploymentReady 等待 Deployment Available 且存在使用目标镜像的 Ready Pod
-func WaitDeploymentReady(ctx context.Context, cli client.Client, namespace, name, targetImage string, timeout time.Duration) error {
+func WaitDeploymentReady(ctx context.Context, cli client.Client, target DeploymentTarget, targetImage string, timeout time.Duration) error {
 	return wait.PollUntilContextTimeout(ctx, gracefulShutdownDuration, timeout, true, func(ctx context.Context) (bool, error) {
-		// 检查 context 是否已取消（用于提前退出）
 		select {
 		case <-ctx.Done():
 			return false, ctx.Err()
@@ -87,7 +92,7 @@ func WaitDeploymentReady(ctx context.Context, cli client.Client, namespace, name
 		}
 
 		var deploy appsv1.Deployment
-		if err := cli.Get(ctx, types.NamespacedName{Namespace: namespace, Name: name}, &deploy); err != nil {
+		if err := cli.Get(ctx, types.NamespacedName{Namespace: target.Namespace, Name: target.Name}, &deploy); err != nil {
 			return false, err
 		}
 
@@ -99,7 +104,7 @@ func WaitDeploymentReady(ctx context.Context, cli client.Client, namespace, name
 		selector := labels.SelectorFromSet(deploy.Spec.Selector.MatchLabels)
 		var podList corev1.PodList
 		if err := cli.List(ctx, &podList, &client.ListOptions{
-			Namespace:     namespace,
+			Namespace:     target.Namespace,
 			LabelSelector: selector,
 		}); err != nil {
 			return false, err
