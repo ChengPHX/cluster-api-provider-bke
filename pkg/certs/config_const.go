@@ -75,6 +75,8 @@ const (
 	GlobalCACertPath = "/etc/openFuyao/certs/global-ca.crt"
 	// GlobalCAKeyPath is the path for global-ca.key
 	GlobalCAKeyPath = "/etc/openFuyao/certs/global-ca.key"
+	// CertChainPath is the path for the trust chain cetificate
+	CertChainPath = "/etc/openFuyao/certs/trust-chain.crt"
 	// KubeConfigCertName define kubeconfig certification name
 	KubeConfigCertName = "kubeconfig"
 )
