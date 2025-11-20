@@ -15,6 +15,7 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/certs"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/mergecluster"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/phaseframe"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
@@ -31,7 +32,9 @@ const (
 	// deployCertDir 是远端 registry 的证书目录
 	deployCertDir = "/etc/openFuyao"
 	// deployCACrt 是 本地 CA 证书文件全路径
-	deployCACrt = deployCertDir + "/ca.crt"
+	deployCACrt = deployCertDir + "/trust-chain.crt"
+	// certConfigDir 是本地证书配置文件目录
+	certConfigDir = "/etc/openFuyao/cert_config"
 )
 
 type EnsureBKEAgent struct {
@@ -198,6 +201,81 @@ func (e *EnsureBKEAgent) pushAgent() error {
 	return nil
 }
 
+// prepareFileUploadList 准备文件上传列表，包括服务文件和可选的证书文件
+func (e *EnsureBKEAgent) prepareFileUploadList(servicePath string) []bkessh.File {
+	// 1. 初始化文件上传列表，先添加必须的服务文件
+	fileUpList := []bkessh.File{
+		{Src: servicePath, Dst: "/etc/systemd/system"}, // 服务文件（假设必存在）
+	}
+
+	// 2. 检查证书文件（deployCACrt）是否存在
+	fileUpList = e.addFilesToUploadList(fileUpList, []string{deployCACrt}, deployCertDir)
+
+	// 3. 检查并添加 global-ca 证书和密钥文件
+	globalCAFiles := []string{
+		certs.GlobalCACertPath,
+		certs.GlobalCAKeyPath,
+	}
+	fileUpList = e.addFilesToUploadList(fileUpList, globalCAFiles, deployCertDir)
+
+	// 4. 检查并添加所有 CSR 和配置文件
+	fileUpList = e.addCSRFilesToUploadList(fileUpList)
+
+	return fileUpList
+}
+
+// addFilesToUploadList 通用的文件检查和添加函数
+func (e *EnsureBKEAgent) addFilesToUploadList(fileUpList []bkessh.File, filePaths []string, dstDir string) []bkessh.File {
+	for _, filePath := range filePaths {
+		if _, err := os.Stat(filePath); err == nil {
+			// 文件存在：添加到上传列表
+			fileUpList = append(fileUpList, bkessh.File{
+				Src: filePath,
+				Dst: dstDir,
+			})
+			log.Infof("文件 %s 存在，将上传到 %s", filePath, dstDir)
+		} else if os.IsNotExist(err) {
+			// 文件不存在：跳过，不添加
+			log.Infof("文件 %s 不存在，不进行上传", filePath)
+		} else {
+			// 其他错误（如权限问题）：记录警告，不添加
+			log.Warnf("检查文件 %s 时出错：%v，不进行上传", filePath, err)
+		}
+	}
+	return fileUpList
+}
+
+// addCSRFilesToUploadList 检查并添加所有 CSR 和配置文件到上传列表
+func (e *EnsureBKEAgent) addCSRFilesToUploadList(fileUpList []bkessh.File) []bkessh.File {
+	csrFiles := []string{
+		certs.ConfigKeyClusterCAPolicy,
+		certs.ConfigKeyClusterCACSR,
+		certs.ConfigKeySignPolicy,
+		certs.ConfigKeyAPIServerCSR,
+		certs.ConfigKeyAPIServerEtcdClientCSR,
+		certs.ConfigKeyFrontProxyClientCSR,
+		certs.ConfigKeyAPIServerKubeletClientCSR,
+		certs.ConfigKeyFrontProxyCACSR,
+		certs.ConfigKeyEtcdCACSR,
+		certs.ConfigKeyEtcdServerCSR,
+		certs.ConfigKeyEtcdHealthcheckClientCSR,
+		certs.ConfigKeyEtcdPeerCSR,
+		certs.ConfigKeyAdminKubeConfigCSR,
+		certs.ConfigKeyKubeletKubeConfigCSR,
+		certs.ConfigKeyControllerManagerCSR,
+		certs.ConfigKeySchedulerCSR,
+	}
+
+	// 构建完整的文件路径列表
+	csrFilePaths := make([]string, 0, len(csrFiles))
+	for _, csrFile := range csrFiles {
+		csrFilePaths = append(csrFilePaths, filepath.Join(certConfigDir, csrFile))
+	}
+
+	// 使用通用函数添加文件
+	return e.addFilesToUploadList(fileUpList, csrFilePaths, deployCertDir)
+}
+
 func (e *EnsureBKEAgent) sshPushAgent(ctx context.Context, hosts bkessh.Hosts, localKubeConfig []byte, servicePath string) (map[string]error, error) {
 
 	pushAgentErrs := map[string]error{}
@@ -251,27 +329,8 @@ func (e *EnsureBKEAgent) sshPushAgent(ctx context.Context, hosts bkessh.Hosts, l
 		return pushAgentErrs, errors.New("No available hosts to push")
 	}
 
-	// 1. 初始化文件上传列表，先添加必须的服务文件
-	fileUpList := []bkessh.File{
-		{Src: servicePath, Dst: "/etc/systemd/system"}, // 服务文件（假设必存在）
-	}
-
-	// 2. 检查证书文件（deployCACrt）是否存在
-	// 使用os.Stat检查文件是否存在
-	if _, err := os.Stat(deployCACrt); err == nil {
-		// 文件存在：添加到上传列表
-		fileUpList = append(fileUpList, bkessh.File{
-			Src: deployCACrt,
-			Dst: deployCertDir,
-		})
-		log.Infof("证书文件 %s 存在，将上传到 %s", deployCACrt, deployCertDir)
-	} else if os.IsNotExist(err) {
-		// 文件不存在：跳过，不添加
-		log.Infof("证书文件 %s 不存在，不进行上传", deployCACrt)
-	} else {
-		// 其他错误（如权限问题）：记录警告，不添加
-		log.Warnf("检查证书文件 %s 时出错：%v，不进行上传", deployCACrt, err)
-	}
+	// 准备文件上传列表
+	fileUpList := e.prepareFileUploadList(servicePath)
 
 	// push and start bkeagent
 	startCommand := bkessh.Command{
