@@ -273,7 +273,7 @@ func (e *EnsureBKEAgent) addCSRFilesToUploadList(fileUpList []bkessh.File) []bke
 	}
 
 	// 使用通用函数添加文件
-	return e.addFilesToUploadList(fileUpList, csrFilePaths, deployCertDir)
+	return e.addFilesToUploadList(fileUpList, csrFilePaths, certConfigDir)
 }
 
 func (e *EnsureBKEAgent) sshPushAgent(ctx context.Context, hosts bkessh.Hosts, localKubeConfig []byte, servicePath string) (map[string]error, error) {
