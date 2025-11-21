@@ -385,7 +385,9 @@ func (e *EnsureBKEAgent) executePreCommand(multiCli *bkessh.MultiCli, pushAgentE
 	stdErrs, _ := multiCli.Run(preCommand)
 	for nodeIP, serrs := range stdErrs.Out() {
 		e.Ctx.Log.Warn("PreCommandFailed", "node %s, err: %v", nodeIP, serrs.String())
-		pushAgentErrs[nodeIP] = errors.Errorf("Failed to push BKEAgent to node %s, PreCommandFailed err: %s", nodeIP, serrs.String())
+		if pushAgentErrs != nil {
+			pushAgentErrs[nodeIP] = errors.Errorf("Failed to push BKEAgent to node %s, PreCommandFailed err: %s", nodeIP, serrs.String())
+		}
 		multiCli.RemoveHost(nodeIP)
 	}
 
@@ -426,7 +428,7 @@ func (e *EnsureBKEAgent) executeStartCommand(multiCli *bkessh.MultiCli, localKub
 	for nodeIP, serrs := range stdErrs.Out() {
 		e.Ctx.Log.Warn("StartBKEAgentFailed", "node %s, err: %v", nodeIP, serrs.String())
 
-		tmpErrs := []string{}
+		var tmpErrs []string
 		for _, err := range serrs {
 			if strings.Contains(err.Out, "Created symlink") || strings.Contains(err.Out, "Failed to execute operation: File exists") {
 				continue
@@ -437,8 +439,9 @@ func (e *EnsureBKEAgent) executeStartCommand(multiCli *bkessh.MultiCli, localKub
 			delete(pushAgentErrs, nodeIP)
 			continue
 		}
-
-		pushAgentErrs[nodeIP] = errors.New(strings.Join(tmpErrs, ";"))
+		if pushAgentErrs != nil {
+			pushAgentErrs[nodeIP] = errors.New(strings.Join(tmpErrs, ";"))
+		}
 		multiCli.RemoveHost(nodeIP)
 	}
 
