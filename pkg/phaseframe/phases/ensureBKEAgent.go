@@ -321,7 +321,7 @@ func (e *EnsureBKEAgent) sshPushAgent(ctx context.Context, hosts bkessh.Hosts, l
 	for hostIP, err := range regisErrs {
 		pushAgentErrs[hostIP] = err
 	}
-	if len(multiCli.AvailableHosts()) == 0 {
+	if !e.checkAvailableHosts(multiCli, pushAgentErrs) {
 		return pushAgentErrs, errors.New("No available hosts to push")
 	}
 
@@ -332,11 +332,42 @@ func (e *EnsureBKEAgent) sshPushAgent(ctx context.Context, hosts bkessh.Hosts, l
 		pushAgentErrs[nodeIP] = err
 	}
 
-	if len(multiCli.AvailableHosts()) == 0 {
+	if !e.checkAvailableHosts(multiCli, pushAgentErrs) {
 		return pushAgentErrs, errors.New("No available hosts to push")
 	}
 
-	//前置命令 使用sudo修改文件夹权限
+	if err := e.executePreCommand(multiCli, pushAgentErrs); err != nil {
+		return pushAgentErrs, err
+	}
+
+	if err := e.executeStartCommand(multiCli, localKubeConfig, servicePath, pushAgentErrs); err != nil {
+		return pushAgentErrs, err
+	}
+
+	//后置命令 使用sudo恢复文件夹权限
+	postCommand := bkessh.Command{
+		Cmds: bkessh.Commands{
+			"chmod 755 /usr/local/bin/",
+			"chmod 755 /etc/systemd/system/",
+		},
+	}
+
+	stdErrs, _ := multiCli.Run(postCommand)
+	for nodeIP, serrs := range stdErrs.Out() {
+		e.Ctx.Log.Warn("PostCommandFailed", "node %s, err: %v", nodeIP, serrs.String())
+		pushAgentErrs[nodeIP] = errors.Errorf("Failed to push BKEAgent to node %s, PostCommandFailed err: %s", nodeIP, serrs.String())
+	}
+
+	return pushAgentErrs, nil
+}
+
+// checkAvailableHosts 检查是否有可用的主机
+func (e *EnsureBKEAgent) checkAvailableHosts(multiCli *bkessh.MultiCli, pushAgentErrs map[string]error) bool {
+	return len(multiCli.AvailableHosts()) > 0
+}
+
+// executePreCommand 执行前置命令：修改文件夹权限、停止旧服务、清理相关文件
+func (e *EnsureBKEAgent) executePreCommand(multiCli *bkessh.MultiCli, pushAgentErrs map[string]error) error {
 	preCommand := bkessh.Command{
 		Cmds: bkessh.Commands{
 			"chmod 777 /usr/local/bin/",
@@ -358,10 +389,14 @@ func (e *EnsureBKEAgent) sshPushAgent(ctx context.Context, hosts bkessh.Hosts, l
 		multiCli.RemoveHost(nodeIP)
 	}
 
-	if len(multiCli.AvailableHosts()) == 0 {
-		return pushAgentErrs, errors.New("No available hosts to push")
+	if !e.checkAvailableHosts(multiCli, pushAgentErrs) {
+		return errors.New("No available hosts to push")
 	}
+	return nil
+}
 
+// executeStartCommand 执行启动命令：上传文件、配置bkeagent、启动服务
+func (e *EnsureBKEAgent) executeStartCommand(multiCli *bkessh.MultiCli, localKubeConfig []byte, servicePath string, pushAgentErrs map[string]error) error {
 	// 准备文件上传列表
 	fileUpList := e.prepareFileUploadList(servicePath)
 
@@ -384,12 +419,12 @@ func (e *EnsureBKEAgent) sshPushAgent(ctx context.Context, hosts bkessh.Hosts, l
 	}
 
 	multiCli.RegisterHostsCustomCmdFunc(phaseutil.HostCustomCmdFunc)
+	defer multiCli.RemoveHostsCustomCmdFunc()
 
-	stdErrs, _ = multiCli.Run(startCommand)
+	stdErrs, _ := multiCli.Run(startCommand)
 	// ignore systemctl enable stderr
 	for nodeIP, serrs := range stdErrs.Out() {
 		e.Ctx.Log.Warn("StartBKEAgentFailed", "node %s, err: %v", nodeIP, serrs.String())
-		//pushAgentErrs[nodeIP] = errors.Errorf("Failed to push BKEAgent to node %s, StartBKEAgentFailed err: %s", nodeIP, serrs.String())
 
 		tmpErrs := []string{}
 		for _, err := range serrs {
@@ -407,28 +442,11 @@ func (e *EnsureBKEAgent) sshPushAgent(ctx context.Context, hosts bkessh.Hosts, l
 		multiCli.RemoveHost(nodeIP)
 	}
 
-	if len(multiCli.AvailableHosts()) == 0 {
-		return pushAgentErrs, errors.New("No available hosts to push")
+	if !e.checkAvailableHosts(multiCli, pushAgentErrs) {
+		return errors.New("No available hosts to push")
 	}
 
-	// 清除额外的命令
-	multiCli.RemoveHostsCustomCmdFunc()
-
-	//后置命令 使用sudo恢复文件夹权限
-	postCommand := bkessh.Command{
-		Cmds: bkessh.Commands{
-			"chmod 755 /usr/local/bin/",
-			"chmod 755 /etc/systemd/system/",
-		},
-	}
-
-	stdErrs, _ = multiCli.Run(postCommand)
-	for nodeIP, serrs := range stdErrs.Out() {
-		e.Ctx.Log.Warn("PostCommandFailed", "node %s, err: %v", nodeIP, serrs.String())
-		pushAgentErrs[nodeIP] = errors.Errorf("Failed to push BKEAgent to node %s, PostCommandFailed err: %s", nodeIP, serrs.String())
-	}
-
-	return pushAgentErrs, nil
+	return nil
 }
 
 func (e *EnsureBKEAgent) pingAgent() error {
