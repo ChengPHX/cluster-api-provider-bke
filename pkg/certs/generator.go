@@ -181,7 +181,6 @@ func (k *BKEKubernetesCertGenerator) prepareBkeCerts(isVerify bool) error {
 			k.bkeCerts = pkiutil.GetDefaultCertList()
 		}
 	}
-	k.prepareBKEKubeConfigs()
 	// Append the BKE admin kubeconfig certificate if needed.
 	if k.needCreateKubeConfig {
 		k.bkeCerts = append(k.bkeCerts, pkiutil.BKEAdminKubeConfig())
@@ -221,17 +220,6 @@ func (k *BKEKubernetesCertGenerator) prepareBkeCerts(isVerify bool) error {
 		}
 	}
 	return nil
-}
-
-func (k *BKEKubernetesCertGenerator) prepareBKEKubeConfigs() {
-	bkeKubeConfigs := pkiutil.GetKubeConfigs()
-	for i, kubeConfig := range bkeKubeConfigs {
-		if kubeConfig.Name == "kubeconfig" {
-			bkeKubeConfigs[i].Name = "admin"
-		}
-		bkeKubeConfigs[i].CAName = "ca"
-	}
-	k.bkeCerts = append(k.bkeCerts, bkeKubeConfigs...)
 }
 
 func (k *BKEKubernetesCertGenerator) getExtraAltNames() []string {
