@@ -19,17 +19,18 @@ import (
 	"github.com/stretchr/testify/assert"
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/certs"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/phaseframe"
 	bkessh "gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/remote"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 const (
-	testNodeIP1     = "192.168.1.10"
-	testNodeIP2     = "192.168.1.11"
-	testNodeIP3     = "192.168.1.12"
+	testNodeIP1     = "1.1.1.1"
+	testNodeIP2     = "2.2.2.2"
+	testNodeIP3     = "3.3.3.3"
 	testHostname1   = "node1"
 	testHostname2   = "node2"
 	testHostname3   = "node3"
@@ -40,6 +41,8 @@ const (
 	testFilePerm    = 0644
 	testDstDir      = "/tmp"
 	emptySliceSize  = 0
+	successField    = "success"
+	failureField    = "failed"
 )
 
 // createTestPhaseContext 创建测试用的PhaseContext，避免空指针
@@ -288,8 +291,8 @@ func TestNeedExecute_NoNewNodes(t *testing.T) {
 func TestUpdateNodeStatus_BothTypes(t *testing.T) {
 	bkeCluster := createTestBKECluster(createTestNodes(2))
 	e := &EnsureBKEAgent{}
-	successNodes := []string{testNodeIP1 + " success"}
-	failedNodes := []string{testNodeIP2 + " failed"}
+	successNodes := []string{testNodeIP1 + " " + successField}
+	failedNodes := []string{testNodeIP2 + " " + failureField}
 	e.updateNodeStatus(bkeCluster, successNodes, failedNodes)
 	assert.NotNil(t, bkeCluster)
 }
