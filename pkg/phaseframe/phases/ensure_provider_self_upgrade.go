@@ -15,7 +15,6 @@ package phases
 import (
 	"context"
 	"fmt"
-	"os"
 	"strings"
 	"time"
 
@@ -36,6 +35,7 @@ const (
 	providerNamespace                                         = "cluster-system"
 	providerDeploymentName                                    = "bke-controller-manager"
 	providerContainerName                                     = "manager"
+	providerImageName                                         = "cluster-api-provider-bke"
 
 	deploymentReadyTimeout   = 5 * time.Minute
 	gracefulShutdownDuration = 2 * time.Second
@@ -50,7 +50,6 @@ func NewEnsureProviderSelfUpgrade(ctx *phaseframe.PhaseContext) phaseframe.Phase
 	return &EnsureProviderSelfUpgrade{BasePhase: base}
 }
 
-// getProviderDeploymentTarget 返回 provider Deployment 目标信息
 func getProviderDeploymentTarget() phaseutil.DeploymentTarget {
 	return phaseutil.DeploymentTarget{
 		Namespace: providerNamespace,
@@ -59,7 +58,6 @@ func getProviderDeploymentTarget() phaseutil.DeploymentTarget {
 	}
 }
 
-// NeedExecute 判断是否需要执行自升级
 func (p *EnsureProviderSelfUpgrade) NeedExecute(old, new *bkev1beta1.BKECluster) bool {
 	if !p.BasePhase.DefaultNeedExecute(old, new) {
 		return false
@@ -73,49 +71,48 @@ func (p *EnsureProviderSelfUpgrade) NeedExecute(old, new *bkev1beta1.BKECluster)
 	return true
 }
 
-// isProviderNeedUpgrade 判断 provider 是否需要升级
 func (p *EnsureProviderSelfUpgrade) isProviderNeedUpgrade(old, new *bkev1beta1.BKECluster) bool {
 	ctx, c, _, _, log := p.Ctx.Untie()
 
-	// 初次安装（Status.OpenFuyaoVersion 为空）
+	// First installation (Status.OpenFuyaoVersion is empty)
 	if new.Status.OpenFuyaoVersion == "" {
 		if !p.isPatchVersion(new.Spec.ClusterConfig.Cluster.OpenFuyaoVersion) {
-			log.Debug(constant.ProviderSelfUpgradeReason, "初次安装且非补丁版本，跳过自升级")
+			log.Debug(constant.ProviderSelfUpgradeReason, "first installation with non-patch version, skip self-upgrade")
 			return false
 		}
 	} else {
-		// 非初次安装，版本未变化则跳过
+		// Not first installation, skip if version unchanged
 		if new.Status.OpenFuyaoVersion == new.Spec.ClusterConfig.Cluster.OpenFuyaoVersion {
-			log.Debug(constant.ProviderSelfUpgradeReason, "provider-bke版本未变化")
+			log.Debug(constant.ProviderSelfUpgradeReason, "provider-bke version unchanged")
 			return false
 		}
 	}
 
-	// 先检查 Deployment 镜像
+	// Check Deployment image first
 	target := getProviderDeploymentTarget()
 	currentImage, err := phaseutil.GetDeploymentImage(ctx, c, target)
 	if err != nil {
-		log.Error(constant.ProviderSelfUpgradeFailed, "读取当前 Deployment 镜像失败, err: %v", err)
+		log.Error(constant.ProviderSelfUpgradeFailed, "failed to get current Deployment image, err: %v", err)
 		return false
 	}
 
 	targetImage, err := p.getProviderTargetImage(new)
 	if err != nil {
-		log.Info(constant.ProviderSelfUpgradeReason, "无法解析 provider 目标镜像，跳过自升级, err: %v", err)
+		log.Info(constant.ProviderSelfUpgradeReason, "unable to parse provider target image, skip self-upgrade, err: %v", err)
 		return false
 	}
 
 	if targetImage == "" {
-		log.Info(constant.ProviderSelfUpgradeReason, "目标镜像为空，跳过自升级")
+		log.Info(constant.ProviderSelfUpgradeReason, "target image is empty, skip self-upgrade")
 		return false
 	}
 
 	if currentImage == targetImage {
-		log.Info(constant.ProviderSelfUpgradeReason, "当前镜像已是目标镜像，跳过自升级, image: %s", currentImage)
+		log.Info(constant.ProviderSelfUpgradeReason, "current image is already target image, skip self-upgrade, image: %s", currentImage)
 		return false
 	}
 
-	log.Info(constant.ProviderSelfUpgradeReason, "检测到镜像不一致，需要自升级, current: %s, target: %s", currentImage, targetImage)
+	log.Info(constant.ProviderSelfUpgradeReason, "detected image mismatch, need self-upgrade, current: %s, target: %s", currentImage, targetImage)
 	return true
 }
 
@@ -128,7 +125,6 @@ func (p *EnsureProviderSelfUpgrade) isPatchVersion(version string) bool {
 	return v.Patch > 0 && v.PreRelease == ""
 }
 
-// Execute 执行自升级
 func (p *EnsureProviderSelfUpgrade) Execute() (ctrl.Result, error) {
 	return p.rolloutProvider()
 }
@@ -139,36 +135,35 @@ func (p *EnsureProviderSelfUpgrade) rolloutProvider() (ctrl.Result, error) {
 
 	targetImage, err := p.getProviderTargetImage(bkeCluster)
 	if err != nil || targetImage == "" {
-		log.Error(constant.ProviderSelfUpgradeFailed, "无法解析目标镜像: %v", err)
-		return ctrl.Result{}, fmt.Errorf("无法解析目标镜像: %w", err)
+		log.Error(constant.ProviderSelfUpgradeFailed, "unable to parse target image: %v", err)
+		return ctrl.Result{}, fmt.Errorf("unable to parse target image: %w", err)
 	}
 
-	log.Info(constant.ProviderSelfUpgradeReason, "开始 patch Deployment 镜像, target: %s", targetImage)
+	log.Info(constant.ProviderSelfUpgradeReason, "start patching Deployment image, target: %s", targetImage)
 	if err := phaseutil.PatchDeploymentImage(ctx, c, target, targetImage); err != nil {
-		log.Error(constant.ProviderSelfUpgradeFailed, "patch Deployment 失败: %v", err)
-		return ctrl.Result{}, fmt.Errorf("patch Deployment 失败: %w", err)
+		log.Error(constant.ProviderSelfUpgradeFailed, "patch Deployment failed: %v", err)
+		return ctrl.Result{}, fmt.Errorf("patch Deployment failed: %w", err)
 	}
 
-	log.Info(constant.ProviderSelfUpgradeReason, "等待新版本 Pod 就绪...")
+	log.Info(constant.ProviderSelfUpgradeReason, "waiting for new version Pod to be ready...")
 	if err := phaseutil.WaitDeploymentReady(ctx, c, target, targetImage, deploymentReadyTimeout); err != nil {
-		// 检查是否为 context canceled 且镜像已更新
+		// Check if context canceled but image is updated
 		if strings.Contains(err.Error(), "context canceled") {
 			currentImage, getErr := phaseutil.GetDeploymentImage(context.Background(), c, target)
 			if getErr == nil && currentImage == targetImage {
-				log.Info(constant.ProviderSelfUpgradeSuccess, "检测到 context canceled 但镜像已更新，判定为自升级成功")
+				log.Info(constant.ProviderSelfUpgradeSuccess, "detected context canceled but image is updated, consider self-upgrade successful")
 				return ctrl.Result{Requeue: true}, nil
 			}
 		}
 
-		log.Error(constant.ProviderSelfUpgradeFailed, "等待 Deployment 就绪失败: %v", err)
-		return ctrl.Result{}, fmt.Errorf("等待 Deployment 就绪失败: %w", err)
+		log.Error(constant.ProviderSelfUpgradeFailed, "wait for Deployment ready failed: %v", err)
+		return ctrl.Result{}, fmt.Errorf("wait for Deployment ready failed: %w", err)
 	}
 
-	log.Info(constant.ProviderSelfUpgradeSuccess, "provider 自升级完成")
+	log.Info(constant.ProviderSelfUpgradeSuccess, "provider self-upgrade completed")
 	return ctrl.Result{Requeue: true}, nil
 }
 
-// PostHook 在 Report 成功后立即退出旧进程
 func (p *EnsureProviderSelfUpgrade) PostHook(err error) error {
 	if hookErr := p.DefaultPostHook(err); hookErr != nil {
 		return hookErr
@@ -176,15 +171,13 @@ func (p *EnsureProviderSelfUpgrade) PostHook(err error) error {
 
 	if err == nil {
 		_, _, _, _, log := p.Ctx.Untie()
-		log.Info(constant.ProviderSelfUpgradeSuccess, "自升级成功，旧进程即将退出")
+		log.Info(constant.ProviderSelfUpgradeSuccess, "self-upgrade successful")
 		time.Sleep(gracefulShutdownDuration)
-		os.Exit(0)
 	}
 
 	return nil
 }
 
-// getProviderTargetImage 从 PatchConfig 中获取 provider 目标镜像
 func (p *EnsureProviderSelfUpgrade) getProviderTargetImage(bkeCluster *bkev1beta1.BKECluster) (string, error) {
 	_, _, _, _, log := p.Ctx.Untie()
 
@@ -198,11 +191,10 @@ func (p *EnsureProviderSelfUpgrade) getProviderTargetImage(bkeCluster *bkev1beta
 		return "", err
 	}
 
-	log.Info(constant.ProviderSelfUpgradeReason, "找到 provider 目标镜像: %s", fullImage)
+	log.Info(constant.ProviderSelfUpgradeReason, "found provider target image: %s", fullImage)
 	return fullImage, nil
 }
 
-// findProviderImageInPatchConfig 从 PatchConfig 中查找 provider 镜像
 func (p *EnsureProviderSelfUpgrade) findProviderImageInPatchConfig(patchCfg *phaseutil.PatchConfig) (string, error) {
 	for _, repo := range patchCfg.Repos {
 		for _, subImage := range repo.SubImages {
@@ -211,10 +203,9 @@ func (p *EnsureProviderSelfUpgrade) findProviderImageInPatchConfig(patchCfg *pha
 			}
 		}
 	}
-	return "", fmt.Errorf("未在 patch 配置中找到 provider 镜像")
+	return "", fmt.Errorf("provider image not found in patch config")
 }
 
-// findProviderImageInSubImage 在 SubImage 中查找 provider 镜像
 func (p *EnsureProviderSelfUpgrade) findProviderImageInSubImage(subImage phaseutil.SubImage) (string, bool) {
 	for _, image := range subImage.Images {
 		if p.isProviderImage(image) {
@@ -231,7 +222,6 @@ func (p *EnsureProviderSelfUpgrade) findProviderImageInSubImage(subImage phaseut
 	return "", false
 }
 
-// getPatchConfig 获取 patch 配置
 func (p *EnsureProviderSelfUpgrade) getPatchConfig(bkeCluster *bkev1beta1.BKECluster) (*phaseutil.PatchConfig, error) {
 	ctx, c, _, _, log := p.Ctx.Untie()
 	openFuyaoVersion := bkeCluster.Spec.ClusterConfig.Cluster.OpenFuyaoVersion
@@ -246,13 +236,13 @@ func (p *EnsureProviderSelfUpgrade) getPatchConfig(bkeCluster *bkev1beta1.BKEClu
 		return nil, fmt.Errorf("get cm failed %v", err)
 	}
 
-	// 检查 patch.<version> key 是否存在
+	// Check if patch.<version> key exists
 	if _, ok := localConfigMap.Data[bkeCmKey]; !ok {
-		log.Info(constant.ProviderSelfUpgradeReason, "patch 配置 %s 不存在（可能是基础版本），跳过", bkeCmKey)
+		log.Info(constant.ProviderSelfUpgradeReason, "patch config %s does not exist (may be base version), skip", bkeCmKey)
 		return nil, fmt.Errorf("patch info %s not found (non-patch version)", bkeCmKey)
 	}
 
-	// 读取 openfuyao-patch/cm.<version> ConfigMap
+	// Read openfuyao-patch/cm.<version> ConfigMap
 	cmKey := client.ObjectKey{
 		Namespace: "openfuyao-patch",
 		Name:      patchCmKey,
@@ -263,7 +253,7 @@ func (p *EnsureProviderSelfUpgrade) getPatchConfig(bkeCluster *bkev1beta1.BKEClu
 		return nil, fmt.Errorf("get cm failed %v", err)
 	}
 
-	// 解析 yaml 配置
+	// Parse yaml config
 	if _, ok := patchConfigMap.Data[openFuyaoVersion]; !ok {
 		return nil, fmt.Errorf("patch info %s not found in patch config", openFuyaoVersion)
 	}
@@ -272,14 +262,13 @@ func (p *EnsureProviderSelfUpgrade) getPatchConfig(bkeCluster *bkev1beta1.BKEClu
 	return phaseutil.GetPatchConfig(patchConfigMap.Data[openFuyaoVersion])
 }
 
-// isProviderImage 判断是否为 provider 镜像
 func (p *EnsureProviderSelfUpgrade) isProviderImage(image phaseutil.Image) bool {
-	// 通过镜像名匹配
-	if strings.Contains(image.Name, "cluster-api-provider-bke") {
+	// Match by image name
+	if strings.Contains(image.Name, providerImageName) {
 		return true
 	}
 
-	// 通过 PodInfo 匹配
+	// Match by PodInfo
 	for _, podInfo := range image.UsedPodInfo {
 		if podInfo.PodPrefix == providerDeploymentName && podInfo.NameSpace == providerNamespace {
 			return true
