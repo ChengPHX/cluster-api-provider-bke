@@ -28,23 +28,14 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
-// 测试用辅助函数：创建测试 Deployment
+// 创建测试 Deployment（不指定副本数）
 func createTestDeployment(name, namespace, containerName, image string) *appsv1.Deployment {
-	return &appsv1.Deployment{
-		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
-		Spec: appsv1.DeploymentSpec{
-			Template: corev1.PodTemplateSpec{
-				Spec: corev1.PodSpec{
-					Containers: []corev1.Container{
-						{Name: containerName, Image: image},
-					},
-				},
-			},
-		},
-	}
+	deploy := createTestDeploymentWithReplicas(name, namespace, containerName, image, 0)
+	deploy.Spec.Replicas = nil // 不设置副本数
+	return deploy
 }
 
-// 测试用辅助函数：创建带副本数的 Deployment
+// 创建带副本数的 Deployment
 func createTestDeploymentWithReplicas(name, namespace, containerName, image string, replicas int32) *appsv1.Deployment {
 	return &appsv1.Deployment{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
@@ -61,7 +52,7 @@ func createTestDeploymentWithReplicas(name, namespace, containerName, image stri
 	}
 }
 
-// 测试用辅助函数：创建 fake client
+// 创建 fake client
 func createFakeClient(scheme *runtime.Scheme, objs ...client.Object) client.Client {
 	return fake.NewClientBuilder().WithScheme(scheme).WithObjects(objs...).Build()
 }
@@ -251,7 +242,7 @@ func TestWaitDeploymentReady_ContextCanceled(t *testing.T) {
 	fakeClient := createFakeClient(scheme, deploy)
 
 	ctx, cancel := context.WithCancel(context.Background())
-	cancel() // 立即取消
+	cancel()
 
 	target := DeploymentTarget{Namespace: "test-ns", Name: "test-deploy", Container: "manager"}
 	err := WaitDeploymentReady(ctx, fakeClient, target, "test/image:v1.0.0", 1*time.Second)
