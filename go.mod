@@ -3,6 +3,7 @@ module gopkg.openfuyao.cn/cluster-api-provider-bke
 go 1.24
 
 require (
+	github.com/agiledragon/gomonkey/v2 v2.13.0
 	github.com/blang/semver v3.5.1+incompatible
 	github.com/coreos/go-semver v0.3.1
 	github.com/evanphx/json-patch v5.9.0+incompatible
