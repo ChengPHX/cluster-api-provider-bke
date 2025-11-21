@@ -32,8 +32,9 @@ import (
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 )
 
+// Timeout defines a 30-second duration for operation timeout
+// Operations exceeding this limit will be terminated and return a timeout error
 const Timeout = 30 * time.Second
-
 
 // waiter handles waiting for Kubernetes resources to become ready.
 type waiter struct {
