@@ -211,17 +211,50 @@ func (e *EnsureBKEAgent) prepareFileUploadList(servicePath string) []bkessh.File
 	// 2. 检查证书文件（deployCACrt）是否存在
 	fileUpList = e.addFilesToUploadList(fileUpList, []string{deployCACrt}, deployCertDir)
 
-	// 3. 检查并添加 global-ca 证书和密钥文件
-	globalCAFiles := []string{
-		certs.GlobalCACertPath,
-		certs.GlobalCAKeyPath,
-	}
-	fileUpList = e.addFilesToUploadList(fileUpList, globalCAFiles, deployCertDir)
+	// 3. 检查并添加 global-ca 证书和密钥文件（仅在存在 cluster-api addon 时）
+	fileUpList = e.addGlobalCAFilesIfNeeded(fileUpList)
 
 	// 4. 检查并添加所有 CSR 和配置文件
 	fileUpList = e.addCSRFilesToUploadList(fileUpList)
 
 	return fileUpList
+}
+
+// addGlobalCAFilesIfNeeded 检查是否存在 cluster-api addon，如果存在则添加 global-ca 证书和密钥文件
+func (e *EnsureBKEAgent) addGlobalCAFilesIfNeeded(fileUpList []bkessh.File) []bkessh.File {
+	_, _, bkeCluster, _, _ := e.Ctx.Untie()
+
+	// 安全检查：确保 bkeCluster 不为 nil
+	if bkeCluster == nil {
+		return fileUpList
+	}
+
+	// 安全检查：确保 ClusterConfig 存在
+	// 注意：ClusterConfig 是值类型，但如果 Spec 未初始化可能会有问题
+	// 为了安全，检查 Addons 是否为 nil 或空
+	if bkeCluster.Spec.ClusterConfig.Addons == nil || len(bkeCluster.Spec.ClusterConfig.Addons) == 0 {
+		return fileUpList
+	}
+
+	// 检查是否存在 cluster-api addon
+	hasClusterAPI := false
+	for _, addon := range bkeCluster.Spec.ClusterConfig.Addons {
+		if addon.Name == "cluster-api" {
+			hasClusterAPI = true
+			break
+		}
+	}
+
+	// 只有在存在 cluster-api addon 时才添加证书文件
+	if !hasClusterAPI {
+		return fileUpList
+	}
+
+	globalCAFiles := []string{
+		certs.GlobalCACertPath,
+		certs.GlobalCAKeyPath,
+	}
+	return e.addFilesToUploadList(fileUpList, globalCAFiles, deployCertDir)
 }
 
 // addFilesToUploadList 通用的文件检查和添加函数
