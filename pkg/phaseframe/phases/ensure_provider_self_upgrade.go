@@ -139,16 +139,14 @@ func (p *EnsureProviderSelfUpgrade) rolloutProvider() (ctrl.Result, error) {
 
 	targetImage, err := p.getProviderTargetImage(bkeCluster)
 	if err != nil || targetImage == "" {
-		errMsg := fmt.Sprintf("无法解析目标镜像: %v", err)
-		log.Error(constant.ProviderSelfUpgradeFailed, errMsg)
-		return ctrl.Result{}, fmt.Errorf(errMsg)
+		log.Error(constant.ProviderSelfUpgradeFailed, "无法解析目标镜像: %v", err)
+		return ctrl.Result{}, fmt.Errorf("无法解析目标镜像: %w", err)
 	}
 
 	log.Info(constant.ProviderSelfUpgradeReason, "开始 patch Deployment 镜像, target: %s", targetImage)
 	if err := phaseutil.PatchDeploymentImage(ctx, c, target, targetImage); err != nil {
-		errMsg := fmt.Sprintf("patch Deployment 失败: %v", err)
-		log.Error(constant.ProviderSelfUpgradeFailed, errMsg)
-		return ctrl.Result{}, fmt.Errorf(errMsg)
+		log.Error(constant.ProviderSelfUpgradeFailed, "patch Deployment 失败: %v", err)
+		return ctrl.Result{}, fmt.Errorf("patch Deployment 失败: %w", err)
 	}
 
 	log.Info(constant.ProviderSelfUpgradeReason, "等待新版本 Pod 就绪...")
@@ -162,9 +160,8 @@ func (p *EnsureProviderSelfUpgrade) rolloutProvider() (ctrl.Result, error) {
 			}
 		}
 
-		errMsg := fmt.Sprintf("等待 Deployment 就绪失败: %v", err)
-		log.Error(constant.ProviderSelfUpgradeFailed, errMsg)
-		return ctrl.Result{}, fmt.Errorf(errMsg)
+		log.Error(constant.ProviderSelfUpgradeFailed, "等待 Deployment 就绪失败: %v", err)
+		return ctrl.Result{}, fmt.Errorf("等待 Deployment 就绪失败: %w", err)
 	}
 
 	log.Info(constant.ProviderSelfUpgradeSuccess, "provider 自升级完成")
