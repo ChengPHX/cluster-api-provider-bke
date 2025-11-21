@@ -28,9 +28,9 @@ import (
 )
 
 const (
-	testNodeIP1     = "1.1.1.1"
-	testNodeIP2     = "2.2.2.2"
-	testNodeIP3     = "3.3.3.3"
+	testNodeIP1     = "127.0.0.1"
+	testNodeIP2     = "127.0.0.2"
+	testNodeIP3     = "127.0.0.3"
 	testHostname1   = "node1"
 	testHostname2   = "node2"
 	testHostname3   = "node3"
@@ -291,8 +291,8 @@ func TestNeedExecute_NoNewNodes(t *testing.T) {
 func TestUpdateNodeStatus_BothTypes(t *testing.T) {
 	bkeCluster := createTestBKECluster(createTestNodes(2))
 	e := &EnsureBKEAgent{}
-	successNodes := []string{testNodeIP1 + " " + successField}
-	failedNodes := []string{testNodeIP2 + " " + failureField}
+	successNodes := []string{testNodeIP1 + successField}
+	failedNodes := []string{testNodeIP2 + failureField}
 	e.updateNodeStatus(bkeCluster, successNodes, failedNodes)
 	assert.NotNil(t, bkeCluster)
 }
@@ -301,7 +301,7 @@ func TestUpdateNodeStatus_BothTypes(t *testing.T) {
 func TestUpdateNodeStatus_EmptySuccess(t *testing.T) {
 	bkeCluster := createTestBKECluster(createTestNodes(1))
 	e := &EnsureBKEAgent{}
-	failedNodes := []string{testNodeIP1 + " failed"}
+	failedNodes := []string{testNodeIP1 + failureField}
 	e.updateNodeStatus(bkeCluster, make([]string, emptySliceSize), failedNodes)
 	assert.NotNil(t, bkeCluster)
 }
@@ -310,7 +310,7 @@ func TestUpdateNodeStatus_EmptySuccess(t *testing.T) {
 func TestUpdateNodeStatus_EmptyFailed(t *testing.T) {
 	bkeCluster := createTestBKECluster(createTestNodes(1))
 	e := &EnsureBKEAgent{}
-	successNodes := []string{testNodeIP1 + " success"}
+	successNodes := []string{testNodeIP1 + successField}
 	e.updateNodeStatus(bkeCluster, successNodes, make([]string, emptySliceSize))
 	assert.NotNil(t, bkeCluster)
 }
@@ -322,7 +322,7 @@ func TestCheckAllOrPushedAgentsFailed_AllSuccess(t *testing.T) {
 		BasePhase:     phaseframe.BasePhase{Ctx: ctx},
 		needPushNodes: bkenode.Nodes{{IP: testNodeIP1, Hostname: testHostname1}},
 	}
-	err := e.checkAllOrPushedAgentsFailed([]string{testNodeIP1 + " success"}, make([]string, emptySliceSize))
+	err := e.checkAllOrPushedAgentsFailed([]string{testNodeIP1 + successField}, make([]string, emptySliceSize))
 	assert.NoError(t, err)
 }
 
@@ -336,6 +336,6 @@ func TestCheckAllOrPushedAgentsFailed_SomeFailed(t *testing.T) {
 			{IP: testNodeIP2, Hostname: testHostname2},
 		},
 	}
-	err := e.checkAllOrPushedAgentsFailed([]string{testNodeIP1 + " success"}, []string{testNodeIP2 + " failed"})
+	err := e.checkAllOrPushedAgentsFailed([]string{testNodeIP1 + successField}, []string{testNodeIP2 + failureField})
 	assert.NoError(t, err)
 }
