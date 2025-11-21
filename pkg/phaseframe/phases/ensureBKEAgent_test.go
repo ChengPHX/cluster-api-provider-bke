@@ -43,6 +43,7 @@ const (
 	emptySliceSize  = 0
 	successField    = "success"
 	failureField    = "failed"
+	two             = 2
 )
 
 // createTestPhaseContext 创建测试用的PhaseContext，避免空指针
@@ -289,7 +290,7 @@ func TestNeedExecute_NoNewNodes(t *testing.T) {
 
 // TestUpdateNodeStatus_BothTypes 测试updateNodeStatus函数-成功和失败节点场景
 func TestUpdateNodeStatus_BothTypes(t *testing.T) {
-	bkeCluster := createTestBKECluster(createTestNodes(2))
+	bkeCluster := createTestBKECluster(createTestNodes(two))
 	e := &EnsureBKEAgent{}
 	successNodes := []string{testNodeIP1 + successField}
 	failedNodes := []string{testNodeIP2 + failureField}
