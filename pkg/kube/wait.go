@@ -32,11 +32,8 @@ import (
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 )
 
-// WaitTimeout defines the default timeout duration for waiting operations.
-const WaitTimeout = 4 * time.Minute
+const Timeout = 30 * time.Second
 
-// WaitInterval defines the default interval duration between checks during waiting operations.
-const WaitInterval = 2 * time.Second
 
 // waiter handles waiting for Kubernetes resources to become ready.
 type waiter struct {
@@ -203,7 +200,7 @@ func (f *kubeFactory) ToDiscoveryClient() (discovery.CachedDiscoveryInterface, e
 	}
 
 	// 设置合理的超时时间
-	config.Timeout = 30 * time.Second
+	config.Timeout = Timeout
 
 	discoveryClient, _ := discovery.NewDiscoveryClientForConfig(config)
 	if discoveryClient == nil {
