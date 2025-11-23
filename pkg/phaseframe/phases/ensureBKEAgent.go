@@ -297,6 +297,7 @@ func (e *EnsureBKEAgent) addCSRFilesToUploadList(fileUpList []bkessh.File) []bke
 		certs.ConfigKeyKubeletKubeConfigCSR,
 		certs.ConfigKeyControllerManagerCSR,
 		certs.ConfigKeySchedulerCSR,
+		certs.ConfigKeyKubeProxyCSR,
 	}
 
 	// 构建完整的文件路径列表
