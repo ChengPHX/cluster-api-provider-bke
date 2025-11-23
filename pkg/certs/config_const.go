@@ -59,6 +59,8 @@ const (
 	ConfigKeyControllerManagerCSR = "controller-manager-csr.json"
 	// ConfigKeySchedulerCSR is the ConfigMap key for scheduler certificate signing request
 	ConfigKeySchedulerCSR = "scheduler-csr.json"
+	// ConfigKeyKubeProxyCSR is the ConfigMap key for kube-proxy certificate signing request
+	ConfigKeyKubeProxyCSR = "kube-proxy-csr.json"
 )
 
 const (
