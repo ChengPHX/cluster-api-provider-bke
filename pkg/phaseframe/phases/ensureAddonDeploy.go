@@ -365,61 +365,50 @@ func (e *EnsureAddonDeploy) distributePatchCM() error {
 	bkeCMKey := fmt.Sprintf("patch.%s", openFuyaoVersion)
 	patchCMKey := fmt.Sprintf("cm.%s", openFuyaoVersion)
 
-	localConfigMap := &corev1.ConfigMap{}
-	if err := c.Get(ctx, constant.GetLocalConfigMapObjectKey(), localConfigMap); err != nil {
+	// Get local ConfigMap
+	localCM := &corev1.ConfigMap{}
+	if err := c.Get(ctx, constant.GetLocalConfigMapObjectKey(), localCM); err != nil {
 		log.Error(constant.InternalErrorReason, "failed to get local cluster bke-config cm, err: %v", err)
-		return fmt.Errorf("get cm failed %v", err)
+		return fmt.Errorf("get cm failed: %w", err)
 	}
-
-	if _, ok := localConfigMap.Data[bkeCMKey]; !ok {
+	if _, ok := localCM.Data[bkeCMKey]; !ok {
 		return fmt.Errorf("patch info %s not found in local config", bkeCMKey)
 	}
 
-	cmKey := client.ObjectKey{
-		Namespace: "openfuyao-patch",
-		Name:      patchCMKey,
+	// Get patch ConfigMap
+	patchCM := &corev1.ConfigMap{}
+	if err := c.Get(ctx, client.ObjectKey{Namespace: "openfuyao-patch", Name: patchCMKey}, patchCM); err != nil {
+		return fmt.Errorf("get patch cm failed: %w", err)
 	}
-	patchConfigMap := &corev1.ConfigMap{}
-	if err := c.Get(ctx, cmKey, patchConfigMap); err != nil {
-		return fmt.Errorf("get cm failed %v", err)
-	}
-
-	if _, ok := patchConfigMap.Data[openFuyaoVersion]; !ok {
+	data, ok := patchCM.Data[openFuyaoVersion]
+	if !ok {
 		return fmt.Errorf("patch info %s not found in patch config", openFuyaoVersion)
 	}
 
-	// create ns
-	ns := &corev1.Namespace{
+	// Ensure namespace exists
+	nsName := constant.OpenFuyaoSystemController
+	ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: nsName}}
+	if _, err := e.remoteClient.CoreV1().Namespaces().Create(ctx, ns, metav1.CreateOptions{}); err != nil && !apierrors.IsAlreadyExists(err) {
+		return errors.Errorf("create remote ns %q failed: %v", nsName, err)
+	}
+
+	// Create or update remote ConfigMap
+	remoteCM := &corev1.ConfigMap{
 		ObjectMeta: metav1.ObjectMeta{
-			Name: constant.OpenFuyaoSystemController,
+			Name:      "patch-config",
+			Namespace: nsName,
 		},
+		Data: map[string]string{"patch-data": data},
 	}
 
-	if _, err := e.remoteClient.CoreV1().Namespaces().Create(ctx, ns, metav1.CreateOptions{}); err != nil {
+	if _, err := e.remoteClient.CoreV1().ConfigMaps(nsName).Create(ctx, remoteCM, metav1.CreateOptions{}); err != nil {
 		if !apierrors.IsAlreadyExists(err) {
-			return errors.Errorf("create remote bke config ns %q failed: %v", err, constant.OpenFuyaoSystemController)
+			return errors.Errorf("create remote cm failed: %v", err)
+		}
+		if _, err := e.remoteClient.CoreV1().ConfigMaps(nsName).Update(ctx, remoteCM, metav1.UpdateOptions{}); err != nil {
+			return errors.Errorf("update remote cm failed: %v", err)
 		}
 	}
-
-	patch := map[string]string{
-		"patch-data": patchConfigMap.Data[openFuyaoVersion],
-	}
-	remoteConfig := &corev1.ConfigMap{}
-	remoteConfig.Name = "patch-config"
-	remoteConfig.Namespace = constant.OpenFuyaoSystemController
-	remoteConfig.Data = patch
-
-	if _, err := e.remoteClient.CoreV1().ConfigMaps(remoteConfig.Namespace).Create(ctx, remoteConfig, metav1.CreateOptions{}); err != nil {
-		if apierrors.IsAlreadyExists(err) {
-			_, err = e.remoteClient.CoreV1().ConfigMaps(remoteConfig.Namespace).Update(ctx, remoteConfig, metav1.UpdateOptions{})
-			if err != nil {
-				return errors.Errorf("update remote bke config cm failed: %v", err)
-			}
-			return nil
-		}
-		return errors.Errorf("create remote bke config cm failed: %v", err)
-	}
-
 	return nil
 }
 
