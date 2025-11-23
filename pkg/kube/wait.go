@@ -14,26 +14,27 @@ package kube
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	"go.uber.org/zap"
 	"helm.sh/helm/v3/pkg/kube"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/cli-runtime/pkg/genericclioptions"
+	"k8s.io/client-go/discovery"
+	memory "k8s.io/client-go/discovery/cached"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
+	"k8s.io/client-go/restmapper"
+	"k8s.io/client-go/tools/clientcmd"
 
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
 )
 
-// WaitTimeout defines the default timeout duration for waiting operations.
-const WaitTimeout = 4 * time.Minute
-
-// WaitInterval defines the default interval duration between checks during waiting operations.
-const WaitInterval = 2 * time.Second
+// Timeout defines a 30-second duration for operation timeout
+// Operations exceeding this limit will be terminated and return a timeout error
+const Timeout = 30 * time.Second
 
 // waiter handles waiting for Kubernetes resources to become ready.
 type waiter struct {
@@ -76,23 +77,20 @@ func (w *waiter) waitWithHelm(obj *unstructured.Unstructured, task *Task) error 
 	return w.checker.helmClient.Wait(resources, task.Timeout)
 }
 
-// NewClient creates a new Helm kube.Client instance.
-// If getter is nil, it uses in-cluster configuration.
-func NewClient(getter genericclioptions.RESTClientGetter) *kube.Client {
-	if getter == nil {
-		// Use in-cluster configuration
-		config, err := rest.InClusterConfig()
-		if err != nil {
-			// Log error and panic
-			panic(fmt.Sprintf("Failed to load in-cluster config: %v", err))
-		}
-		return kube.New(&genericclioptions.ConfigFlags{
-			APIServer:   &config.Host,
-			CAFile:      &config.CAFile,
-			BearerToken: &config.BearerToken,
-		})
+// NewClient creates a new Helm kube.Client instance using existing clients.
+func NewClient(config *rest.Config, clientset kubernetes.Interface, dynamicClient dynamic.Interface) *kube.Client {
+	if config == nil {
+		return nil
 	}
-	return kube.New(getter)
+
+	// Create factory with existing clients
+	factory := &kubeFactory{
+		config:        config,
+		client:        clientset,
+		dynamicClient: dynamicClient,
+	}
+
+	return kube.New(factory)
 }
 
 // Wait waits for a Kubernetes object to become ready using Helm's wait functionality.
@@ -133,7 +131,7 @@ func newCheckerFromKubeClient(c *Client) *readyChecker {
 		log:           c.Log,
 		bkeLog:        c.BKELog,
 		pausedAsReady: true,
-		helmClient:    NewClient(nil),
+		helmClient:    NewClient(c.RestConfig, c.ClientSet, c.DynamicClient),
 	}
 }
 
@@ -167,3 +165,54 @@ type ComponentStatus struct {
 
 // paasProductComponentStatus stores the health status of PaaS product components.
 var paasProductComponentStatus map[string]map[string]bool
+
+/* ----------------------------
+   kubeFactory implements genericclioptions.RESTClientGetter
+----------------------------- */
+
+// kubeFactory implements kube.Factory interface using existing clients
+type kubeFactory struct {
+	config        *rest.Config
+	client        kubernetes.Interface
+	dynamicClient dynamic.Interface
+}
+
+// ToRESTConfig returns a cleaned REST config
+func (f *kubeFactory) ToRESTConfig() (*rest.Config, error) {
+	return f.config, nil
+}
+
+// ToRESTMapper returns a REST mapper
+func (f *kubeFactory) ToRESTMapper() (meta.RESTMapper, error) {
+	discoveryClient, err := f.ToDiscoveryClient()
+	if err != nil {
+		return nil, err
+	}
+	mapper := restmapper.NewDeferredDiscoveryRESTMapper(discoveryClient)
+	expander := restmapper.NewShortcutExpander(mapper, discoveryClient)
+	return expander, nil
+}
+
+// ToDiscoveryClient returns a discovery client
+func (f *kubeFactory) ToDiscoveryClient() (discovery.CachedDiscoveryInterface, error) {
+	config, err := f.ToRESTConfig()
+	if err != nil {
+		return nil, err
+	}
+
+	// 设置合理的超时时间
+	config.Timeout = Timeout
+
+	discoveryClient, _ := discovery.NewDiscoveryClientForConfig(config)
+	if discoveryClient == nil {
+		return nil, err
+	}
+	return memory.NewMemCacheClient(discoveryClient), nil
+}
+
+// ToRawKubeConfigLoader returns a clientcmd client config
+func (f *kubeFactory) ToRawKubeConfigLoader() clientcmd.ClientConfig {
+	loadingRules := clientcmd.NewDefaultClientConfigLoadingRules()
+	overrides := &clientcmd.ConfigOverrides{}
+	return clientcmd.NewNonInteractiveDeferredLoadingClientConfig(loadingRules, overrides)
+}

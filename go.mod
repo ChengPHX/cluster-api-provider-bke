@@ -23,14 +23,13 @@ require (
 	gomodules.xyz/jsonpatch/v2 v2.4.0
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1
 	gopkg.in/yaml.v3 v3.0.1
-	gopkg.openfuyao.cn/bkeagent v0.0.3
-	gopkg.openfuyao.cn/bkecommon v0.0.14
+	gopkg.openfuyao.cn/bkeagent v0.0.9
+	gopkg.openfuyao.cn/bkecommon v0.0.19
 	gotest.tools/v3 v3.4.0
 	helm.sh/helm/v3 v3.19.0
 	k8s.io/api v0.34.0
 	k8s.io/apiextensions-apiserver v0.34.0
 	k8s.io/apimachinery v0.34.0
-	k8s.io/cli-runtime v0.34.0
 	k8s.io/client-go v12.0.0+incompatible
 	k8s.io/klog/v2 v2.130.1
 	k8s.io/kubectl v0.34.0
@@ -38,10 +37,6 @@ require (
 	sigs.k8s.io/cluster-api v1.5.0
 	sigs.k8s.io/controller-runtime v0.19.0
 )
-
-replace gopkg.openfuyao.cn/bkecommon => gitcode.com/youou1/bkecommon v0.0.0-20251030025406-11a647297f93
-
-replace gopkg.openfuyao.cn/bkeagent => gitcode.com/youou1/bkeagent v0.0.0-20251110063857-f2203222d93a
 
 replace (
 	// 更新 docker distribution
@@ -182,6 +177,7 @@ require (
 	gopkg.in/evanphx/json-patch.v4 v4.12.0 // indirect
 	gopkg.in/inf.v0 v0.9.1 // indirect
 	gopkg.in/yaml.v2 v2.4.0 // indirect
+	k8s.io/cli-runtime v0.34.0 // indirect
 	k8s.io/cluster-bootstrap v0.28.0 // indirect
 	k8s.io/component-base v0.34.0 // indirect
 	k8s.io/kube-openapi v0.0.0-20250710124328-f3f2b991d03b // indirect
