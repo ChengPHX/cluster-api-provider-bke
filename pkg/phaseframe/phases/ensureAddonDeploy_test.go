@@ -292,23 +292,13 @@ func TestEnsureAddonDeploy_distributePatchCM_Success_Create(t *testing.T) {
 	version := "v2.1.0"
 	localCM, patchCM := newLocalAndPatchCMs(version)
 
-	// 构造 ctx
-	ctxCopy := &phaseframe.PhaseContext{
-		Context:    context.Background(),
-		Client:     initClient.GetClient(),
-		RestConfig: initClient.GetConfig(),
-		Scheme:     initScheme,
-		Cluster:    initPhaseContext.Cluster,
-		BKECluster: newBKEWithVersion(version),
-	}
-
 	// 添加依赖 CM
 	fakeClient := initClient.GetClient()
 	require.NoError(t, fakeClient.Create(context.Background(), localCM))
 	require.NoError(t, fakeClient.Create(context.Background(), patchCM))
 
 	// 执行
-	pp := NewEnsureAddonDeploy(ctxCopy).(*EnsureAddonDeploy)
+	pp := NewEnsureAddonDeploy(initPhaseContext).(*EnsureAddonDeploy)
 	require.NotNil(t, pp.remoteClient)
 
 	err := pp.distributePatchCM()
