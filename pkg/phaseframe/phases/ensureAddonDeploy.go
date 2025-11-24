@@ -395,7 +395,7 @@ func (e *EnsureAddonDeploy) distributePatchCM() error {
 
 	clSet := e.remoteClient
 	if clSet == nil {
-		clset = e.mockClient
+		clSet = e.mockClient
 	}
 	// Ensure namespace exists
 	nsName := constant.OpenFuyaoSystemController
