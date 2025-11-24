@@ -31,10 +31,10 @@ const (
 	EnsureBKEAgentName confv1beta1.BKEClusterPhase = "EnsureBKEAgent"
 	// deployCertDir 是远端 registry 的证书目录
 	deployCertDir = "/etc/openFuyao/certs"
-	// deployCACrt is the certification chain path for saving
+	// deployCACrt 是 本地 CA 证书文件全路径
 	deployCACrt = deployCertDir + "/trust-chain.crt"
-	// certConfigDir  is the certification config path for saving
-	certConfigDir = deployCertDir + "/cert_config"
+	// certConfigDir 是本地证书配置文件目录
+	certConfigDir = "/etc/openFuyao/certs/cert_config"
 )
 
 type EnsureBKEAgent struct {
@@ -201,31 +201,42 @@ func (e *EnsureBKEAgent) pushAgent() error {
 	return nil
 }
 
-// prepareFileUploadList prepare for the certifications and configs for uploading
+// prepareFileUploadList 准备文件上传列表，包括服务文件和可选的证书文件
 func (e *EnsureBKEAgent) prepareFileUploadList(servicePath string) []bkessh.File {
+	// 1. 初始化文件上传列表，先添加必须的服务文件
 	fileUpList := []bkessh.File{
-		{Src: servicePath, Dst: "/etc/systemd/system"},
+		{Src: servicePath, Dst: "/etc/systemd/system"}, // 服务文件（假设必存在）
 	}
-	// add certification chain to upload file list
+
+	// 2. 检查证书文件（deployCACrt）是否存在
 	fileUpList = e.addFilesToUploadList(fileUpList, []string{deployCACrt}, deployCertDir)
 
-	// add global certification and key to upload file list
+	// 3. 检查并添加 global-ca 证书和密钥文件（仅在存在 cluster-api addon 时）
 	fileUpList = e.addGlobalCAFilesIfNeeded(fileUpList)
 
-	// add certification configs to upload file list
+	// 4. 检查并添加所有 CSR 和配置文件
 	fileUpList = e.addCSRFilesToUploadList(fileUpList)
 
 	return fileUpList
 }
 
-// addGlobalCAFilesIfNeeded  adds global certification and key to upload file list if global certification and key exist
+// addGlobalCAFilesIfNeeded 检查是否存在 cluster-api addon，如果存在则添加 global-ca 证书和密钥文件
 func (e *EnsureBKEAgent) addGlobalCAFilesIfNeeded(fileUpList []bkessh.File) []bkessh.File {
 	_, _, bkeCluster, _, _ := e.Ctx.Untie()
 
-	if bkeCluster == nil || bkeCluster.Spec.ClusterConfig.Addons == nil || len(bkeCluster.Spec.ClusterConfig.Addons) == 0 {
+	// 安全检查：确保 bkeCluster 不为 nil
+	if bkeCluster == nil {
 		return fileUpList
 	}
 
+	// 安全检查：确保 ClusterConfig 存在
+	// 注意：ClusterConfig 是值类型，但如果 Spec 未初始化可能会有问题
+	// 为了安全，检查 Addons 是否为 nil 或空
+	if bkeCluster.Spec.ClusterConfig.Addons == nil || len(bkeCluster.Spec.ClusterConfig.Addons) == 0 {
+		return fileUpList
+	}
+
+	// 检查是否存在 cluster-api addon
 	hasClusterAPI := false
 	for _, addon := range bkeCluster.Spec.ClusterConfig.Addons {
 		if addon.Name == "cluster-api" {
@@ -234,6 +245,7 @@ func (e *EnsureBKEAgent) addGlobalCAFilesIfNeeded(fileUpList []bkessh.File) []bk
 		}
 	}
 
+	// 只有在存在 cluster-api addon 时才添加证书文件
 	if !hasClusterAPI {
 		return fileUpList
 	}
@@ -245,26 +257,28 @@ func (e *EnsureBKEAgent) addGlobalCAFilesIfNeeded(fileUpList []bkessh.File) []bk
 	return e.addFilesToUploadList(fileUpList, globalCAFiles, deployCertDir)
 }
 
-// addFilesToUploadList add file generic function
+// addFilesToUploadList 通用的文件检查和添加函数
 func (e *EnsureBKEAgent) addFilesToUploadList(fileUpList []bkessh.File, filePaths []string, dstDir string) []bkessh.File {
 	for _, filePath := range filePaths {
 		if _, err := os.Stat(filePath); err == nil {
-
+			// 文件存在：添加到上传列表
 			fileUpList = append(fileUpList, bkessh.File{
 				Src: filePath,
 				Dst: dstDir,
 			})
-			log.Infof("file %s exists，upload to %s", filePath, dstDir)
+			log.Infof("文件 %s 存在，将上传到 %s", filePath, dstDir)
 		} else if os.IsNotExist(err) {
-			log.Infof("file %s not exists，not upload ", filePath)
+			// 文件不存在：跳过，不添加
+			log.Infof("文件 %s 不存在，不进行上传", filePath)
 		} else {
-			log.Warnf("check %s err：%v，not upload ", filePath, err)
+			// 其他错误（如权限问题）：记录警告，不添加
+			log.Warnf("检查文件 %s 时出错：%v，不进行上传", filePath, err)
 		}
 	}
 	return fileUpList
 }
 
-// addCSRFilesToUploadList check certification configs and add to upload file list
+// addCSRFilesToUploadList 检查并添加所有 CSR 和配置文件到上传列表
 func (e *EnsureBKEAgent) addCSRFilesToUploadList(fileUpList []bkessh.File) []bkessh.File {
 	csrFiles := []string{
 		certs.ConfigKeyClusterCAPolicy,
@@ -286,11 +300,13 @@ func (e *EnsureBKEAgent) addCSRFilesToUploadList(fileUpList []bkessh.File) []bke
 		certs.ConfigKeyKubeProxyCSR,
 	}
 
+	// 构建完整的文件路径列表
 	csrFilePaths := make([]string, 0, len(csrFiles))
 	for _, csrFile := range csrFiles {
 		csrFilePaths = append(csrFilePaths, filepath.Join(certConfigDir, csrFile))
 	}
 
+	// 使用通用函数添加文件
 	return e.addFilesToUploadList(fileUpList, csrFilePaths, certConfigDir)
 }
 
@@ -329,6 +345,7 @@ func (e *EnsureBKEAgent) sshPushAgent(ctx context.Context, hosts bkessh.Hosts, l
 		return pushAgentErrs, err
 	}
 
+	//后置命令 使用sudo恢复文件夹权限
 	postCommand := bkessh.Command{
 		Cmds: bkessh.Commands{
 			"chmod 755 /usr/local/bin/",
@@ -345,12 +362,12 @@ func (e *EnsureBKEAgent) sshPushAgent(ctx context.Context, hosts bkessh.Hosts, l
 	return pushAgentErrs, nil
 }
 
-// checkAvailableHosts check if avauliable hosts exist
+// checkAvailableHosts 检查是否有可用的主机
 func (e *EnsureBKEAgent) checkAvailableHosts(multiCli *bkessh.MultiCli, pushAgentErrs map[string]error) bool {
 	return len(multiCli.AvailableHosts()) > 0
 }
 
-// executePreCommand executes prerequisite commands: Modify folder permissions, stop old services, and clean up related files.
+// executePreCommand 执行前置命令：修改文件夹权限、停止旧服务、清理相关文件
 func (e *EnsureBKEAgent) executePreCommand(multiCli *bkessh.MultiCli, pushAgentErrs map[string]error) error {
 	preCommand := bkessh.Command{
 		Cmds: bkessh.Commands{
@@ -381,7 +398,7 @@ func (e *EnsureBKEAgent) executePreCommand(multiCli *bkessh.MultiCli, pushAgentE
 	return nil
 }
 
-// executeStartCommand executes the startup command: upload files, configure bkeagent, and start the service.
+// executeStartCommand 执行启动命令：上传文件、配置bkeagent、启动服务
 func (e *EnsureBKEAgent) executeStartCommand(multiCli *bkessh.MultiCli, localKubeConfig []byte, servicePath string, pushAgentErrs map[string]error) error {
 	// 准备文件上传列表
 	fileUpList := e.prepareFileUploadList(servicePath)
