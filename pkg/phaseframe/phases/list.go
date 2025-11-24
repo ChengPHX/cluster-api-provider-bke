@@ -63,7 +63,7 @@ var (
 		EnsureAgentSwitchName,
 	}
 	ClusterUpgradePhaseNames = []confv1beta1.BKEClusterPhase{
-		EnsureAgentUpgradeName, //按顺序执行
+		EnsureAgentUpgradeName,
 		EnsureContainerdUpgradeName,
 		EnsureMasterUpgradeName,
 		EnsureWorkerUpgradeName,
