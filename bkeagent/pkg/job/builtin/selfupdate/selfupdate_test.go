@@ -11,7 +11,6 @@ func TestUpdatePlugin_Execute(t *testing.T) {
 
 	commands := []string{
 		Name,
-		"agentUrl=http://http.bocloud.k8s:40080/files/bkeagent-latest-linux-amd64",
 	}
 
 	_, err := updater.Execute(commands)

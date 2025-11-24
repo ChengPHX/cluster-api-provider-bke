@@ -5,11 +5,9 @@ import (
 	"fmt"
 	"os"
 	"path"
-	goruntime "runtime"
 	"strings"
 
 	"gopkg.openfuyao.cn/bkeagent/pkg/executor/exec"
-	downloadplugin "gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/downloader"
 	"gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/plugin"
 	"gopkg.openfuyao.cn/bkeagent/utils"
 	"gopkg.openfuyao.cn/bkeagent/utils/log"
@@ -53,34 +51,8 @@ func (u UpdatePlugin) Param() map[string]plugin.PluginParam {
 }
 
 func (u UpdatePlugin) Execute(commands []string) ([]string, error) {
-	commandsMap, err := plugin.ParseCommands(u, commands)
-	if err != nil {
-		return nil, err
-	}
-
-	// 获取agentUrl
-	agentUrl := commandsMap["agentUrl"]
-	// 替换{.arch}
-	agentUrl = strings.ReplaceAll(agentUrl, "{.arch}", goruntime.GOARCH)
-	// agentName
-	agentName := path.Base(agentUrl)
-	// 获取存储位置
+	agentName := "bkeagent"
 	binPath := path.Join(utils.AgentBin, agentName)
-
-	// 调用download插件下载
-	downloader := downloadplugin.New()
-	downloadCommands := []string{
-		downloader.Name(),
-		fmt.Sprintf("url=%s", agentUrl),
-		fmt.Sprintf("rename=%s", agentName),
-		"chmod=755",
-		fmt.Sprintf("saveto=%s", utils.AgentBin),
-	}
-
-	if _, err = downloader.Execute(downloadCommands); err != nil {
-		log.Errorf("Failed to download agent from %s, err:", agentUrl, err)
-		return nil, err
-	}
 
 	if !u.NeedUpdate(binPath) {
 		log.Infof("The agent is up to date, skip!")
@@ -105,7 +77,6 @@ func (u UpdatePlugin) Execute(commands []string) ([]string, error) {
 	if err := u.exec.ExecuteCommand("/bin/sh", "-c", fmt.Sprintf("nohup %s %s >/dev/null 2>&1 &", restartScript, binPath)); err != nil {
 		return nil, err
 	}
-
 	return nil, nil
 }
 
