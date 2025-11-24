@@ -59,6 +59,8 @@ const (
 	ConfigKeyControllerManagerCSR = "controller-manager-csr.json"
 	// ConfigKeySchedulerCSR is the ConfigMap key for scheduler certificate signing request
 	ConfigKeySchedulerCSR = "scheduler-csr.json"
+	// ConfigKeyKubeProxyCSR is the ConfigMap key for kube-proxy certificate signing request
+	ConfigKeyKubeProxyCSR = "kube-proxy-csr.json"
 )
 
 const (
@@ -72,9 +74,11 @@ const (
 	CertConfigMapNamespace = "kube-system"
 
 	// GlobalCACertPath is the path for global-ca.crt
-	GlobalCACertPath = "/etc/kubernetes/pki/global-ca.crt"
+	GlobalCACertPath = "/etc/openFuyao/certs/global-ca.crt"
 	// GlobalCAKeyPath is the path for global-ca.key
-	GlobalCAKeyPath = "/etc/kubernetes/pki/global-ca.key"
+	GlobalCAKeyPath = "/etc/openFuyao/certs/global-ca.key"
+	// CertChainPath is the path for the trust chain cetificate
+	CertChainPath = "/etc/openFuyao/certs/trust-chain.crt"
 	// KubeConfigCertName define kubeconfig certification name
 	KubeConfigCertName = "kubeconfig"
 )

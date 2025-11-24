@@ -38,7 +38,7 @@ import (
 )
 
 const (
-	configDir = "/etc/kubernetes/certs/config"
+	configDir = "/etc/openFuyao/certs/cert_config"
 	// defaultCertValidity represents the default certificate validity period (1 year)
 	defaultCertValidity = 365 * 24 * time.Hour
 )
