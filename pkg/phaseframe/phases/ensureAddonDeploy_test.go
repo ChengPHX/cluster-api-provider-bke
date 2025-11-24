@@ -25,6 +25,12 @@ import (
 	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/command"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/phaseframe"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	v12 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -33,14 +39,6 @@ import (
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/record"
 	v1beta12 "sigs.k8s.io/cluster-api/api/v1beta1"
-	"sigs.k8s.io/controller-runtime/pkg/client"
-
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/command"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/phaseframe"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
 )
 
 var initCxt = context.Background()
@@ -290,20 +288,18 @@ func TestEnsureAddonDeploy_distributePatchCM_Success_Create(t *testing.T) {
 
 	pp := NewEnsureAddonDeploy(initPhaseContext).(*EnsureAddonDeploy)
 
-	remoteClient, err := kubernetes.NewForConfig(initPhaseContext.RestConfig)
+	remoteClient, err := kubernetes.NewForConfig(initRestConfig)
 	require.NoError(t, err)
 	pp.remoteClient = remoteClient
-
-	require.NotNil(t, pp.remoteClient)
 
 	err = pp.distributePatchCM()
 	require.NoError(t, err)
 
-	remoteCM := &corev1.ConfigMap{}
-	err = fakeClient.Get(context.Background(), client.ObjectKey{
-		Namespace: constant.OpenFuyaoSystemController,
-		Name:      "patch-config",
-	}, remoteCM)
+	remoteCM, err := remoteClient.CoreV1().ConfigMaps(constant.OpenFuyaoSystemController).Get(
+		context.Background(),
+		"patch-config",
+		metav1.GetOptions{},
+	)
 	require.NoError(t, err)
 	assert.Equal(t, "new-patch-content", remoteCM.Data["patch-data"])
 }
