@@ -74,6 +74,7 @@ func initNewBkeClusterFun() {
 				Cluster: confv1beta1.Cluster{
 					ImageRepo:         confv1beta1.Repo{Domain: "deploy.bocloud.k8s", Port: "40443", Prefix: "kubernetes"},
 					KubernetesVersion: "v1.29.2",
+					OpenFuyaoVersion:  "v2.1.0",
 				},
 				Nodes: []confv1beta1.Node{
 					{Hostname: "cluster", Port: "22", Role: []string{bkenode.MasterWorkerNodeRole, bkenode.EtcdNodeRole,
@@ -276,16 +277,6 @@ func newLocalAndPatchCMs(version string) (*corev1.ConfigMap, *corev1.ConfigMap) 
 		},
 	}
 	return localCM, patchCM
-}
-
-func newBKEWithVersion(version string) *v1beta1.BKECluster {
-	bke := &v1beta1.BKECluster{}
-	bke.Spec.ClusterConfig = &confv1beta1.BKEConfig{
-		Cluster: confv1beta1.Cluster{
-			OpenFuyaoVersion: version,
-		},
-	}
-	return bke
 }
 
 func TestEnsureAddonDeploy_distributePatchCM_Success_Create(t *testing.T) {
