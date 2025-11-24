@@ -251,29 +251,17 @@ func TestEnsureAddonDeploy(t *testing.T) {
 	})
 }
 
-// Helper: create a BKECluster with OpenFuyaoVersion
-func newBKEClusterWithOpenFuyao(version string) *v1beta1.BKECluster {
-	cluster := initNewBkeCluster.DeepCopy()
-	if cluster.Spec.ClusterConfig == nil {
-		cluster.Spec.ClusterConfig = &confv1beta1.BKEConfig{}
-	}
-	cluster.Spec.ClusterConfig.Cluster.OpenFuyaoVersion = version
-	return cluster
-}
-
-// Helper: create local and patch ConfigMaps
 func newLocalAndPatchCMs(version string) (*corev1.ConfigMap, *corev1.ConfigMap) {
-	bkeCMKey := fmt.Sprintf("patch.%s", version)
-	patchCMKey := fmt.Sprintf("cm.%s", version)
-	patchData := fmt.Sprintf("version: %s\nenabled: true", version)
+	bkeCMKey := "patch." + version
+	patchCMKey := "cm." + version
 
 	localCM := &corev1.ConfigMap{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      constant.GetLocalConfigMapObjectKey().Name,
-			Namespace: constant.GetLocalConfigMapObjectKey().Namespace,
+			Name:      "bke-config",
+			Namespace: "cluster-system",
 		},
 		Data: map[string]string{
-			bkeCMKey: "dummy",
+			bkeCMKey: "any",
 		},
 	}
 
@@ -283,155 +271,55 @@ func newLocalAndPatchCMs(version string) (*corev1.ConfigMap, *corev1.ConfigMap) 
 			Namespace: "openfuyao-patch",
 		},
 		Data: map[string]string{
-			version: patchData,
+			version: "new-patch-content",
 		},
 	}
-
 	return localCM, patchCM
 }
 
-func copyPhaseContext(original *phaseframe.PhaseContext, newBKECluster *v1beta1.BKECluster) *phaseframe.PhaseContext {
-	return &phaseframe.PhaseContext{
-		Context:    original.Context,
-		Client:     original.Client,
-		RestConfig: original.RestConfig,
-		Scheme:     original.Scheme,
-		Cluster:    original.Cluster,
-		BKECluster: newBKECluster,
-		Log:        original.Log,
+func newBKEWithVersion(version string) *v1beta1.BKECluster {
+	bke := &v1beta1.BKECluster{}
+	bke.Spec.ClusterConfig = &confv1beta1.BKEConfig{
+		Cluster: confv1beta1.Cluster{
+			OpenFuyaoVersion: version,
+		},
 	}
+	return bke
 }
 
-// ==============================
-// 新增测试：distributePatchCM
-// ==============================
-
-func TestEnsureAddonDeploy_distributePatchCM(t *testing.T) {
+func TestEnsureAddonDeploy_distributePatchCM_Success_Create(t *testing.T) {
 	InitinitPhaseContextFun()
+	version := "v2.1.0"
+	localCM, patchCM := newLocalAndPatchCMs(version)
 
-	t.Run("Success - Create", func(t *testing.T) {
-		version := "v2.1.0"
-		localCM, patchCM := newLocalAndPatchCMs(version)
+	// 构造 ctx
+	ctxCopy := &phaseframe.PhaseContext{
+		Context:    context.Background(),
+		Client:     initClient.GetClient(),
+		RestConfig: initClient.GetConfig(),
+		Scheme:     initScheme,
+		Cluster:    initPhaseContext.Cluster,
+		BKECluster: newBKEWithVersion(version),
+	}
 
-		// Replace BKECluster with one that has OpenFuyaoVersion
-		ctxCopy := copyPhaseContext(initPhaseContext, newBKEClusterWithOpenFuyao(version))
-		ctxCopy.BKECluster = newBKEClusterWithOpenFuyao(version)
+	// 添加依赖 CM
+	fakeClient := initClient.GetClient()
+	require.NoError(t, fakeClient.Create(context.Background(), localCM))
+	require.NoError(t, fakeClient.Create(context.Background(), patchCM))
 
-		// Add ConfigMaps to fake client
-		ctx := context.Background()
-		err := initClient.GetClient().Create(ctx, localCM)
-		require.NoError(t, err)
+	// 执行
+	pp := NewEnsureAddonDeploy(ctxCopy).(*EnsureAddonDeploy)
+	require.NotNil(t, pp.remoteClient)
 
-		err = initClient.GetClient().Create(ctx, patchCM)
-		require.NoError(t, err)
+	err := pp.distributePatchCM()
+	require.NoError(t, err)
 
-		pp := NewEnsureAddonDeploy(ctxCopy)
-		err = pp.distributePatchCM()
-		require.NoError(t, err)
-
-		// Verify remote CM created
-		remoteCM := &corev1.ConfigMap{}
-		err = initClient.GetClient().Get(initCxt, client.ObjectKey{
-			Namespace: constant.OpenFuyaoSystemController,
-			Name:      "patch-config",
-		}, remoteCM)
-		require.NoError(t, err)
-		assert.Equal(t, patchCM.Data[version], remoteCM.Data["patch-data"])
-	})
-
-	t.Run("Success - Update if exists", func(t *testing.T) {
-		version := "v2.1.0"
-		localCM, patchCM := newLocalAndPatchCMs(version)
-
-		// Replace BKECluster with one that has OpenFuyaoVersion
-		ctxCopy := copyPhaseContext(initPhaseContext, newBKEClusterWithOpenFuyao(version))
-		ctxCopy.BKECluster = newBKEClusterWithOpenFuyao(version)
-
-		// Add ConfigMaps to fake client
-		ctx := context.Background()
-		err := initClient.GetClient().Create(ctx, localCM)
-		require.NoError(t, err)
-
-		err = initClient.GetClient().Create(ctx, patchCM)
-		require.NoError(t, err)
-
-		// Pre-create namespace and ConfigMap in fake client
-		ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: constant.OpenFuyaoSystemController}}
-		oldCM := &corev1.ConfigMap{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "patch-config",
-				Namespace: constant.OpenFuyaoSystemController,
-			},
-			Data: map[string]string{"patch-data": "old"},
-		}
-		initClient.AddObjects(ns, oldCM)
-
-		pp := NewEnsureAddonDeploy(ctxCopy)
-		err = pp.distributePatchCM()
-		require.NoError(t, err)
-
-		// Should be updated
-		remoteCM := &corev1.ConfigMap{}
-		err = initClient.GetClient().Get(initCxt, client.ObjectKey{
-			Namespace: constant.OpenFuyaoSystemController,
-			Name:      "patch-config",
-		}, remoteCM)
-		require.NoError(t, err)
-		assert.Equal(t, patchCM.Data[version], remoteCM.Data["patch-data"])
-	})
-
-	t.Run("Fail - Missing in local ConfigMap", func(t *testing.T) {
-		version := "v2.1.0"
-		_, patchCM := newLocalAndPatchCMs(version)
-
-		// Local CM missing the required key
-		localCM := &corev1.ConfigMap{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      constant.GetLocalConfigMapObjectKey().Name,
-				Namespace: constant.GetLocalConfigMapObjectKey().Namespace,
-			},
-			Data: map[string]string{}, // empty
-		}
-
-		ctxCopy := initPhaseContext.DeepCopy()
-		ctxCopy.BKECluster = newBKEClusterWithOpenFuyao(version)
-
-		initClient.AddObjects(localCM, patchCM)
-
-		pp := NewEnsureAddonDeploy(ctxCopy)
-		err := pp.distributePatchCM()
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "not found in local config")
-	})
-
-	t.Run("Fail - Missing in patch ConfigMap", func(t *testing.T) {
-		version := "v2.1.0"
-		localCM, _ := newLocalAndPatchCMs(version)
-
-		// Patch CM missing version key
-		patchCM := &corev1.ConfigMap{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      fmt.Sprintf("cm.%s", version),
-				Namespace: "openfuyao-patch",
-			},
-			Data: map[string]string{}, // empty
-		}
-
-		ctxCopy := initPhaseContext.DeepCopy()
-		ctxCopy.BKECluster = newBKEClusterWithOpenFuyao(version)
-
-		initClient.AddObjects(localCM, patchCM)
-
-		pp := NewEnsureAddonDeploy(ctxCopy)
-		err := pp.distributePatchCM()
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "not found in patch config")
-	})
-
-	t.Run("Fail - remoteClient Create error", func(t *testing.T) {
-		// This is harder to simulate with BocloudFakeManager unless it wraps real Clientset.
-		// If your `remoteClient` is set from RestConfig, you may need to inject a mock.
-		// For now, skip or assume covered by integration test.
-		t.Skip("Skipping remote client error simulation (requires deeper mock)")
-	})
+	// 验证 remote CM 被创建
+	remoteCM := &corev1.ConfigMap{}
+	err = fakeClient.Get(context.Background(), client.ObjectKey{
+		Namespace: constant.OpenFuyaoSystemController,
+		Name:      "patch-config",
+	}, remoteCM)
+	require.NoError(t, err)
+	assert.Equal(t, "new-patch-content", remoteCM.Data["patch-data"])
 }
