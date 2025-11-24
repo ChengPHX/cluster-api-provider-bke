@@ -28,9 +28,9 @@ spec:
         - /kube-scheduler
         - --bind-address=0.0.0.0
         - --leader-elect=true
-        - --kubeconfig=/etc/kubernetes/admin.conf
-        - --authentication-kubeconfig=/etc/kubernetes/admin.conf
-        - --authorization-kubeconfig=/etc/kubernetes/admin.conf
+        - --kubeconfig=/etc/kubernetes/scheduler.conf
+        - --authentication-kubeconfig=/etc/kubernetes/scheduler.conf
+        - --authorization-kubeconfig=/etc/kubernetes/scheduler.conf
         - --profiling=false
         # todo 该参数只支持到1.23
         {{- if eq .Extra.gpuEnable "true" }}

@@ -131,6 +131,11 @@ func newSignedCert(certSpec *BKECert, key *rsa.PrivateKey, caCert *x509.Certific
 		keyUsage |= x509.KeyUsageCRLSign
 	}
 
+	// 合并certSpec.Config.BaseUsages中的值到keyUsage
+	for _, usage := range certSpec.Config.BaseUsages {
+		keyUsage |= usage
+	}
+
 	var notBefore, notAfter time.Time
 	if certSpec.Config.Validity != 0 {
 		// 如果 Validity 不为空，使用 Validity 来设置证书有效期

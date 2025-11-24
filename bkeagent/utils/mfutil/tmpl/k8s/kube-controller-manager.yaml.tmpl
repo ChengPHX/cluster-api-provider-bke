@@ -14,14 +14,14 @@ spec:
       command:
         - /kube-controller-manager
         - --v=0
-        - --authentication-kubeconfig=/etc/kubernetes/admin.conf
-        - --authorization-kubeconfig=/etc/kubernetes/admin.conf
+        - --authentication-kubeconfig=/etc/kubernetes/controller-manager.conf
+        - --authorization-kubeconfig=/etc/kubernetes/controller-manager.conf
         - --bind-address=0.0.0.0
         - --cluster-name={{ .ClusterName }}
         - --client-ca-file=/etc/kubernetes/pki/ca.crt
         - --cluster-signing-cert-file=/etc/kubernetes/pki/ca.crt
         - --cluster-signing-key-file=/etc/kubernetes/pki/ca.key
-        - --kubeconfig=/etc/kubernetes/admin.conf
+        - --kubeconfig=/etc/kubernetes/controller-manager.conf
         - --leader-elect=true
         - --requestheader-client-ca-file=/etc/kubernetes/pki/front-proxy-ca.crt
         - --root-ca-file=/etc/kubernetes/pki/ca.crt
