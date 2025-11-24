@@ -35,7 +35,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	v12 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/client-go/kubernetes"
+	"k8s.io/client-go/kubernetes/fake"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/record"
 	v1beta12 "sigs.k8s.io/cluster-api/api/v1beta1"
@@ -288,14 +288,13 @@ func TestEnsureAddonDeploy_distributePatchCM_Success_Create(t *testing.T) {
 
 	pp := NewEnsureAddonDeploy(initPhaseContext).(*EnsureAddonDeploy)
 
-	remoteClient, err := kubernetes.NewForConfig(initRestConfig)
-	require.NoError(t, err)
-	pp.remoteClient = remoteClient
+	fakeRemoteClient := fake.NewSimpleClientset()
+	pp.mockClient = fakeRemoteClient
 
-	err = pp.distributePatchCM()
+	err := pp.distributePatchCM()
 	require.NoError(t, err)
-
-	remoteCM, err := remoteClient.CoreV1().ConfigMaps(constant.OpenFuyaoSystemController).Get(
+	
+	remoteCM, err := fakeRemoteClient.CoreV1().ConfigMaps(constant.OpenFuyaoSystemController).Get(
 		context.Background(),
 		"patch-config",
 		metav1.GetOptions{},

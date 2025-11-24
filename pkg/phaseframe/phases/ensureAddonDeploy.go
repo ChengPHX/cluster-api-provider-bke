@@ -52,6 +52,7 @@ type EnsureAddonDeploy struct {
 	addons              []*bkeaddon.AddonTransfer
 	targetClusterClient kube.RemoteKubeClient
 	remoteClient        *kubernetes.Clientset
+	mockClient          kubernetes.Interface
 	remoteDynamicClient dynamic.Interface
 	addonRecorders      []*kube.AddonRecorder
 }
@@ -60,6 +61,13 @@ func NewEnsureAddonDeploy(ctx *phaseframe.PhaseContext) phaseframe.Phase {
 	base := phaseframe.NewBasePhase(ctx, EnsureAddonDeployName)
 	phase := &EnsureAddonDeploy{BasePhase: base}
 	phase.RegisterPostHooks(phase.saveAddonManifestsPostHook)
+	return phase
+}
+
+// NewEnsureAddonDeployWithRemoteClient 允许注入 remoteClient，用于测试
+func NewEnsureAddonDeployWithRemoteClient(ctx *phaseframe.PhaseContext, mockClient *kubernetes.Clientset) *EnsureAddonDeploy {
+	base := phaseframe.NewBasePhase(ctx, EnsureAddonDeployName)
+	phase := &EnsureAddonDeploy{BasePhase: base, mockClient: mockClient}
 	return phase
 }
 
@@ -371,7 +379,6 @@ func (e *EnsureAddonDeploy) distributePatchCM() error {
 		log.Error(constant.InternalErrorReason, "failed to get local cluster bke-config cm, err: %v", err)
 		return fmt.Errorf("get cm failed: %w", err)
 	}
-	log.Error(constant.InternalErrorReason, "failed to get local cluster bke-config cm, data: %v", localCM.Data)
 	if _, ok := localCM.Data[bkeCMKey]; !ok {
 		return fmt.Errorf("patch info %s not found in local config", bkeCMKey)
 	}
@@ -386,10 +393,14 @@ func (e *EnsureAddonDeploy) distributePatchCM() error {
 		return fmt.Errorf("patch info %s not found in patch config", openFuyaoVersion)
 	}
 
+	clSet := e.remoteClient
+	if clSet == nil {
+		clset = e.mockClient
+	}
 	// Ensure namespace exists
 	nsName := constant.OpenFuyaoSystemController
 	ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: nsName}}
-	if _, err := e.remoteClient.CoreV1().Namespaces().Create(ctx, ns, metav1.CreateOptions{}); err != nil && !apierrors.IsAlreadyExists(err) {
+	if _, err := clSet.CoreV1().Namespaces().Create(ctx, ns, metav1.CreateOptions{}); err != nil && !apierrors.IsAlreadyExists(err) {
 		return errors.Errorf("create remote ns %q failed: %v", nsName, err)
 	}
 
@@ -402,11 +413,11 @@ func (e *EnsureAddonDeploy) distributePatchCM() error {
 		Data: map[string]string{"patch-data": data},
 	}
 
-	if _, err := e.remoteClient.CoreV1().ConfigMaps(nsName).Create(ctx, remoteCM, metav1.CreateOptions{}); err != nil {
+	if _, err := clSet.CoreV1().ConfigMaps(nsName).Create(ctx, remoteCM, metav1.CreateOptions{}); err != nil {
 		if !apierrors.IsAlreadyExists(err) {
 			return errors.Errorf("create remote cm failed: %v", err)
 		}
-		if _, err := e.remoteClient.CoreV1().ConfigMaps(nsName).Update(ctx, remoteCM, metav1.UpdateOptions{}); err != nil {
+		if _, err := clSet.CoreV1().ConfigMaps(nsName).Update(ctx, remoteCM, metav1.UpdateOptions{}); err != nil {
 			return errors.Errorf("update remote cm failed: %v", err)
 		}
 	}
