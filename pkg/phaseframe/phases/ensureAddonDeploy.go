@@ -367,6 +367,13 @@ func (e *EnsureAddonDeploy) addControlPlaneLabels() error {
 	return nil
 }
 
+func (e *EnsureAddonDeploy) getClient() kubernetes.Interface {
+	if e.mockClient != nil {
+		return e.mockClient
+	}
+	return e.remoteClient
+}
+
 func (e *EnsureAddonDeploy) distributePatchCM() error {
 	ctx, c, bkeCluster, _, log := e.Ctx.Untie()
 	openFuyaoVersion := bkeCluster.Spec.ClusterConfig.Cluster.OpenFuyaoVersion
@@ -393,10 +400,7 @@ func (e *EnsureAddonDeploy) distributePatchCM() error {
 		return fmt.Errorf("patch info %s not found in patch config", openFuyaoVersion)
 	}
 
-	clSet := e.remoteClient
-	if clSet == nil {
-		clSet = e.mockClient
-	}
+	clSet := e.getClient()
 	// Ensure namespace exists
 	nsName := constant.OpenFuyaoSystemController
 	ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: nsName}}
