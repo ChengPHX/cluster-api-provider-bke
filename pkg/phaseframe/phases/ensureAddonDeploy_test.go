@@ -279,7 +279,9 @@ func newLocalAndPatchCMs(version string) (*corev1.ConfigMap, *corev1.ConfigMap) 
 
 func TestEnsureAddonDeployDistributePatchCMFailGetLocalCM(t *testing.T) {
 	InitinitPhaseContextFun()
-	require.NotNil(t, initClient, "init client should not be nil")
+	if initClient == nil {
+		t.Fatal("initClient is nil")
+	}
 	fakeClient := initClient.GetClient()
 	version := "v2.1.0"
 	patchCM := &corev1.ConfigMap{
@@ -312,7 +314,9 @@ func TestEnsureAddonDeployDistributePatchCMFailGetPatchCM(t *testing.T) {
 		},
 		Data: map[string]string{fmt.Sprintf("patch.%s", version): "some-data"},
 	}
-	require.NotNil(t, initClient, "init client should not be nil")
+	if initClient == nil {
+		t.Fatal("initClient is nil")
+	}
 	fakeClient := initClient.GetClient()
 	require.NoError(t, fakeClient.Create(context.Background(), localCM))
 
@@ -332,7 +336,9 @@ func TestEnsureAddonDeployDistributePatchCMSSuccessCreate(t *testing.T) {
 	InitinitPhaseContextFun()
 	version := "v2.1.0"
 	localCM, patchCM := newLocalAndPatchCMs(version)
-	require.NotNil(t, initClient, "init client should not be nil")
+	if initClient == nil {
+		t.Fatal("initClient is nil")
+	}
 	fakeClient := initClient.GetClient()
 	require.NoError(t, fakeClient.Create(context.Background(), localCM))
 	require.NoError(t, fakeClient.Create(context.Background(), patchCM))
