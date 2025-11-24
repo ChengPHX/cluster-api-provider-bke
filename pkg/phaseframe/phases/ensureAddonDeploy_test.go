@@ -262,7 +262,7 @@ func newLocalAndPatchCMs(version string) (*corev1.ConfigMap, *corev1.ConfigMap) 
 			Namespace: "cluster-system",
 		},
 		Data: map[string]string{
-			bkeCMKey: "any",
+			bkeCMKey: patchCMKey,
 		},
 	}
 
