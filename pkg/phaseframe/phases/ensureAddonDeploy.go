@@ -64,13 +64,6 @@ func NewEnsureAddonDeploy(ctx *phaseframe.PhaseContext) phaseframe.Phase {
 	return phase
 }
 
-// NewEnsureAddonDeployWithRemoteClient 允许注入 remoteClient，用于测试
-func NewEnsureAddonDeployWithRemoteClient(ctx *phaseframe.PhaseContext, mockClient *kubernetes.Clientset) *EnsureAddonDeploy {
-	base := phaseframe.NewBasePhase(ctx, EnsureAddonDeployName)
-	phase := &EnsureAddonDeploy{BasePhase: base, mockClient: mockClient}
-	return phase
-}
-
 func (e *EnsureAddonDeploy) Execute() (_ ctrl.Result, err error) {
 	targetClusterClient, err := kube.NewRemoteClientByBKECluster(e.Ctx.Context, e.Ctx.Client, e.Ctx.BKECluster)
 	if err != nil {

@@ -277,7 +277,54 @@ func newLocalAndPatchCMs(version string) (*corev1.ConfigMap, *corev1.ConfigMap) 
 	return localCM, patchCM
 }
 
-func TestEnsureAddonDeploy_distributePatchCM_Success_Create(t *testing.T) {
+func TestEnsureAddonDeployDistributePatchCMFailGetLocalCM(t *testing.T) {
+	InitinitPhaseContextFun()
+	fakeClient := initClient.GetClient()
+	version := "v2.1.0"
+	patchCM := &corev1.ConfigMap{
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace: "openfuyao-patch",
+			Name:      fmt.Sprintf("cm.%s", version),
+		},
+		Data: map[string]string{version: "new-patch-content"},
+	}
+	require.NoError(t, fakeClient.Create(context.Background(), patchCM))
+
+	pp := NewEnsureAddonDeploy(initPhaseContext).(*EnsureAddonDeploy)
+	fakeRemoteClient := fake.NewSimpleClientset()
+	pp.mockClient = fakeRemoteClient
+
+	err := pp.distributePatchCM()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "get cm failed")
+}
+
+func TestEnsureAddonDeployDistributePatchCM_Fail_GetPatchCM(t *testing.T) {
+	InitinitPhaseContextFun()
+
+	version := "v2.1.0"
+	localCM := &corev1.ConfigMap{
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace: "cluster-system",
+			Name:      "bke-config",
+		},
+		Data: map[string]string{fmt.Sprintf("patch.%s", version): "some-data"},
+	}
+
+	fakeClient := initClient.GetClient()
+	require.NoError(t, fakeClient.Create(context.Background(), localCM))
+
+	pp := NewEnsureAddonDeploy(initPhaseContext).(*EnsureAddonDeploy)
+
+	fakeRemoteClient := fake.NewSimpleClientset()
+	pp.mockClient = fakeRemoteClient
+
+	err := pp.distributePatchCM()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "get patch cm failed")
+}
+
+func TestEnsureAddonDeployDistributePatchCMSSuccessCreate(t *testing.T) {
 	InitinitPhaseContextFun()
 	version := "v2.1.0"
 	localCM, patchCM := newLocalAndPatchCMs(version)
@@ -293,7 +340,7 @@ func TestEnsureAddonDeploy_distributePatchCM_Success_Create(t *testing.T) {
 
 	err := pp.distributePatchCM()
 	require.NoError(t, err)
-	
+
 	remoteCM, err := fakeRemoteClient.CoreV1().ConfigMaps(constant.OpenFuyaoSystemController).Get(
 		context.Background(),
 		"patch-config",
