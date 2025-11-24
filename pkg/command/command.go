@@ -109,6 +109,8 @@ const (
 	PingCommandNamePrefix = "ping-"
 
 	CollectCertCommandNamePrefix = "collect-"
+
+	
 )
 
 // two label used to select the Command,when reconcile

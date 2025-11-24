@@ -189,9 +189,17 @@ const (
 	ComponentUpgradeFailed   = "ComponentUpgradeFailed"
 	ComponentUpgradeSuccess  = "ComponentUpgradeSuccess"
 
+	AgentUpgradingReason = "AgentUpgrading"
+	AgentUpgradeFailed   = "AgentUpgradeFailed"
+	AgentUpgradeSuccess  = "AgentUpgradeSuccess"
+
 	ClusterUnhealthyReason = "ClusterUnhealthy"
 	ClusterReadyReason     = "ClusterReady"
 	ClusterDeletingReason  = "ClusterDeleting"
+
+	ProviderSelfUpgradeReason  = "ProviderSelfUpgrading"
+	ProviderSelfUpgradeFailed  = "ProviderSelfUpgradeFailed"
+	ProviderSelfUpgradeSuccess = "ProviderSelfUpgradeSuccess"
 
 	ClusterManagingReason           = "ClusterManaging"
 	ClusterManageWarningReason      = "ClusterManageWarning"
