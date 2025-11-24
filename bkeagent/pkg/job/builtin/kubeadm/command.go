@@ -262,7 +262,8 @@ func (k *KubeadmPlugin) joinWorkerCertCommand() error {
 		fmt.Sprintf("certificatesDir=%s", k.boot.BkeConfig.Cluster.CertificatesDir),
 
 		"generate=false",
-		"generateKubeConfig=false",
+		"generateKubeConfig=true",
+		"localKubeConfigScope=kubelet,kube-proxy",
 		"loadCACert=true",
 		"caCertNames=ca,proxy",
 		"loadTargetClusterCert=false",

@@ -29,6 +29,14 @@ const (
 	Name = "Cert"
 	// CertChainFileName defines certificate ca and chain name
 	CertCAAndChainFileName = "ca-chain.crt"
+	// LocalCertDir is the directory where certificates are pushed by ensureBKEAgent
+	LocalCertDir = "/etc/openFuyao/certs"
+	// LocalTrustChainPath is the local path for trust-chain.crt
+	LocalTrustChainPath = LocalCertDir + "/trust-chain.crt"
+	// LocalGlobalCACertPath is the local path for global-ca.crt
+	LocalGlobalCACertPath = LocalCertDir + "/global-ca.crt"
+	// LocalGlobalCAKeyPath is the local path for global-ca.key
+	LocalGlobalCAKeyPath = LocalCertDir + "/global-ca.key"
 )
 
 type CertPlugin struct {
@@ -41,6 +49,14 @@ type CertPlugin struct {
 
 	altNames []string
 	pkiPath  string
+}
+
+// kubeConfigServerConfig contains the server configuration for kubeconfig generation
+type kubeConfigServerConfig struct {
+	isWorker   bool
+	serverPort int
+	nodeIP     string
+	user       string
 }
 
 func New(c client.Client, exec exec.Executor, cfg *bkev1beta1.BKEConfig) plugin.Plugin {
@@ -88,9 +104,9 @@ func (cp *CertPlugin) Param() map[string]plugin.PluginParam {
 		// todo support controller,scheduler
 		"localKubeConfigScope": {
 			Key:         "localKubeConfigScope",
-			Value:       "kubeconfig,controller-manager,scheduler",
+			Value:       "kubeconfig,controller-manager,scheduler,kubelet,kube-proxy",
 			Required:    false,
-			Default:     "kubeconfig,controller-manager,scheduler",
+			Default:     "kubeconfig,controller-manager,scheduler,kubelet,kube-proxy",
 			Description: "Specify the scope to generate kubeConfig",
 		},
 
@@ -191,7 +207,7 @@ func (cp *CertPlugin) Execute(commands []string) ([]string, error) {
 		return nil, err
 	}
 
-	if err := cp.handleIsManagerCluster(certParamMap); err != nil {
+	if err := cp.handleCertChainAndGlobalCert(certParamMap); err != nil {
 		return nil, err
 	}
 
@@ -285,28 +301,28 @@ func (cp *CertPlugin) handleLoadAdminKubeconfig(certParamMap map[string]string) 
 	return nil
 }
 
-// handleManagerCluster handles management cluster specific logic
-func (cp *CertPlugin) handleIsManagerCluster(certParamMap map[string]string) error {
+// handleCertChainAndGlobalCert handles management cluster specific logic
+func (cp *CertPlugin) handleCertChainAndGlobalCert(certParamMap map[string]string) error {
+	if cp.currentNode.IsWorker() {
+		return nil
+	}
 	if certParamMap["isManagerCluster"] != "true" {
-		globalCAAndCertChainSecret, err := cp.getGlobalCASecretFromParentCluster()
-		if err != nil {
-			return err
-		}
-		if globalCAAndCertChainSecret == nil {
-			log.Warnf("No data in global CA secret")
+		if err := cp.saveCertChainFromLocal(); err != nil {
+			log.Warnf("Failed to save cert chain from local: %v", err)
 			return nil
 		}
-		cp.saveCertChain(globalCAAndCertChainSecret)
 		return nil
 	}
 
-	log.Infof("detected management cluster, loading global CA from parent cluster")
-	if err := cp.loadGlobalCACert(); err != nil {
+	log.Infof("detected management cluster, loading global CA from local files")
+	if err := cp.loadGlobalCACertFromLocal(); err != nil {
 		// 这里不返回错误，如果用户不传入global-ca，走自签证书逻辑，则不需要这一步
-		log.Warnf("No global CA from parent cluster api: %v", err)
+		log.Warnf("No global CA from local files: %v", err)
 	}
-	if err := cp.loadConfigMapFromParentCluster(); err != nil {
-		log.Warnf("No user costom ConfigMap for signing certification： %v", err)
+
+	if err := cp.saveCertChainFromLocal(); err != nil {
+		log.Warnf("failed to save cert chain for manager cluster: %v", err)
+		// 如果用户不导入证书链，不影响自定义证书签发功能，不返回错误
 	}
 
 	return nil
@@ -368,41 +384,136 @@ func (cp *CertPlugin) handleGenerateKubeConfig(certParamMap map[string]string) e
 	}
 
 	log.Debug("generate kubeConfig")
-	serverPort := bkeinit.DefaultAPIBindPort
-	nodeIP := "127.0.0.1"
-	user := "root"
+
+	// Determine node type and get server configuration
+	config := cp.getKubeConfigServerConfig()
+	log.Debugf("apiserver port is %d, nodeIP is %s", config.serverPort, config.nodeIP)
+
+	// Determine scopes to generate
+	scopes := strings.Split(certParamMap["localKubeConfigScope"], ",")
+
+	// Generate kubeconfigs for each scope
+	if err := cp.generateKubeConfigsForScopes(scopes, config.serverPort, config.nodeIP, config.isWorker); err != nil {
+		return err
+	}
+
+	// Copy admin kubeconfig to user's home directory (only for master nodes)
+	if !config.isWorker && utils.ContainsString(scopes, "kubeconfig") {
+		cp.copyAdminKubeConfig(config.user)
+	}
+
+	return nil
+}
+
+// getKubeConfigServerConfig determines the server configuration based on node type
+func (cp *CertPlugin) getKubeConfigServerConfig() kubeConfigServerConfig {
+	config := kubeConfigServerConfig{
+		serverPort: bkeinit.DefaultAPIBindPort,
+		nodeIP:     "127.0.0.1",
+		user:       "root",
+		isWorker:   false,
+	}
+
+	if cp.currentNode == nil {
+		return config
+	}
+
+	if cp.currentNode.IsWorker() {
+		config.isWorker = true
+		log.Infof("current node is worker node, will only generate kubelet kubeconfig")
+		config.serverPort, config.nodeIP, _ = cp.getNodeServerConfig(true)
+
+	} else {
+		config.serverPort, config.nodeIP, config.user = cp.getNodeServerConfig(false)
+	}
+
+	return config
+}
+
+// IsHACluster checks if the cluster is a HA cluster by checking if there are multiple master nodes
+// This matches the logic in generator.go where HA cluster is determined by ControlPlaneEndpoint.Host
+// not being in the nodes list. In bkeagent, we use master node count as the indicator.
+func (cp *CertPlugin) IsHACluster() bool {
+	if cp.bkeConfig == nil {
+		return false
+	}
+
+	nodes := bkenode.Nodes(cp.bkeConfig.Nodes)
+
+	// If there are multiple master nodes, it's a HA cluster
+	return len(nodes.Master()) > 1
+}
+
+// getNodeServerConfig gets the server configuration for nodes
+// isWorker: true for worker nodes, false for master nodes
+// Returns serverPort, nodeIP, and user (user is only meaningful for master nodes)
+func (cp *CertPlugin) getNodeServerConfig(isWorker bool) (serverPort int, nodeIP string, user string) {
+	serverPort = bkeinit.DefaultAPIBindPort
+	nodeIP = "127.0.0.1"
+	user = "root"
+
+	if cp.bkeConfig == nil {
+		log.Warn("bkeConfig is nil, using default serverPort and nodeIP")
+		return serverPort, nodeIP, user
+	} else if cp.bkeConfig.Cluster.APIServer != nil && cp.bkeConfig.Cluster.APIServer.Port != 0 {
+		serverPort = int(cp.bkeConfig.Cluster.APIServer.Port)
+	}
+
+	if isWorker {
+
+		// Use IsHACluster to determine if this is a HA cluster
+		if cp.IsHACluster() {
+			// HA cluster: use HA domain (master.bocloud.com) and load balancer port
+			// This matches the logic in generator.go where HA cluster kubeconfig uses the load balancer domain
+			nodeIP = pkiutil.MasterHADomain
+			serverPort = bkeinit.DefaultLoadBalancerBindPort
+			log.Infof("HA cluster detected: using HA domain %s with port %d", nodeIP, serverPort)
+			return serverPort, nodeIP, user
+		}
+		nodes := bkenode.Nodes(cp.bkeConfig.Nodes)
+		masterNodes := nodes.Master()
+		// Single master cluster: use the master node IP
+		nodeIP = masterNodes[0].IP
+		log.Infof("single master cluster: using master node IP %s with port %d", nodeIP, serverPort)
+		return serverPort, nodeIP, user
+	}
+
+	// Master node configuration
+	// Check if currentNode is not nil before accessing
 	if cp.currentNode != nil {
-		if cp.currentNode.IsWorker() {
-			log.Warn("current node is not master node, skip generate kubeconfig(admin.conf)")
-		} else {
-			serverPort = int(cp.bkeConfig.Cluster.APIServer.Port)
-			if cp.currentNode.APIServer != nil && cp.currentNode.APIServer.Port != 0 {
-				serverPort = int(cp.currentNode.APIServer.Port)
-			}
+		if cp.currentNode.APIServer != nil && cp.currentNode.APIServer.Port != 0 {
+			serverPort = int(cp.currentNode.APIServer.Port)
+		}
+		if cp.currentNode.IP != "" {
 			nodeIP = cp.currentNode.IP
+		}
+		if cp.currentNode.Username != "" {
 			user = cp.currentNode.Username
 		}
 	}
-	log.Debugf("apiserver port is %d", serverPort)
 
-	scopes := strings.Split(certParamMap["localKubeConfigScope"], ",")
-	log.Infof("generate kubeconfig for %v", scopes)
-	if err := cp.loadKubeConfigFromClusterAPI(); err != nil {
-		log.Warnf("No kubeconfigs from cluster api, need generate locally, err: %v", err)
-	}
+	return serverPort, nodeIP, user
+}
 
+// generateKubeConfigsForScopes generates kubeconfigs for the given scopes
+func (cp *CertPlugin) generateKubeConfigsForScopes(scopes []string, serverPort int, nodeIP string, isWorker bool) error {
 	for _, scope := range scopes {
 		// 该方法创建的kubeconfig文件，只能用于当前节点，固定存储在/etc/kubernetes目录下
-		kubeConfigGenerater := pkiutil.NewKubeConfigGenerater(cp.pkiPath, cp.clusterName, scope, strconv.Itoa(serverPort), nodeIP)
+		// For worker node's kubelet kubeconfig, nodeIP is already set correctly:
+		// - HA cluster: nodeIP is MasterHADomain (master.bocloud.com)
+		// - Single master: nodeIP is the master node IP
+		kubeConfigGenerater := pkiutil.NewKubeConfigGenerater(pkiutil.KubeConfigOptions{
+			PkiPath:     cp.pkiPath,
+			ClusterName: cp.clusterName,
+			FileName:    scope,
+			ServerPort:  strconv.Itoa(serverPort),
+			HostIP:      nodeIP,
+			BKEConfig:   cp.bkeConfig,
+		})
 		if err := kubeConfigGenerater.Generate(); err != nil {
-			return errors.Errorf("failed to generate local kubeconfig, err: %v", err)
+			return errors.Errorf("failed to generate local kubeconfig for %s, err: %v", scope, err)
 		}
 	}
-	// cp /etc/kubernetes/admin.conf to /root/.kube/config
-	if utils.ContainsString(scopes, "kubeconfig") {
-		cp.copyAdminKubeConfig(user)
-	}
-
 	return nil
 }
 
@@ -562,16 +673,16 @@ func (cp *CertPlugin) copyAdminKubeConfig(user string) {
 	cmd := fmt.Sprintf("cp -f /etc/kubernetes/admin.conf %s/config", configDir)
 
 	if configDir == rootDir && !utils.Exists(configDir) {
-		err := os.MkdirAll(configDir, pkiutil.DirDefaultPermission)
+		err := os.MkdirAll(configDir, utils.RwxRxRx)
 		if err != nil {
 			log.Warnf("(ignore) failed to mkdir %s, err: %v", rootDir, err)
 		}
 	} else {
-		err := os.MkdirAll(configDir, pkiutil.DirDefaultPermission)
+		err := os.MkdirAll(configDir, utils.RwxRxRx)
 		if err != nil {
 			log.Warnf("(ignore) failed to mkdir %s, err: %v", configDir, err)
 		}
-		err = os.MkdirAll(rootDir, pkiutil.DirDefaultPermission)
+		err = os.MkdirAll(rootDir, utils.RwxRxRx)
 		if err != nil {
 			log.Warnf("(ignore) failed to mkdir %s, err: %v", rootDir, err)
 		}
@@ -586,24 +697,30 @@ func (cp *CertPlugin) copyAdminKubeConfig(user string) {
 	}
 }
 
-// loadGlobalCACert loads the global CA from the parent cluster and saves it to the local filesystem
-func (cp *CertPlugin) loadGlobalCACert() error {
-	globalCAAndCertChainSecret, err := cp.getGlobalCASecretFromParentCluster()
+// loadGlobalCACertFromLocal loads the global CA from local files and saves it to the local filesystem
+// It also saves the cert chain (ca-chain.crt) and global-ca.crt/global-ca.key
+func (cp *CertPlugin) loadGlobalCACertFromLocal() error {
+	// 从本地读取 global-ca.crt 和 global-ca.key
+	certBytes, err := os.ReadFile(LocalGlobalCACertPath)
 	if err != nil {
-		return err
-	}
-	if globalCAAndCertChainSecret == nil {
-		log.Warnf("No data in global CA secret")
-		return nil
+		if os.IsNotExist(err) {
+			log.Infof("global-ca.crt not found at %s, skipping global CA loading", LocalGlobalCACertPath)
+			return nil
+		}
+		return errors.Wrapf(err, "failed to read global-ca.crt from %s", LocalGlobalCACertPath)
 	}
 
-	certBytes, keyBytes, err := cp.validateGlobalCASecretData(globalCAAndCertChainSecret)
+	keyBytes, err := os.ReadFile(LocalGlobalCAKeyPath)
 	if err != nil {
-		log.Errorf("failed to validate global CA secret: %v", err)
-		return err
+		if os.IsNotExist(err) {
+			log.Infof("global-ca.key not found at %s, skipping global CA loading", LocalGlobalCAKeyPath)
+			return nil
+		}
+		return errors.Wrapf(err, "failed to read global-ca.key from %s", LocalGlobalCAKeyPath)
 	}
-	if certBytes == nil || keyBytes == nil {
-		log.Infof("No certBytes or keyBytes in global CA secret")
+
+	if len(certBytes) == 0 || len(keyBytes) == 0 {
+		log.Infof("global-ca.crt or global-ca.key is empty")
 		return nil
 	}
 
@@ -612,11 +729,11 @@ func (cp *CertPlugin) loadGlobalCACert() error {
 		return err
 	}
 
+	// 保存 global-ca.crt 和 global-ca.key 到 pki 目录
 	if err := cp.saveGlobalCACertAndKey(cert, key); err != nil {
 		return err
 	}
 
-	cp.saveCertChain(globalCAAndCertChainSecret)
 	return nil
 }
 
@@ -745,6 +862,67 @@ func (cp *CertPlugin) saveCertChain(secret *corev1.Secret) {
 	}
 }
 
+// saveCertChainFromLocal saves the certificate chain from local filesystem
+// It reads trust-chain.crt from local file and gets CA cert from cluster secret, then merges them
+// If trust-chain.crt doesn't exist, it returns without saving anything (ca.crt is only for serving chain.crt)
+// If CA cert cannot be obtained, it will only save chain (if available)
+func (cp *CertPlugin) saveCertChainFromLocal() error {
+	// 从本地读取 trust-chain.crt（如果存在）
+	chainBytes, err := os.ReadFile(LocalTrustChainPath)
+	if err != nil {
+		if os.IsNotExist(err) {
+			log.Infof("trust-chain.crt not found at %s, skipping cert chain generation (ca.crt is only for serving chain.crt)", LocalTrustChainPath)
+			// 如果没有 trust-chain，不需要保存 CA cert，因为 ca.crt 只是为了服务 chain.crt
+			return nil
+		}
+		return errors.Wrapf(err, "failed to read trust-chain.crt from %s", LocalTrustChainPath)
+	}
+
+	if len(chainBytes) == 0 {
+		log.Infof("trust-chain.crt at %s is empty, skipping cert chain generation (ca.crt is only for serving chain.crt)", LocalTrustChainPath)
+		// 如果 trust-chain 为空，不需要保存 CA cert
+		return nil
+	}
+
+	// 从 secret 获取 ca.crt
+	caCertBytes, err := cp.getCACertFromClusterSecret()
+	if err != nil {
+		log.Warnf("failed to get CA cert from cluster secret: %v, will only save chain", err)
+		// 如果无法获取 CA cert，只保存 chain
+		chainCerts, err := cp.parseChainCerts(chainBytes)
+		if err != nil {
+			return errors.Wrap(err, "failed to parse certificate chain")
+		}
+		chainPath := filepath.Join(cp.pkiPath, pkiutil.CertChainFileName)
+		return cp.writeCertChainToFile(chainPath, chainCerts)
+	}
+
+	chainCerts, err := cp.parseChainCerts(chainBytes)
+	if err != nil {
+		return errors.Wrap(err, "failed to parse certificate chain")
+	}
+
+	allCerts, err := cp.mergeCertChain(caCertBytes, chainBytes)
+	if err != nil {
+		return errors.Wrap(err, "failed to merge certificate chain")
+	}
+
+	chainPath := filepath.Join(cp.pkiPath, pkiutil.CertChainFileName)
+	caChainPath := filepath.Join(cp.pkiPath, CertCAAndChainFileName)
+
+	if err := cp.writeCertChainToFile(chainPath, chainCerts); err != nil {
+		// 证书链写入失败不影响后续ca-chain.crt写入并挂载apiserver
+		log.Warnf("failed to write chain only file: %v", err)
+	}
+
+	if err := cp.writeCertChainToFile(caChainPath, allCerts); err != nil {
+		return errors.Wrap(err, "failed to write CA and chain file")
+	}
+
+	log.Infof("successfully saved cert chain from local files")
+	return nil
+}
+
 // getCACertFromClusterSecret gets the CA certificate from the cluster CA secret
 func (cp *CertPlugin) getCACertFromClusterSecret() ([]byte, error) {
 	if cp.clusterName == "" || cp.namespace == "" {
@@ -801,13 +979,13 @@ func (cp *CertPlugin) mergeCertChain(caCertBytes, chainBytes []byte) ([]*x509.Ce
 // writeCertChainToFile writes the certificate chain to the specified file path
 func (cp *CertPlugin) writeCertChainToFile(filePath string, certs []*x509.Certificate) error {
 	if !utils.Exists(cp.pkiPath) {
-		if err := os.MkdirAll(cp.pkiPath, pkiutil.DirDefaultPermission); err != nil {
+		if err := os.MkdirAll(cp.pkiPath, utils.RwxRxRx); err != nil {
 			return errors.Wrapf(err, "failed to create directory %s", cp.pkiPath)
 		}
 	}
 
 	chainPEM := cp.encodeCertsToPEM(certs)
-	if err := os.WriteFile(filePath, chainPEM, pkiutil.FileDefaultPermission); err != nil {
+	if err := os.WriteFile(filePath, chainPEM, utils.RwRR); err != nil {
 		return errors.Wrapf(err, "failed to write certificate chain to %s", filePath)
 	}
 	log.Infof("saved certificate chain to %s", filePath)
@@ -847,7 +1025,7 @@ func (cp *CertPlugin) loadConfigMapFromParentCluster() error {
 		log.Infof("ConfigMap %s/%s has no data, nothing to write", pkiutil.CertConfigMapNamespace, pkiutil.CertConfigMapName)
 		return nil
 	}
-	if err := os.MkdirAll(pkiutil.CertConfigDir, pkiutil.DirDefaultPermission); err != nil {
+	if err := os.MkdirAll(pkiutil.CertConfigDir, utils.RwxRxRx); err != nil {
 		return errors.Wrapf(err, "mkdir %s", pkiutil.CertConfigDir)
 	}
 	written := 0
@@ -857,7 +1035,7 @@ func (cp *CertPlugin) loadConfigMapFromParentCluster() error {
 			continue
 		}
 		path := filepath.Join(pkiutil.CertConfigDir, name)
-		if err := os.WriteFile(path, []byte(content), pkiutil.FileDefaultPermission); err != nil {
+		if err := os.WriteFile(path, []byte(content), utils.RwRR); err != nil {
 			log.Warnf("write file %s failed: %v", path, err)
 			continue
 		}
