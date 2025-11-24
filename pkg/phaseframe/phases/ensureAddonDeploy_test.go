@@ -1,16 +1,15 @@
 /*
- *
- * Copyright (c) 2025 Bocloud Technologies Co., Ltd.
- * installer is licensed under Mulan PSL v2.
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * openFuyao is licensed under Mulan PSL v2.
  * You can use this software according to the terms and conditions of the Mulan PSL v2.
- * You may obtain n copy of Mulan PSL v2 at:
+ * You may obtain a copy of Mulan PSL v2 at:
  *          http://license.coscl.org.cn/MulanPSL2
  * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
  * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
  * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
  * See the Mulan PSL v2 for more details.
- *
  */
+
 package phases
 
 import (
@@ -25,12 +24,6 @@ import (
 	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/command"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/phaseframe"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	v12 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -39,6 +32,13 @@ import (
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/record"
 	v1beta12 "sigs.k8s.io/cluster-api/api/v1beta1"
+
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/command"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/phaseframe"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
 )
 
 var initCxt = context.Background()
@@ -279,6 +279,7 @@ func newLocalAndPatchCMs(version string) (*corev1.ConfigMap, *corev1.ConfigMap) 
 
 func TestEnsureAddonDeployDistributePatchCMFailGetLocalCM(t *testing.T) {
 	InitinitPhaseContextFun()
+	require.NotNil(t, initClient, "init client should not be nil")
 	fakeClient := initClient.GetClient()
 	version := "v2.1.0"
 	patchCM := &corev1.ConfigMap{
@@ -290,7 +291,9 @@ func TestEnsureAddonDeployDistributePatchCMFailGetLocalCM(t *testing.T) {
 	}
 	require.NoError(t, fakeClient.Create(context.Background(), patchCM))
 
-	pp := NewEnsureAddonDeploy(initPhaseContext).(*EnsureAddonDeploy)
+	ppAny := NewEnsureAddonDeploy(initPhaseContext)
+	pp, ok := ppAny.(*EnsureAddonDeploy)
+	require.True(t, ok, "NewEnsureAddonDeploy should return *EnsureAddonDeploy")
 	fakeRemoteClient := fake.NewSimpleClientset()
 	pp.mockClient = fakeRemoteClient
 
@@ -299,9 +302,8 @@ func TestEnsureAddonDeployDistributePatchCMFailGetLocalCM(t *testing.T) {
 	assert.Contains(t, err.Error(), "get cm failed")
 }
 
-func TestEnsureAddonDeployDistributePatchCM_Fail_GetPatchCM(t *testing.T) {
+func TestEnsureAddonDeployDistributePatchCMFailGetPatchCM(t *testing.T) {
 	InitinitPhaseContextFun()
-
 	version := "v2.1.0"
 	localCM := &corev1.ConfigMap{
 		ObjectMeta: metav1.ObjectMeta{
@@ -310,11 +312,13 @@ func TestEnsureAddonDeployDistributePatchCM_Fail_GetPatchCM(t *testing.T) {
 		},
 		Data: map[string]string{fmt.Sprintf("patch.%s", version): "some-data"},
 	}
-
+	require.NotNil(t, initClient, "init client should not be nil")
 	fakeClient := initClient.GetClient()
 	require.NoError(t, fakeClient.Create(context.Background(), localCM))
 
-	pp := NewEnsureAddonDeploy(initPhaseContext).(*EnsureAddonDeploy)
+	ppAny := NewEnsureAddonDeploy(initPhaseContext)
+	pp, ok := ppAny.(*EnsureAddonDeploy)
+	require.True(t, ok, "NewEnsureAddonDeploy should return *EnsureAddonDeploy")
 
 	fakeRemoteClient := fake.NewSimpleClientset()
 	pp.mockClient = fakeRemoteClient
@@ -328,12 +332,14 @@ func TestEnsureAddonDeployDistributePatchCMSSuccessCreate(t *testing.T) {
 	InitinitPhaseContextFun()
 	version := "v2.1.0"
 	localCM, patchCM := newLocalAndPatchCMs(version)
-
+	require.NotNil(t, initClient, "init client should not be nil")
 	fakeClient := initClient.GetClient()
 	require.NoError(t, fakeClient.Create(context.Background(), localCM))
 	require.NoError(t, fakeClient.Create(context.Background(), patchCM))
 
-	pp := NewEnsureAddonDeploy(initPhaseContext).(*EnsureAddonDeploy)
+	ppAny := NewEnsureAddonDeploy(initPhaseContext)
+	pp, ok := ppAny.(*EnsureAddonDeploy)
+	require.True(t, ok, "NewEnsureAddonDeploy should return *EnsureAddonDeploy")
 
 	fakeRemoteClient := fake.NewSimpleClientset()
 	pp.mockClient = fakeRemoteClient
