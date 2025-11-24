@@ -33,11 +33,8 @@ var (
 
 	// PostDeployPhases post deploy phases
 	PostDeployPhases = []func(ctx *phaseframe.PhaseContext) phaseframe.Phase{
-<<<<<<< Updated upstream
 		NewEnsureProviderSelfUpgrade,
-=======
 		NewEnsureAgentUpgrade,
->>>>>>> Stashed changes
 		NewEnsureContainerdUpgrade,
 		NewEnsureWorkerUpgrade,
 		NewEnsureMasterUpgrade,
@@ -110,7 +107,6 @@ var (
 )
 
 var PhaseNameCNMap = map[confv1beta1.BKEClusterPhase]string{
-<<<<<<< Updated upstream
 	EnsureFinalizerName:           "部署任务创建",
 	EnsurePausedName:              "集群管理暂停",
 	EnsureDeleteOrResetName:       "集群删除",
@@ -127,6 +123,7 @@ var PhaseNameCNMap = map[confv1beta1.BKEClusterPhase]string{
 	EnsureAgentSwitchName:         "Agent监听切换",
 	EnsureAddonDeployName:         "集群组件部署",
 	EnsureProviderSelfUpgradeName: "provider自升级",
+	EnsureAgentUpgradeName:        "Agent升级",
 	EnsureContainerdUpgradeName:   "Containerd升级",
 	EnsureWorkerUpgradeName:       "Worker升级",
 	EnsureMasterUpgradeName:       "Master升级",
@@ -134,31 +131,6 @@ var PhaseNameCNMap = map[confv1beta1.BKEClusterPhase]string{
 	EnsureWorkerDeleteName:        "Worker删除",
 	EnsureMasterDeleteName:        "Master删除",
 	EnsureClusterName:             "集群健康检查",
-=======
-	EnsureFinalizerName:         "部署任务创建",
-	EnsurePausedName:            "集群管理暂停",
-	EnsureDeleteOrResetName:     "集群删除",
-	EnsureClusterManageName:     "纳管现有集群",
-	EnsureDryRunName:            "DryRun部署",
-	EnsureBKEAgentName:          "推送Agent",
-	EnsureNodesEnvName:          "节点环境准备",
-	EnsureClusterAPIObjName:     "ClusterAPI对接",
-	EnsureCertsName:             "集群证书创建",
-	EnsureLoadBalanceName:       "集群入口配置",
-	EnsureMasterInitName:        "Master初始化",
-	EnsureMasterJoinName:        "Master加入",
-	EnsureWorkerJoinName:        "Worker加入",
-	EnsureAgentSwitchName:       "Agent监听切换",
-	EnsureAddonDeployName:       "集群组件部署",
-	EnsureContainerdUpgradeName: "Containerd升级",
-	EnsureWorkerUpgradeName:     "Worker升级",
-	EnsureMasterUpgradeName:     "Master升级",
-	EnsureComponentUpgradeName:  "openFuyao核心组件升级",
-	EnsureWorkerDeleteName:      "Worker删除",
-	EnsureMasterDeleteName:      "Master删除",
-	EnsureClusterName:           "集群健康检查",
-	EnsureAgentUpgradeName:      "Agent自升级",
->>>>>>> Stashed changes
 }
 
 func ConvertPhaseNameToCN(phase string) string {

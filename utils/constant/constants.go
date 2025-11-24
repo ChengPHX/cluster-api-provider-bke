@@ -197,10 +197,6 @@ const (
 	ClusterReadyReason     = "ClusterReady"
 	ClusterDeletingReason  = "ClusterDeleting"
 
-	ProviderSelfUpgradeReason  = "ProviderSelfUpgrading"
-	ProviderSelfUpgradeFailed  = "ProviderSelfUpgradeFailed"
-	ProviderSelfUpgradeSuccess = "ProviderSelfUpgradeSuccess"
-
 	ClusterManagingReason           = "ClusterManaging"
 	ClusterManageWarningReason      = "ClusterManageWarning"
 	CollectClusterInfoFailedReason  = "CollectClusterInfoFailed"
