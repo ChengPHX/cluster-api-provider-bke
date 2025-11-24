@@ -29,6 +29,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	v12 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/record"
 	v1beta12 "sigs.k8s.io/cluster-api/api/v1beta1"
@@ -292,19 +293,21 @@ func TestEnsureAddonDeploy_distributePatchCM_Success_Create(t *testing.T) {
 	version := "v2.1.0"
 	localCM, patchCM := newLocalAndPatchCMs(version)
 
-	// 添加依赖 CM
 	fakeClient := initClient.GetClient()
 	require.NoError(t, fakeClient.Create(context.Background(), localCM))
 	require.NoError(t, fakeClient.Create(context.Background(), patchCM))
 
-	// 执行
 	pp := NewEnsureAddonDeploy(initPhaseContext).(*EnsureAddonDeploy)
+
+	remoteClient, err := kubernetes.NewForConfig(initPhaseContext.RestConfig)
+	require.NoError(t, err)
+	pp.remoteClient = remoteClient
+
 	require.NotNil(t, pp.remoteClient)
 
-	err := pp.distributePatchCM()
+	err = pp.distributePatchCM()
 	require.NoError(t, err)
 
-	// 验证 remote CM 被创建
 	remoteCM := &corev1.ConfigMap{}
 	err = fakeClient.Get(context.Background(), client.ObjectKey{
 		Namespace: constant.OpenFuyaoSystemController,
