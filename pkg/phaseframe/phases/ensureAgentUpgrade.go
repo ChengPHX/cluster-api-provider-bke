@@ -19,15 +19,6 @@ import (
 	"time"
 
 	"github.com/coreos/go-semver/semver"
-	corev1 "k8s.io/api/core/v1"
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/labels"
-	"k8s.io/apimachinery/pkg/util/wait"
-	"k8s.io/client-go/kubernetes"
-	ctrl "sigs.k8s.io/controller-runtime"
-	"sigs.k8s.io/controller-runtime/pkg/client"
-
 	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
@@ -37,15 +28,23 @@ import (
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/phaseframe"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
+	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/labels"
+	"k8s.io/apimachinery/pkg/util/wait"
+	"k8s.io/client-go/kubernetes"
+	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 const (
-	//EnsureAgentUpgradeName 升级名称
+	// EnsureAgentUpgradeName 升级名称
 	EnsureAgentUpgradeName        confv1beta1.BKEClusterPhase = "EnsureAgentUpgrade"
 	bkeagentDeployerName                                      = "bkeagent-deployer"
 	bkeagentDeployerNamespace                                 = "cluster-system"
 	bkeagentDeployerContainerName                             = "deployer"
-	//DaemonsetReadyTimeout 等待Daemonset就绪时间
+	// DaemonsetReadyTimeout 等待Daemonset就绪时间
 	DaemonsetReadyTimeout = 5 * time.Minute
 )
 
@@ -62,6 +61,7 @@ func NewEnsureAgentUpgrade(ctx *phaseframe.PhaseContext) phaseframe.Phase {
 	return &EnsureAgentUpgrade{BasePhase: base}
 }
 
+// NeedExecute 判断是否需要执行
 func (e *EnsureAgentUpgrade) NeedExecute(old *bkev1beta1.BKECluster, new *bkev1beta1.BKECluster) bool {
 	if !e.BasePhase.DefaultNeedExecute(old, new) {
 		return false
@@ -73,7 +73,7 @@ func (e *EnsureAgentUpgrade) NeedExecute(old *bkev1beta1.BKECluster, new *bkev1b
 		return false
 	}
 
-	// 2. 从 spec 中解析出 bkeagent-deployer 的目标版本（不访问远程！）
+	// 2. 从 spec 中解析出 bkeagent-deployer 的目标版本（不访问远程）
 	targetVersion, err := e.getTargetBKEAgentDeployerVersionFromSpec(new)
 	if err != nil {
 		// 无法解析目标版本，保守起见不执行（避免误升级）
@@ -96,23 +96,31 @@ func (e *EnsureAgentUpgrade) NeedExecute(old *bkev1beta1.BKECluster, new *bkev1b
 
 func (e *EnsureAgentUpgrade) getTargetBKEAgentDeployerVersionFromSpec(
 	bkeCluster *bkev1beta1.BKECluster) (string, error) {
-	// 复用已有的逻辑，但只解析版本，不获取远程 client
 	patchCfg, err := e.getPatchConfig(bkeCluster)
 	if err != nil {
 		return "", err
 	}
 
-	// 找到 bkeagent-deployer 镜像，提取 tag 作为版本
+	version, found := findBKEAgentDeployerVersion(patchCfg, e.isAgentDeployerImage)
+	if !found {
+		return "", fmt.Errorf("bkeagent-deployer version not found in patch config")
+	}
+	return version, nil
+}
+
+func findBKEAgentDeployerVersion(
+	patchCfg *phaseutil.PatchConfig,
+	isAgentDeployer func(image phaseutil.Image) bool) (string, bool) {
 	for _, repo := range patchCfg.Repos {
 		for _, subImage := range repo.SubImages {
 			for _, image := range subImage.Images {
-				if e.isAgentDeployerImage(image) && len(image.Tag) > 0 {
-					return image.Tag[0], nil
+				if isAgentDeployer(image) && len(image.Tag) > 0 {
+					return image.Tag[0], true
 				}
 			}
 		}
 	}
-	return "", fmt.Errorf("bkeagent-deployer version not found in patch config")
+	return "", false
 }
 
 func (e *EnsureAgentUpgrade) getCurrentBKEAgentDeployerVersionFromStatus(bkeCluster *bkev1beta1.BKECluster) string {
@@ -146,7 +154,7 @@ type DaemonsetTarget struct {
 	Container string
 }
 
-// GetDeploymentImage 读取指定 Deployment 容器的当前镜像
+// GetDaemonsetImage 读取指定 Daemonset 容器的当前镜像
 func GetDaemonsetImage(ctx context.Context, clientSet *kubernetes.Clientset, target DaemonsetTarget) (string, error) {
 	daemon, err := clientSet.AppsV1().DaemonSets(target.Namespace).Get(ctx, target.Name, metav1.GetOptions{})
 	if err != nil {
@@ -553,32 +561,19 @@ func (e *EnsureAgentUpgrade) updateBKEAgentDeployerAddonStatus(bkeCluster *bkev1
 // sendBKEAgentCommand 下发bkeagent指令到节点
 func (e *EnsureAgentUpgrade) sendBKEAgentCommand() error {
 	ctx, c, bkeCluster, scheme, log := e.Ctx.Untie()
-
-	// 获取需要执行命令的节点（所有已推送agent的节点）
 	nodes := phaseutil.GetAgentPushedNodes(bkeCluster)
 	if nodes.Length() == 0 {
 		log.Warn("BKEAgentUpgrade", "no nodes with agent pushed, skip sending command")
 		return nil
 	}
-
-	// 获取超时时间
 	timeOut, err := phaseutil.GetBootTimeOut(bkeCluster)
 	if err != nil {
 		log.Warn("BKEAgentUpgrade", "Get boot timeout failed. err: %v", err)
 		timeOut = command.DefaultWaitTimeout
 	}
-
-	// 创建rolloutBKEAgent命令
-	// 注意：这里需要根据实际的bkeagent指令需求来配置CommandSpec
-	// 当前示例是执行systemctl reload bkeagent，您可以根据实际需求修改命令
-	// 例如：
-	// - 如果使用BuiltIn类型：Command: []string{"bkeagent-upgrade"}
-	// - 如果使用Shell类型：Command: []string{"systemctl", "restart", "bkeagent"}
-	// - 如果使用Kubernetes类型：Command: []string{"configmap:ns/name:rx:shell"}
 	commandSpec := command.GenerateDefaultCommandSpec()
 	commandSpec.Commands = []agentv1beta1.ExecCommand{
-		{
-			ID: "rolloutBKEAgent",
+		{ID: "rolloutBKEAgent",
 			Command: []string{
 				"SelfUpdate",
 			},
@@ -586,7 +581,6 @@ func (e *EnsureAgentUpgrade) sendBKEAgentCommand() error {
 			BackoffIgnore: false,
 		},
 	}
-
 	customCommand := command.Custom{
 		BaseCommand: command.BaseCommand{
 			Ctx:             ctx,
@@ -604,15 +598,10 @@ func (e *EnsureAgentUpgrade) sendBKEAgentCommand() error {
 		CommandSpec:  commandSpec,
 		CommandLabel: command.BKEClusterLabel,
 	}
-
-	// 创建命令
 	if err := customCommand.New(); err != nil {
 		return fmt.Errorf("failed to create bkeagent command: %v", err)
 	}
-
 	log.Info("BKEAgentUpgrade", "waiting for bkeagent command to complete on %d nodes", nodes.Length())
-
-	// 等待命令执行完成
 	err, successNodes, failedNodes := customCommand.Wait()
 	if err != nil {
 		errInfo := fmt.Sprintf("bkeagent command execution failed: %d/%d nodes succeeded",
@@ -620,13 +609,11 @@ func (e *EnsureAgentUpgrade) sendBKEAgentCommand() error {
 		log.Error("BKEAgentUpgradeFailed", errInfo)
 		return fmt.Errorf("%s: %v", errInfo, err)
 	}
-
 	if len(failedNodes) > 0 {
 		errInfo := fmt.Sprintf("bkeagent command failed on %d nodes: %v", len(failedNodes), failedNodes)
 		log.Error("BKEAgentUpgradeFailed", errInfo)
 		return fmt.Errorf(errInfo)
 	}
-
 	log.Info("BKEAgentUpgrade", "bkeagent command executed successfully on all %d nodes", len(successNodes))
 	return nil
 }
