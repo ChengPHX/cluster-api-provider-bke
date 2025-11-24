@@ -371,6 +371,7 @@ func (e *EnsureAddonDeploy) distributePatchCM() error {
 		log.Error(constant.InternalErrorReason, "failed to get local cluster bke-config cm, err: %v", err)
 		return fmt.Errorf("get cm failed: %w", err)
 	}
+	log.Error(constant.InternalErrorReason, "failed to get local cluster bke-config cm, data: %v", localCM.Data)
 	if _, ok := localCM.Data[bkeCMKey]; !ok {
 		return fmt.Errorf("patch info %s not found in local config", bkeCMKey)
 	}
