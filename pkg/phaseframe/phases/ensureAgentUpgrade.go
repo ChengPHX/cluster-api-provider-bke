@@ -19,6 +19,15 @@ import (
 	"time"
 
 	"github.com/coreos/go-semver/semver"
+	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/labels"
+	"k8s.io/apimachinery/pkg/util/wait"
+	"k8s.io/client-go/kubernetes"
+	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+
 	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
@@ -28,14 +37,6 @@ import (
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/phaseframe"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
-	corev1 "k8s.io/api/core/v1"
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/labels"
-	"k8s.io/apimachinery/pkg/util/wait"
-	"k8s.io/client-go/kubernetes"
-	ctrl "sigs.k8s.io/controller-runtime"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 const (
@@ -96,28 +97,29 @@ func (e *EnsureAgentUpgrade) NeedExecute(old *bkev1beta1.BKECluster, new *bkev1b
 
 func (e *EnsureAgentUpgrade) getTargetBKEAgentDeployerVersionFromSpec(
 	bkeCluster *bkev1beta1.BKECluster) (string, error) {
+	// 复用已有的逻辑，但只解析版本，不获取远程 client
 	patchCfg, err := e.getPatchConfig(bkeCluster)
 	if err != nil {
 		return "", err
 	}
 
-	version, found := findBKEAgentDeployerVersion(patchCfg, e.isAgentDeployerImage)
-	if !found {
-		return "", fmt.Errorf("bkeagent-deployer version not found in patch config")
-	}
-	return version, nil
-}
-
-func findBKEAgentDeployerVersion(
-	patchCfg *phaseutil.PatchConfig,
-	isAgentDeployer func(image phaseutil.Image) bool) (string, bool) {
+	// 找到 bkeagent-deployer 镜像，提取 tag 作为版本
 	for _, repo := range patchCfg.Repos {
 		for _, subImage := range repo.SubImages {
-			for _, image := range subImage.Images {
-				if isAgentDeployer(image) && len(image.Tag) > 0 {
-					return image.Tag[0], true
-				}
+			if version, found := e.findBKEAgentDeployerVersionInSubImage(subImage); found {
+				return version, nil
 			}
+		}
+	}
+	return "", fmt.Errorf("bkeagent-deployer version not found in patch config")
+}
+
+// findBKEAgentDeployerVersionInSubImage 在 SubImage 中查找 bkeagent-deployer 镜像的 tag
+func (e *EnsureAgentUpgrade) findBKEAgentDeployerVersionInSubImage(
+	subImage phaseutil.SubImage) (string, bool) {
+	for _, image := range subImage.Images {
+		if e.isAgentDeployerImage(image) && len(image.Tag) > 0 {
+			return image.Tag[0], true
 		}
 	}
 	return "", false
@@ -574,29 +576,20 @@ func (e *EnsureAgentUpgrade) sendBKEAgentCommand() error {
 	commandSpec := command.GenerateDefaultCommandSpec()
 	commandSpec.Commands = []agentv1beta1.ExecCommand{
 		{ID: "rolloutBKEAgent",
-			Command: []string{
-				"SelfUpdate",
-			},
+			Command:       []string{"SelfUpdate"},
 			Type:          agentv1beta1.CommandBuiltIn,
 			BackoffIgnore: false,
 		},
 	}
 	customCommand := command.Custom{
 		BaseCommand: command.BaseCommand{
-			Ctx:             ctx,
-			NameSpace:       bkeCluster.Namespace,
-			Client:          c,
-			Scheme:          scheme,
-			OwnerObj:        bkeCluster,
-			ClusterName:     bkeCluster.Name,
-			Unique:          true,
-			RemoveAfterWait: true,
-			WaitTimeout:     timeOut,
+			Ctx: ctx, NameSpace: bkeCluster.Namespace,
+			Client: c, Scheme: scheme,
+			OwnerObj: bkeCluster, ClusterName: bkeCluster.Name,
+			Unique: true, RemoveAfterWait: true, WaitTimeout: timeOut,
 		},
-		Nodes:        nodes,
-		CommandName:  "bkeagent-deployer-upgrade",
-		CommandSpec:  commandSpec,
-		CommandLabel: command.BKEClusterLabel,
+		Nodes: nodes, CommandName: "bkeagent-deployer-upgrade",
+		CommandSpec: commandSpec, CommandLabel: command.BKEClusterLabel,
 	}
 	if err := customCommand.New(); err != nil {
 		return fmt.Errorf("failed to create bkeagent command: %v", err)
