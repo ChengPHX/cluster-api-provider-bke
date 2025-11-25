@@ -98,7 +98,7 @@ func (e *EnsureAgentUpgrade) NeedExecute(old *bkev1beta1.BKECluster, new *bkev1b
 func (e *EnsureAgentUpgrade) getTargetBKEAgentDeployerVersionFromSpec(
 	bkeCluster *bkev1beta1.BKECluster) (string, error) {
 	// 复用已有的逻辑，但只解析版本，不获取远程 client
-	patchCfg, err := e.getPatchConfig(bkeCluster)
+	patchCfg, err := e.GetPatchConfig(bkeCluster)
 	if err != nil {
 		return "", err
 	}
@@ -174,12 +174,12 @@ func GetDaemonsetImage(ctx context.Context, clientSet *kubernetes.Clientset, tar
 func (e *EnsureAgentUpgrade) getAgentDeployerTargetImage(bkeCluster *bkev1beta1.BKECluster) (string, error) {
 	_, _, _, _, log := e.Ctx.Untie()
 
-	patchCfg, err := e.getPatchConfig(bkeCluster)
+	patchCfg, err := e.GetPatchConfig(bkeCluster)
 	if err != nil {
 		return "", err
 	}
 
-	fullImage, err := e.findAgentDeployerImageInPatchConfig(patchCfg)
+	fullImage, err := e.FindAgentDeployerImageInPatchConfig(patchCfg)
 	if err != nil {
 		return "", err
 	}
@@ -188,8 +188,8 @@ func (e *EnsureAgentUpgrade) getAgentDeployerTargetImage(bkeCluster *bkev1beta1.
 	return fullImage, nil
 }
 
-// findProviderImageInPatchConfig 从 PatchConfig 中查找 bkeagent-deployer 镜像
-func (e *EnsureAgentUpgrade) findAgentDeployerImageInPatchConfig(patchCfg *phaseutil.PatchConfig) (string, error) {
+// FindProviderImageInPatchConfig 从 PatchConfig 中查找 bkeagent-deployer 镜像
+func (e *EnsureAgentUpgrade) FindAgentDeployerImageInPatchConfig(patchCfg *phaseutil.PatchConfig) (string, error) {
 	for _, repo := range patchCfg.Repos {
 		for _, subImage := range repo.SubImages {
 			if image, found := e.findAgentDeployerImageInSubImage(subImage); found {
@@ -234,8 +234,8 @@ func (e *EnsureAgentUpgrade) isAgentDeployerImage(image phaseutil.Image) bool {
 	return false
 }
 
-// getPatchConfig 获取 patch 配置
-func (e *EnsureAgentUpgrade) getPatchConfig(bkeCluster *bkev1beta1.BKECluster) (*phaseutil.PatchConfig, error) {
+// GetPatchConfig 获取 patch 配置
+func (e *EnsureAgentUpgrade) GetPatchConfig(bkeCluster *bkev1beta1.BKECluster) (*phaseutil.PatchConfig, error) {
 	ctx, c, _, _, log := e.Ctx.Untie()
 	openFuyaoVersion := bkeCluster.Spec.ClusterConfig.Cluster.OpenFuyaoVersion
 	log.Info(constant.AgentUpgradingReason, "openFuyaoVersion: %v", openFuyaoVersion)
@@ -490,14 +490,14 @@ func (e *EnsureAgentUpgrade) upgradeBKEAgentDeployer() (ctrl.Result, error) {
 	if err != nil || targetImage == "" {
 		errMsg := fmt.Sprintf("无法解析目标镜像: %v", err)
 		log.Error(constant.AgentUpgradeFailed, errMsg)
-		return ctrl.Result{}, fmt.Errorf(errMsg)
+		return ctrl.Result{}, fmt.Errorf("无法解析目标镜像: %v", err)
 	}
 
 	log.Info(constant.AgentUpgradingReason, "开始 patch daemonset 镜像, target: %s", targetImage)
 	if err := PatchDaemonsetImage(ctx, e.remoteClient, target, targetImage); err != nil {
 		errMsg := fmt.Sprintf("patch daemonset 失败: %v", err)
 		log.Error(constant.AgentUpgradeFailed, errMsg)
-		return ctrl.Result{}, fmt.Errorf(errMsg)
+		return ctrl.Result{}, fmt.Errorf("patch daemonset 失败: %v", err)
 	}
 
 	log.Info(constant.AgentUpgradingReason, "等待新版本 Pod 就绪...")
@@ -513,7 +513,7 @@ func (e *EnsureAgentUpgrade) upgradeBKEAgentDeployer() (ctrl.Result, error) {
 
 		errMsg := fmt.Sprintf("等待 Daemonset 就绪失败: %v", err)
 		log.Error(constant.AgentUpgradeFailed, errMsg)
-		return ctrl.Result{}, fmt.Errorf(errMsg)
+		return ctrl.Result{}, fmt.Errorf("等待 Daemonset 就绪失败: %v", err)
 	}
 
 	log.Info("BKEAgentUpgrade", "bkeagent-deployer DaemonSet image updated successfully")
@@ -605,7 +605,7 @@ func (e *EnsureAgentUpgrade) sendBKEAgentCommand() error {
 	if len(failedNodes) > 0 {
 		errInfo := fmt.Sprintf("bkeagent command failed on %d nodes: %v", len(failedNodes), failedNodes)
 		log.Error("BKEAgentUpgradeFailed", errInfo)
-		return fmt.Errorf(errInfo)
+		return fmt.Errorf("bkeagent command failed on %d nodes: %v", len(failedNodes), failedNodes)
 	}
 	log.Info("BKEAgentUpgrade", "bkeagent command executed successfully on all %d nodes", len(successNodes))
 	return nil
