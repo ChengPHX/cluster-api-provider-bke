@@ -189,6 +189,10 @@ const (
 	ComponentUpgradeFailed   = "ComponentUpgradeFailed"
 	ComponentUpgradeSuccess  = "ComponentUpgradeSuccess"
 
+	AgentUpgradingReason = "AgentUpgrading"
+	AgentUpgradeFailed   = "AgentUpgradeFailed"
+	AgentUpgradeSuccess  = "AgentUpgradeSuccess"
+
 	ClusterUnhealthyReason = "ClusterUnhealthy"
 	ClusterReadyReason     = "ClusterReady"
 	ClusterDeletingReason  = "ClusterDeleting"
