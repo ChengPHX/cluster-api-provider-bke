@@ -227,6 +227,13 @@ func (k *BKEKubernetesCertGenerator) getExtraAltNames() []string {
 	if k.bkeCluster.Spec.ControlPlaneEndpoint.IsValid() {
 		extraAltNames = append(extraAltNames, k.bkeCluster.Spec.ControlPlaneEndpoint.Host)
 	}
+
+	// Add external load balancer IP if available
+	if k.bkeCluster.Spec.ClusterConfig != nil {
+		if loadBalanceIP := utils.GetExtraLoadBalanceIP(k.bkeCluster.Spec.ClusterConfig.CustomExtra); loadBalanceIP != "" {
+			extraAltNames = append(extraAltNames, loadBalanceIP)
+		}
+	}
 	return extraAltNames
 }
 
