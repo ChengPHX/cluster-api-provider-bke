@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/rand"
+	"net"
 	"reflect"
 	"strings"
 	"sync"
@@ -258,4 +259,20 @@ func TimeFormat(t time.Time) string {
 func Random(min, max int) int {
 	rand.Seed(time.Now().UnixNano())
 	return rand.Intn(max-min) + min
+}
+
+// GetExtraLoadBalanceIP retrieves the external load balancer IP from CustomExtra configuration.
+// Returns the IP address string if found and valid, otherwise returns an empty string.
+func GetExtraLoadBalanceIP(customExtra map[string]string) string {
+	if customExtra == nil {
+		return ""
+	}
+
+	if v, ok := customExtra["extraLoadBalanceIP"]; ok && v != "" {
+		// Validate that it's a valid IP address
+		if ip := net.ParseIP(v); ip != nil {
+			return v
+		}
+	}
+	return ""
 }
