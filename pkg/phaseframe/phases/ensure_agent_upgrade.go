@@ -184,7 +184,7 @@ func (e *EnsureAgentUpgrade) getAgentDeployerTargetImage(bkeCluster *bkev1beta1.
 		return "", err
 	}
 
-	log.Info(constant.AgentUpgradingReason, "找到 bkeagent-deployer目标镜像: %s", fullImage)
+	log.Info(constant.AgentUpgradingReason, "cannot find bkeagent-deployer image: %s", fullImage)
 	return fullImage, nil
 }
 
@@ -197,7 +197,7 @@ func (e *EnsureAgentUpgrade) FindAgentDeployerImageInPatchConfig(patchCfg *phase
 			}
 		}
 	}
-	return "", fmt.Errorf("未在 patch 配置中找到 bkeagent-deployer 镜像")
+	return "", fmt.Errorf("cannot find bkeagent-deployer image in patch file")
 }
 
 // findAgentDeployerImageInSubImage 在 SubImage 中查找 bkeagent-deployer 镜像
@@ -251,7 +251,7 @@ func (e *EnsureAgentUpgrade) GetPatchConfig(bkeCluster *bkev1beta1.BKECluster) (
 
 	// 检查 patch.<version> key 是否存在
 	if _, ok := localConfigMap.Data[bkeCmKey]; !ok {
-		log.Info(constant.AgentUpgradingReason, "patch 配置 %s 不存在（可能是基础版本），跳过", bkeCmKey)
+		log.Info(constant.AgentUpgradingReason, "patch configuration  %s do not exist，skip", bkeCmKey)
 		return nil, fmt.Errorf("patch info %s not found (non-patch version)", bkeCmKey)
 	}
 
@@ -299,28 +299,30 @@ func (e *EnsureAgentUpgrade) isBKEAgentDeployerNeedUpgrade(old *bkev1beta1.BKECl
 	target := getBKEAgentDeployerTarget()
 	currentImage, err := GetDaemonsetImage(ctx, e.remoteClient, target)
 	if err != nil {
-		log.Error(constant.AgentUpgradeFailed, "读取当前daemonset镜像失败， err: %v", err)
+		log.Error(constant.AgentUpgradeFailed, "read now daemonset image failed， err: %v", err)
 	}
 
 	targetImage, err := e.getAgentDeployerTargetImage(new)
 
 	if err != nil {
-		log.Info(constant.AgentUpgradingReason, "无法解析 bkeagent-deployer 目标镜像，跳过自升级, err: %v", err)
+		log.Info(constant.AgentUpgradingReason, "cannot find bkeagent-deployer image，skip update, err: %v", err)
 		return false
 	}
 
 	if targetImage == "" {
-		log.Info(constant.AgentUpgradingReason, "目标镜像为空，跳过自升级")
+		log.Info(constant.AgentUpgradingReason, "target image is null，skip update")
 		return false
 	}
 
 	e.targetImage = targetImage
 	if currentImage == targetImage {
-		log.Info(constant.AgentUpgradingReason, "当前镜像已是目标镜像，跳过自升级, image: %s", currentImage)
+		log.Info(constant.AgentUpgradingReason, "this image is already target image，skip update, "+
+			"image: %s", currentImage)
 		return false
 	}
 
-	log.Info(constant.AgentUpgradingReason, "检测到镜像不一致，需要自升级, current: %s, target: %s", currentImage, targetImage)
+	log.Info(constant.AgentUpgradingReason, "detect image is not same, need update, "+
+		"current: %s, target: %s", currentImage, targetImage)
 	return true
 }
 
@@ -493,20 +495,20 @@ func (e *EnsureAgentUpgrade) upgradeBKEAgentDeployer() (ctrl.Result, error) {
 		return ctrl.Result{}, fmt.Errorf("无法解析目标镜像: %v", err)
 	}
 
-	log.Info(constant.AgentUpgradingReason, "开始 patch daemonset 镜像, target: %s", targetImage)
+	log.Info(constant.AgentUpgradingReason, "start patch daemonset image, target: %s", targetImage)
 	if err := PatchDaemonsetImage(ctx, e.remoteClient, target, targetImage); err != nil {
 		errMsg := fmt.Sprintf("patch daemonset 失败: %v", err)
 		log.Error(constant.AgentUpgradeFailed, errMsg)
 		return ctrl.Result{}, fmt.Errorf("patch daemonset 失败: %v", err)
 	}
 
-	log.Info(constant.AgentUpgradingReason, "等待新版本 Pod 就绪...")
+	log.Info(constant.AgentUpgradingReason, "waiting  Pod ready...")
 	if err := WaitDaemonsetReady(ctx, e.remoteClient, target, targetImage, DaemonsetReadyTimeout); err != nil {
 		// 检查是否为 context canceled 且镜像已更新
 		if strings.Contains(err.Error(), "context canceled") {
 			currentImage, getErr := GetDaemonsetImage(context.Background(), e.remoteClient, target)
 			if getErr == nil && currentImage == targetImage {
-				log.Info(constant.AgentUpgradeSuccess, "检测到 context canceled 但镜像已更新，判定为自升级成功")
+				log.Info(constant.AgentUpgradeSuccess, "detect image change，update ok")
 				return ctrl.Result{Requeue: true}, nil
 			}
 		}
