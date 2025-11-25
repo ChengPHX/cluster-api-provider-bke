@@ -39,6 +39,8 @@ require (
 	sigs.k8s.io/controller-runtime v0.19.0
 )
 
+replace gopkg.openfuyao.cn/bkeagent => C:/Users/bob/ICBC/new1124/bkeagent
+
 replace (
 	// 更新 docker distribution
 	github.com/docker/distribution => github.com/docker/distribution v2.8.2+incompatible
