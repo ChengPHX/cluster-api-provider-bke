@@ -386,6 +386,84 @@ func (webhook *BKECluster) validateVersionUpdate(newBKECluster, oldBKECluster *b
 	return nil
 }
 
+// validateEtcdVersionUpdate validate the etcd version update
+func (webhook *BKECluster) validateEtcdVersionUpdate(newBKECluster, oldBKECluster *bkev1beta1.BKECluster) error {
+	if oldBKECluster.Spec.ClusterConfig.Cluster.EtcdVersion == "" {
+		return nil
+	}
+	versionPath := field.NewPath("spec", "clusterConfig", "cluster", "etcdVersion")
+
+	fromVersion, err := version.ParseMajorMinorPatch(oldBKECluster.Spec.ClusterConfig.Cluster.EtcdVersion)
+	if err != nil {
+		return field.InternalError(versionPath, errors.Errorf("parse etcd version %q failed, err: %v", oldBKECluster.Spec.ClusterConfig.Cluster.EtcdVersion, err))
+	}
+	toVersion, err := version.ParseMajorMinorPatch(newBKECluster.Spec.ClusterConfig.Cluster.EtcdVersion)
+	if err != nil {
+		return field.InternalError(versionPath, errors.Errorf("parse etcd version %q failed, err: %v", newBKECluster.Spec.ClusterConfig.Cluster.EtcdVersion, err))
+	}
+
+	// return early if etcd version not change
+	if version.Compare(toVersion, fromVersion) == 0 {
+		return nil
+	}
+
+	// compare version is upgrade
+	if version.Compare(toVersion, fromVersion) < 0 {
+		return field.Invalid(versionPath, newBKECluster.Spec.ClusterConfig.Cluster.EtcdVersion, fmt.Sprintf("new etcd version %q is lower than old etcd version %q, that is not notAllowed", newBKECluster.Spec.ClusterConfig.Cluster.EtcdVersion, oldBKECluster.Spec.ClusterConfig.Cluster.EtcdVersion))
+	}
+
+	// it's upgrade now
+
+	// return early if BKECluster is 'other' type
+	if clusterutil.IsOtherCluster(newBKECluster) || clusterutil.IsOtherCluster(oldBKECluster) {
+		return field.InternalError(versionPath, errors.Errorf("BKECluster %s is 'other' type cluster, not support upgrade etcd version", newBKECluster.Name))
+	}
+
+	// not allow upgrade if newBKECluster not healthy
+	if newBKECluster.Status.ClusterHealthState != bkev1beta1.Healthy {
+		return apierrors.NewForbidden(
+			bkev1beta1.GroupVersion.WithResource("bkeclusters").GroupResource(),
+			newBKECluster.Name,
+			errors.Errorf("BKECluster %s is not newBKECluster a ready state and cannot be upgraded", newBKECluster.Name),
+		)
+	}
+
+	// not allow update any nodes any field
+	nodesT, nodeFlag := bkenode.CompareBKEConfigNode(oldBKECluster.Spec.ClusterConfig.Nodes, newBKECluster.Spec.ClusterConfig.Nodes)
+	if nodeFlag {
+		for _, nodeT := range nodesT {
+			log.Debugf("node %s change, %v", phaseutil.NodeInfo(*nodeT.Node), nodeT.Operate)
+		}
+
+		return apierrors.NewForbidden(
+			bkev1beta1.GroupVersion.WithResource("bkeclusters").GroupResource(),
+			newBKECluster.Name,
+			errors.Errorf("The cluster version cannot be changed at the same time as the nodes filed change"),
+		)
+	}
+
+	errs := []error{}
+	// 排除所有具有失败状态的节点判断agent是否alive
+	for _, nodeState := range newBKECluster.Status.NodesStatus {
+		nodeIP := nodeState.Node.IP
+		if newBKECluster.GetNodeStateFlag(nodeIP, bkev1beta1.NodeFailedFlag) {
+			continue
+		}
+		if !newBKECluster.GetNodeStateFlag(nodeIP, bkev1beta1.NodeAgentReadyFlag) {
+			errs = append(errs, fmt.Errorf("node %s BKEAent is not alive, cannot be upgraded", nodeIP))
+		}
+	}
+	if len(errs) > 0 {
+		return apierrors.NewForbidden(
+			bkev1beta1.GroupVersion.WithResource("bkeclusters").GroupResource(),
+			newBKECluster.Name,
+			kerrors.NewAggregate(errs),
+		)
+	}
+
+	return nil
+}
+
 // validateDryRun check status is not allowed to update
 func (webhook *BKECluster) validateDryRun(newBKECluster, oldBKECluster *bkev1beta1.BKECluster) error {
 	dryRunFlag := newBKECluster.Spec.DryRun || oldBKECluster.Spec.DryRun
@@ -405,6 +483,10 @@ func (webhook *BKECluster) validateStandBKECluster(newBKECluster, oldBKECluster 
 	}
 
 	if err := webhook.validateVersionUpdate(newBKECluster, oldBKECluster); err != nil {
+		return err
+	}
+
+	if err := webhook.validateEtcdVersionUpdate(newBKECluster, oldBKECluster); err != nil {
 		return err
 	}
 

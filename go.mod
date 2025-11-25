@@ -23,8 +23,8 @@ require (
 	gomodules.xyz/jsonpatch/v2 v2.4.0
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1
 	gopkg.in/yaml.v3 v3.0.1
-	gopkg.openfuyao.cn/bkeagent v0.0.9
-	gopkg.openfuyao.cn/bkecommon v0.0.19
+	gopkg.openfuyao.cn/bkeagent v0.0.3
+	gopkg.openfuyao.cn/bkecommon v0.0.14
 	gotest.tools/v3 v3.4.0
 	helm.sh/helm/v3 v3.19.0
 	k8s.io/api v0.34.0
@@ -37,6 +37,10 @@ require (
 	sigs.k8s.io/cluster-api v1.5.0
 	sigs.k8s.io/controller-runtime v0.19.0
 )
+
+replace gopkg.openfuyao.cn/bkecommon => gitcode.com/youou1/bkecommon v0.0.0-20251125020423-b8ea039f16e4
+
+replace gopkg.openfuyao.cn/bkeagent => gitcode.com/youou1/bkeagent v0.0.0-20251125021624-82f813d074ff
 
 replace (
 	// 更新 docker distribution
