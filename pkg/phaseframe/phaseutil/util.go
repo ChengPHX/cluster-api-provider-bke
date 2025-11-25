@@ -593,3 +593,46 @@ func GetRemoteNodeByBKENode(ctx context.Context, clientSet *kubernetes.Clientset
 func GetClientURLByIP(ip string) string {
 	return fmt.Sprintf("https://%s:2379", ip)
 }
+
+// ----------etcd--------------------
+// GetNeedUpgradeEtcds returns etcds that need to be upgraded.
+func GetNeedUpgradeEtcds(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes) {
+	newConfig := bkeCluster.Spec.ClusterConfig
+
+	oldVersion, err := NormalizeVersion(bkeCluster.Status.EtcdVersion)
+	if err != nil {
+		return nil
+	}
+	oldv, err := version.ParseMajorMinorPatch(oldVersion)
+	if err != nil {
+		return nil
+	}
+
+	newVersion, err := NormalizeVersion(newConfig.Cluster.EtcdVersion)
+	if err != nil {
+		return nil
+	}
+	newv, err := version.ParseMajorMinorPatch(newVersion)
+	if err != nil {
+		return nil
+	}
+
+	// step 2 compare cluster version upgrade
+	switch version.Compare(newv, oldv) {
+	case -1:
+		// do nothing
+	case 0:
+		// do nothing
+	case 1:
+		statusNodes := GetBKENodesFromNodesStatus(bkeCluster.Status.NodesStatus)
+		for _, node := range statusNodes {
+			if bkeCluster.GetNodeStateFlag(node.IP, bkev1beta1.NodeFailedFlag) {
+				continue
+			}
+			nodes = append(nodes, node)
+		}
+
+		return nodes
+	}
+	return nil
+}
