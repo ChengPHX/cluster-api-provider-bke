@@ -38,6 +38,9 @@ const (
 
 	// TLSCrtDataName is the key used to store a TLS certificate in the secret's data field.
 	TLSCrtDataName = "tls.crt"
+
+	// ChainDataName is the key used to store a chain certificate in the secret's data field.
+	ChainDataName = "trust-chain.crt"
 )
 
 type BKEKubernetesCertGenerator struct {
@@ -178,7 +181,6 @@ func (k *BKEKubernetesCertGenerator) prepareBkeCerts(isVerify bool) error {
 			k.bkeCerts = pkiutil.GetDefaultCertList()
 		}
 	}
-	k.prepareBKEKubeConfigs()
 	// Append the BKE admin kubeconfig certificate if needed.
 	if k.needCreateKubeConfig {
 		k.bkeCerts = append(k.bkeCerts, pkiutil.BKEAdminKubeConfig())
@@ -218,17 +220,6 @@ func (k *BKEKubernetesCertGenerator) prepareBkeCerts(isVerify bool) error {
 		}
 	}
 	return nil
-}
-
-func (k *BKEKubernetesCertGenerator) prepareBKEKubeConfigs() {
-	bkeKubeConfigs := pkiutil.GetKubeConfigs()
-	for i, kubeConfig := range bkeKubeConfigs {
-		if kubeConfig.Name == "kubeconfig" {
-			bkeKubeConfigs[i].Name = "admin"
-		}
-		bkeKubeConfigs[i].CAName = "ca"
-	}
-	k.bkeCerts = append(k.bkeCerts, bkeKubeConfigs...)
 }
 
 func (k *BKEKubernetesCertGenerator) getExtraAltNames() []string {
@@ -271,57 +262,37 @@ func (k *BKEKubernetesCertGenerator) fillInCertificateContent(crtBytes, keyBytes
 
 func (k *BKEKubernetesCertGenerator) lookup(cert *pkiutil.BKECert) (bool, error) {
 	secretName := NewCertSecretName(k.certClusterName, cert.Name)
-	k.log.Infof("LOOKUP: checking secret %s/%s for cert %s", k.certNamespace, secretName, cert.Name)
-
 	// 对于kubeconfig，添加重试机制来处理HA字段的竞态条件
 	maxRetries := 3
 	retryDelay := 2 * time.Second
 
 	for attempt := 1; attempt <= maxRetries; attempt++ {
-		k.log.Infof("LOOKUP: %d attempt to find secret %s/%s for cert %s", attempt, k.certNamespace, secretName, cert.Name)
 		secret := &corev1.Secret{}
 		err := k.client.Get(k.ctx, types.NamespacedName{Namespace: k.certNamespace, Name: secretName}, secret)
 		if err != nil {
 			if apierrors.IsNotFound(err) {
-				k.log.Infof("LOOKUP: secret %s/%s not found for cert %s", k.certNamespace, secretName, cert.Name)
 				return false, nil
 			}
-			k.log.Errorf("LOOKUP: failed to get secret %s/%s for cert %s: %v", k.certNamespace, secretName, cert.Name, err)
 			return false, err
 		}
-
-		k.log.Infof("LOOKUP: found secret %s/%s for cert %s", k.certNamespace, secretName, cert.Name)
-
 		// 检查是否是 kubeconfig 证书
 		if cert.Name == KubeConfigCertName {
-			k.log.Infof("LOOKUP: checking kubeconfig secret %s/%s", k.certNamespace, secretName)
-			k.log.Infof("LOOKUP: IsHACluster = %v", IsHACluster(k.bkeCluster))
-
 			// 检查是否有 value 字段
 			if secret.Data["value"] == nil {
-				k.log.Errorf("LOOKUP: kubeconfig secret %s/%s missing 'value' field", k.certNamespace, secretName)
 				return false, nil
 			}
-			k.log.Infof("LOOKUP: kubeconfig secret %s/%s has 'value' field", k.certNamespace, secretName)
-
 			// 如果是 HA 集群，检查 ha 字段
 			if IsHACluster(k.bkeCluster) {
 				if secret.Data["ha"] == nil {
 					if attempt < maxRetries-1 {
-						k.log.Warnf("LOOKUP: HA cluster kubeconfig secret %s/%s missing 'ha' field, retrying in %v (attempt %d/%d)",
-							k.certNamespace, secretName, retryDelay, attempt+1, maxRetries)
 						time.Sleep(retryDelay)
 						continue
 					}
-					k.log.Errorf("LOOKUP: HA cluster kubeconfig secret %s/%s missing 'ha' field after %d attempts",
-						k.certNamespace, secretName, maxRetries)
 					return false, nil
 				}
-				k.log.Infof("LOOKUP: HA cluster kubeconfig secret %s/%s has 'ha' field", k.certNamespace, secretName)
 			}
 		}
 
-		k.log.Infof("LOOKUP: secret %s/%s is valid for cert %s", k.certNamespace, secretName, cert.Name)
 		return true, nil
 	}
 
@@ -766,7 +737,17 @@ func (k *BKEKubernetesCertGenerator) loadLocalGlobalCA() (map[string][]byte, err
 		k.log.Errorf("invalid local CA key: path=%s, error=%v", GlobalCAKeyPath, err)
 		return nil, errors.Errorf("invalid local CA key: %v", err)
 	}
-	return map[string][]byte{TLSCrtDataName: crtBytes, TLSKeyDataName: keyBytes}, nil
+	chainBytes, err := os.ReadFile(CertChainPath)
+	if err != nil {
+		k.log.Warnf("global CA cert file read error: path=%s, error=%v", CertChainPath, err)
+	}
+	if len(chainBytes) == 0 {
+		k.log.Warnf("global CA cert file is empty: path=%s", CertChainPath)
+	}
+	if _, err := pkiutil.ParseCertsPEM(chainBytes); err != nil {
+		k.log.Errorf("invalid local chain certification: path=%s, error=%v", CertChainPath, err)
+	}
+	return map[string][]byte{TLSCrtDataName: crtBytes, TLSKeyDataName: keyBytes, ChainDataName: chainBytes}, nil
 }
 
 func (k *BKEKubernetesCertGenerator) createGlobalCASecret(data map[string][]byte) error {

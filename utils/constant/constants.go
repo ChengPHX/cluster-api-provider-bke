@@ -209,6 +209,10 @@ const (
 	CommandExecFailedReason    = "CommandExecFailed"
 	CommandExecSuccessReason   = "CommandExecSuccess"
 
+	ProviderSelfUpgradeReason  = "ProviderSelfUpgrading"
+	ProviderSelfUpgradeFailed  = "ProviderSelfUpgradeFailed"
+	ProviderSelfUpgradeSuccess = "ProviderSelfUpgradeSuccess"
+
 	DrainNodeReason = "DrainNode"
 
 	InternalErrorReason = "InternalError"

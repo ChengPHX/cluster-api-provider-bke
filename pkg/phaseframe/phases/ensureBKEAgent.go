@@ -15,6 +15,7 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/certs"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/mergecluster"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/phaseframe"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
@@ -29,9 +30,11 @@ import (
 const (
 	EnsureBKEAgentName confv1beta1.BKEClusterPhase = "EnsureBKEAgent"
 	// deployCertDir 是远端 registry 的证书目录
-	deployCertDir = "/etc/openFuyao"
-	// deployCACrt 是 本地 CA 证书文件全路径
-	deployCACrt = deployCertDir + "/ca.crt"
+	deployCertDir = "/etc/openFuyao/certs"
+	// deployCACrt is the certification chain path for saving
+	deployCACrt = deployCertDir + "/trust-chain.crt"
+	// certConfigDir  is the certification config path for saving
+	certConfigDir = deployCertDir + "/cert_config"
 )
 
 type EnsureBKEAgent struct {
@@ -198,6 +201,99 @@ func (e *EnsureBKEAgent) pushAgent() error {
 	return nil
 }
 
+// prepareFileUploadList prepare for the certifications and configs for uploading
+func (e *EnsureBKEAgent) prepareFileUploadList(servicePath string) []bkessh.File {
+	fileUpList := []bkessh.File{
+		{Src: servicePath, Dst: "/etc/systemd/system"},
+	}
+	// add certification chain to upload file list
+	fileUpList = e.addFilesToUploadList(fileUpList, []string{deployCACrt}, deployCertDir)
+
+	// add global certification and key to upload file list
+	fileUpList = e.addGlobalCAFilesIfNeeded(fileUpList)
+
+	// add certification configs to upload file list
+	fileUpList = e.addCSRFilesToUploadList(fileUpList)
+
+	return fileUpList
+}
+
+// addGlobalCAFilesIfNeeded  adds global certification and key to upload file list if global certification and key exist
+func (e *EnsureBKEAgent) addGlobalCAFilesIfNeeded(fileUpList []bkessh.File) []bkessh.File {
+	_, _, bkeCluster, _, _ := e.Ctx.Untie()
+
+	if bkeCluster == nil || bkeCluster.Spec.ClusterConfig.Addons == nil || len(bkeCluster.Spec.ClusterConfig.Addons) == 0 {
+		return fileUpList
+	}
+
+	hasClusterAPI := false
+	for _, addon := range bkeCluster.Spec.ClusterConfig.Addons {
+		if addon.Name == "cluster-api" {
+			hasClusterAPI = true
+			break
+		}
+	}
+
+	if !hasClusterAPI {
+		return fileUpList
+	}
+
+	globalCAFiles := []string{
+		certs.GlobalCACertPath,
+		certs.GlobalCAKeyPath,
+	}
+	return e.addFilesToUploadList(fileUpList, globalCAFiles, deployCertDir)
+}
+
+// addFilesToUploadList add file generic function
+func (e *EnsureBKEAgent) addFilesToUploadList(fileUpList []bkessh.File, filePaths []string, dstDir string) []bkessh.File {
+	for _, filePath := range filePaths {
+		if _, err := os.Stat(filePath); err == nil {
+
+			fileUpList = append(fileUpList, bkessh.File{
+				Src: filePath,
+				Dst: dstDir,
+			})
+			log.Infof("file %s exists，upload to %s", filePath, dstDir)
+		} else if os.IsNotExist(err) {
+			log.Infof("file %s not exists，not upload ", filePath)
+		} else {
+			log.Warnf("check %s err：%v，not upload ", filePath, err)
+		}
+	}
+	return fileUpList
+}
+
+// addCSRFilesToUploadList check certification configs and add to upload file list
+func (e *EnsureBKEAgent) addCSRFilesToUploadList(fileUpList []bkessh.File) []bkessh.File {
+	csrFiles := []string{
+		certs.ConfigKeyClusterCAPolicy,
+		certs.ConfigKeyClusterCACSR,
+		certs.ConfigKeySignPolicy,
+		certs.ConfigKeyAPIServerCSR,
+		certs.ConfigKeyAPIServerEtcdClientCSR,
+		certs.ConfigKeyFrontProxyClientCSR,
+		certs.ConfigKeyAPIServerKubeletClientCSR,
+		certs.ConfigKeyFrontProxyCACSR,
+		certs.ConfigKeyEtcdCACSR,
+		certs.ConfigKeyEtcdServerCSR,
+		certs.ConfigKeyEtcdHealthcheckClientCSR,
+		certs.ConfigKeyEtcdPeerCSR,
+		certs.ConfigKeyAdminKubeConfigCSR,
+		certs.ConfigKeyKubeletKubeConfigCSR,
+		certs.ConfigKeyControllerManagerCSR,
+		certs.ConfigKeySchedulerCSR,
+		certs.ConfigKeyKubeProxyCSR,
+	}
+
+	csrFilePaths := make([]string, 0, len(csrFiles))
+	for _, csrFile := range csrFiles {
+		csrFilePaths = append(csrFilePaths, filepath.Join(certConfigDir, csrFile))
+	}
+
+	return e.addFilesToUploadList(fileUpList, csrFilePaths, certConfigDir)
+}
+
 func (e *EnsureBKEAgent) sshPushAgent(ctx context.Context, hosts bkessh.Hosts, localKubeConfig []byte, servicePath string) (map[string]error, error) {
 
 	pushAgentErrs := map[string]error{}
@@ -210,7 +306,7 @@ func (e *EnsureBKEAgent) sshPushAgent(ctx context.Context, hosts bkessh.Hosts, l
 	for hostIP, err := range regisErrs {
 		pushAgentErrs[hostIP] = err
 	}
-	if len(multiCli.AvailableHosts()) == 0 {
+	if !e.checkAvailableHosts(multiCli, pushAgentErrs) {
 		return pushAgentErrs, errors.New("No available hosts to push")
 	}
 
@@ -221,11 +317,41 @@ func (e *EnsureBKEAgent) sshPushAgent(ctx context.Context, hosts bkessh.Hosts, l
 		pushAgentErrs[nodeIP] = err
 	}
 
-	if len(multiCli.AvailableHosts()) == 0 {
+	if !e.checkAvailableHosts(multiCli, pushAgentErrs) {
 		return pushAgentErrs, errors.New("No available hosts to push")
 	}
 
-	//前置命令 使用sudo修改文件夹权限
+	if err := e.executePreCommand(multiCli, pushAgentErrs); err != nil {
+		return pushAgentErrs, err
+	}
+
+	if err := e.executeStartCommand(multiCli, localKubeConfig, servicePath, pushAgentErrs); err != nil {
+		return pushAgentErrs, err
+	}
+
+	postCommand := bkessh.Command{
+		Cmds: bkessh.Commands{
+			"chmod 755 /usr/local/bin/",
+			"chmod 755 /etc/systemd/system/",
+		},
+	}
+
+	stdErrs, _ := multiCli.Run(postCommand)
+	for nodeIP, serrs := range stdErrs.Out() {
+		e.Ctx.Log.Warn("PostCommandFailed", "node %s, err: %v", nodeIP, serrs.String())
+		pushAgentErrs[nodeIP] = errors.Errorf("Failed to push BKEAgent to node %s, PostCommandFailed err: %s", nodeIP, serrs.String())
+	}
+
+	return pushAgentErrs, nil
+}
+
+// checkAvailableHosts check if avauliable hosts exist
+func (e *EnsureBKEAgent) checkAvailableHosts(multiCli *bkessh.MultiCli, pushAgentErrs map[string]error) bool {
+	return len(multiCli.AvailableHosts()) > 0
+}
+
+// executePreCommand executes prerequisite commands: Modify folder permissions, stop old services, and clean up related files.
+func (e *EnsureBKEAgent) executePreCommand(multiCli *bkessh.MultiCli, pushAgentErrs map[string]error) error {
 	preCommand := bkessh.Command{
 		Cmds: bkessh.Commands{
 			"chmod 777 /usr/local/bin/",
@@ -243,35 +369,22 @@ func (e *EnsureBKEAgent) sshPushAgent(ctx context.Context, hosts bkessh.Hosts, l
 	stdErrs, _ := multiCli.Run(preCommand)
 	for nodeIP, serrs := range stdErrs.Out() {
 		e.Ctx.Log.Warn("PreCommandFailed", "node %s, err: %v", nodeIP, serrs.String())
-		pushAgentErrs[nodeIP] = errors.Errorf("Failed to push BKEAgent to node %s, PreCommandFailed err: %s", nodeIP, serrs.String())
+		if pushAgentErrs != nil {
+			pushAgentErrs[nodeIP] = errors.Errorf("Failed to push BKEAgent to node %s, PreCommandFailed err: %s", nodeIP, serrs.String())
+		}
 		multiCli.RemoveHost(nodeIP)
 	}
 
-	if len(multiCli.AvailableHosts()) == 0 {
-		return pushAgentErrs, errors.New("No available hosts to push")
+	if !e.checkAvailableHosts(multiCli, pushAgentErrs) {
+		return errors.New("No available hosts to push")
 	}
+	return nil
+}
 
-	// 1. 初始化文件上传列表，先添加必须的服务文件
-	fileUpList := []bkessh.File{
-		{Src: servicePath, Dst: "/etc/systemd/system"}, // 服务文件（假设必存在）
-	}
-
-	// 2. 检查证书文件（deployCACrt）是否存在
-	// 使用os.Stat检查文件是否存在
-	if _, err := os.Stat(deployCACrt); err == nil {
-		// 文件存在：添加到上传列表
-		fileUpList = append(fileUpList, bkessh.File{
-			Src: deployCACrt,
-			Dst: deployCertDir,
-		})
-		log.Infof("证书文件 %s 存在，将上传到 %s", deployCACrt, deployCertDir)
-	} else if os.IsNotExist(err) {
-		// 文件不存在：跳过，不添加
-		log.Infof("证书文件 %s 不存在，不进行上传", deployCACrt)
-	} else {
-		// 其他错误（如权限问题）：记录警告，不添加
-		log.Warnf("检查证书文件 %s 时出错：%v，不进行上传", deployCACrt, err)
-	}
+// executeStartCommand executes the startup command: upload files, configure bkeagent, and start the service.
+func (e *EnsureBKEAgent) executeStartCommand(multiCli *bkessh.MultiCli, localKubeConfig []byte, servicePath string, pushAgentErrs map[string]error) error {
+	// 准备文件上传列表
+	fileUpList := e.prepareFileUploadList(servicePath)
 
 	// push and start bkeagent
 	startCommand := bkessh.Command{
@@ -292,14 +405,14 @@ func (e *EnsureBKEAgent) sshPushAgent(ctx context.Context, hosts bkessh.Hosts, l
 	}
 
 	multiCli.RegisterHostsCustomCmdFunc(phaseutil.HostCustomCmdFunc)
+	defer multiCli.RemoveHostsCustomCmdFunc()
 
-	stdErrs, _ = multiCli.Run(startCommand)
+	stdErrs, _ := multiCli.Run(startCommand)
 	// ignore systemctl enable stderr
 	for nodeIP, serrs := range stdErrs.Out() {
 		e.Ctx.Log.Warn("StartBKEAgentFailed", "node %s, err: %v", nodeIP, serrs.String())
-		//pushAgentErrs[nodeIP] = errors.Errorf("Failed to push BKEAgent to node %s, StartBKEAgentFailed err: %s", nodeIP, serrs.String())
 
-		tmpErrs := []string{}
+		var tmpErrs []string
 		for _, err := range serrs {
 			if strings.Contains(err.Out, "Created symlink") || strings.Contains(err.Out, "Failed to execute operation: File exists") {
 				continue
@@ -310,33 +423,17 @@ func (e *EnsureBKEAgent) sshPushAgent(ctx context.Context, hosts bkessh.Hosts, l
 			delete(pushAgentErrs, nodeIP)
 			continue
 		}
-
-		pushAgentErrs[nodeIP] = errors.New(strings.Join(tmpErrs, ";"))
+		if pushAgentErrs != nil {
+			pushAgentErrs[nodeIP] = errors.New(strings.Join(tmpErrs, ";"))
+		}
 		multiCli.RemoveHost(nodeIP)
 	}
 
-	if len(multiCli.AvailableHosts()) == 0 {
-		return pushAgentErrs, errors.New("No available hosts to push")
+	if !e.checkAvailableHosts(multiCli, pushAgentErrs) {
+		return errors.New("No available hosts to push")
 	}
 
-	// 清除额外的命令
-	multiCli.RemoveHostsCustomCmdFunc()
-
-	//后置命令 使用sudo恢复文件夹权限
-	postCommand := bkessh.Command{
-		Cmds: bkessh.Commands{
-			"chmod 755 /usr/local/bin/",
-			"chmod 755 /etc/systemd/system/",
-		},
-	}
-
-	stdErrs, _ = multiCli.Run(postCommand)
-	for nodeIP, serrs := range stdErrs.Out() {
-		e.Ctx.Log.Warn("PostCommandFailed", "node %s, err: %v", nodeIP, serrs.String())
-		pushAgentErrs[nodeIP] = errors.Errorf("Failed to push BKEAgent to node %s, PostCommandFailed err: %s", nodeIP, serrs.String())
-	}
-
-	return pushAgentErrs, nil
+	return nil
 }
 
 func (e *EnsureBKEAgent) pingAgent() error {
