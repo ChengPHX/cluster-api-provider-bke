@@ -116,9 +116,24 @@ func (e *EnsureLoadBalance) ConfiguringLoadBalancer() error {
 
 // configureExternalLoadBalancer configures an external load balancer for the control plane endpoint.
 func (e *EnsureLoadBalance) configureExternalLoadBalancer(nodes bkenode.Nodes) error {
-	ctx, c, bkeCluster, scheme, log := e.Ctx.Untie()
+	_, _, _, _, log := e.Ctx.Untie()
 	log.Debug("ControlPlaneEndpoint is a external load balancer")
 	log.Info("ConfigureLoadBalancer", "Start to configure load balancer for control plane endpoint")
+
+	loadBalanceCommand, err := e.createLoadBalancerCommand(nodes)
+	if err != nil {
+		return err
+	}
+	if loadBalanceCommand == nil {
+		return nil
+	}
+
+	return e.executeAndHandleLoadBalancer(loadBalanceCommand)
+}
+
+// createLoadBalancerCommand creates and initializes the HA load balancer command.
+func (e *EnsureLoadBalance) createLoadBalancerCommand(nodes bkenode.Nodes) (*command.HA, error) {
+	ctx, c, bkeCluster, scheme, log := e.Ctx.Untie()
 
 	cfg := bkeinit.BkeConfig(*bkeCluster.Spec.ClusterConfig)
 	loadBalanceCommand := command.HA{
@@ -143,8 +158,15 @@ func (e *EnsureLoadBalance) configureExternalLoadBalancer(nodes bkenode.Nodes) e
 		errInfo := "failed to create k8s HA Command"
 		log.Warn("ConfigureLoadBalancer", "%s: %v", errInfo, err)
 		condition.ConditionMark(bkeCluster, bkev1beta1.ControlPlaneEndPointSetCondition, confv1beta1.ConditionFalse, constant.CommandCreateFailedReason, errInfo)
-		return nil
+		return nil, nil
 	}
+
+	return &loadBalanceCommand, nil
+}
+
+// executeAndHandleLoadBalancer executes the load balancer command and handles the results.
+func (e *EnsureLoadBalance) executeAndHandleLoadBalancer(loadBalanceCommand *command.HA) error {
+	_, c, bkeCluster, _, log := e.Ctx.Untie()
 
 	log.Info(constant.LoadBalancerCreatingReason, "Waiting load balancer configured ready")
 	err, successNodes, failedNodes := loadBalanceCommand.Wait()
