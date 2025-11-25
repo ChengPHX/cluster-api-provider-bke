@@ -74,8 +74,8 @@ func (e *EnsureLoadBalance) NeedExecute(old *bkev1beta1.BKECluster, new *bkev1be
 }
 
 // ConfiguringLoadBalancer configures a load balancer for the control plane endpoint.
-func (e *EnsureLoadBalance) ConfiguringLoadBalancer() (err error) {
-	ctx, c, bkeCluster, scheme, log := e.Ctx.Untie()
+func (e *EnsureLoadBalance) ConfiguringLoadBalancer() error {
+	_, c, bkeCluster, _, log := e.Ctx.Untie()
 
 	nodes := bkenode.Nodes(bkeCluster.Spec.ClusterConfig.Nodes).Master()
 
@@ -84,7 +84,7 @@ func (e *EnsureLoadBalance) ConfiguringLoadBalancer() (err error) {
 		return errors.New("no master nodes found")
 	}
 
-	errs := []string{}
+	var errs []string
 	for _, node := range nodes {
 		if !bkeCluster.GetNodeStateFlag(node.IP, bkev1beta1.NodeEnvFlag) {
 			errs = append(errs, fmt.Sprintf("master node %s agent is not ready,cannot configure load balancer", node.IP))
@@ -94,79 +94,12 @@ func (e *EnsureLoadBalance) ConfiguringLoadBalancer() (err error) {
 		log.Warn("ConfigureLoadBalancer", strings.Join(errs, ","))
 		return errors.New(strings.Join(errs, ","))
 	}
+
 	_, extraLoadBalanceExist := bkeCluster.Spec.ClusterConfig.CustomExtra["extraLoadBalanceIP"]
-	// step 2 check control plane endpoint is an external load balancer
 	if clusterutil.AvailableLoadBalancerEndPoint(bkeCluster.Spec.ControlPlaneEndpoint, bkeCluster.Spec.ClusterConfig.Nodes) && !extraLoadBalanceExist {
-		log.Debug("ControlPlaneEndpoint is a external load balancer")
-
-		log.Info("ConfigureLoadBalancer", "Start to configure load balancer for control plane endpoint")
-		cfg := bkeinit.BkeConfig(*bkeCluster.Spec.ClusterConfig)
-		loadBalanceCommand := command.HA{
-			BaseCommand: command.BaseCommand{
-				Ctx:         ctx,
-				NameSpace:   bkeCluster.Namespace,
-				Client:      c,
-				Scheme:      scheme,
-				OwnerObj:    bkeCluster,
-				ClusterName: bkeCluster.Name,
-				Unique:      true,
-			},
-			MasterNodes:              nodes.Master(),
-			ControlPlaneEndpointPort: bkeCluster.Spec.ControlPlaneEndpoint.Port,
-			ControlPlaneEndpointVIP:  bkeCluster.Spec.ControlPlaneEndpoint.Host,
-			ImageRepo:                cfg.ImageRepo(),
-			ManifestsDir:             cfg.Cluster.Kubelet.ManifestsDir,
-			VirtualRouterId:          cfg.CustomExtra["masterVirtualRouterId"],
-		}
-		// step 3 configure load balancer, and new HA command
-		log.Debug("step 3 configure load balancer, and new HA command")
-		if err := loadBalanceCommand.New(); err != nil {
-			errInfo := "failed to create k8s HA Command"
-			log.Warn("ConfigureLoadBalancer", "%s: %v", errInfo, err)
-			condition.ConditionMark(bkeCluster, bkev1beta1.ControlPlaneEndPointSetCondition, confv1beta1.ConditionFalse, constant.CommandCreateFailedReason, errInfo)
-			return nil
-		}
-		log.Info(constant.LoadBalancerCreatingReason, "Waiting load balancer configured ready")
-
-		err, successNodes, failedNodes := loadBalanceCommand.Wait()
-		if err != nil {
-			errInfo := "failed to configure load balancer"
-			log.Warn(constant.LoadBalancerNotReadyReason, "%s: %v", errInfo, err)
-			return errors.Errorf("failed to configure load balancer: %v", err)
-		}
-
-		for _, node := range failedNodes {
-			nodeIP := phaseutil.GetNodeIPFromCommandWaitResult(node)
-			bkeCluster.SetNodeStateWithMessage(nodeIP, bkev1beta1.NodeInitFailed, "Failed to configure load balancer")
-		}
-
-		for _, node := range successNodes {
-			nodeIP := phaseutil.GetNodeIPFromCommandWaitResult(node)
-			bkeCluster.SetNodeStateWithMessage(nodeIP, bkev1beta1.NodeInitializing, "Load balancer configured")
-			// ping agent success，mask agentFlag
-			bkeCluster.MarkNodeStateFlag(nodeIP, bkev1beta1.NodeHAFlag)
-		}
-
-		if err := mergecluster.SyncStatusUntilComplete(c, bkeCluster); err != nil {
+		if err := e.configureExternalLoadBalancer(nodes); err != nil {
 			return err
 		}
-
-		if len(failedNodes) > 0 {
-			log.Warn(constant.LoadBalancerNotReadyReason, "failed to configure load balancer: %v", err)
-			log.Warn(constant.LoadBalancerNotReadyReason, "The load balancer configured failed on the following Nodes %v", failedNodes, ",")
-			commandErrs, err := phaseutil.LogCommandFailed(*loadBalanceCommand.Command, failedNodes, log, constant.LoadBalancerNotReadyReason)
-			phaseutil.MarkNodeStatusByCommandErrs(bkeCluster, commandErrs)
-			log.Warn(constant.LoadBalancerNotReadyReason,
-				"Load balancer configured failed, you can check the BKEAgent log on the error node (/var/log/bkeagent.log) and manually resolve the problem. Then restart the BKEAgent on the node")
-			return errors.Errorf("failed to configure load balancer, loadBalanceCommand run failed in flow nodes: %v, err: %v", strings.Join(failedNodes, ","), err)
-		}
-
-		endpoint := bkeCluster.Spec.ControlPlaneEndpoint.String()
-		log.Info(constant.LoadBalancerReadyReason, "The load balancer was configured on the following Nodes %v", successNodes)
-		log.Info(constant.LoadBalancerReadyReason, "The cluster %q control plane endpoint will be %q", bkeCluster.Name, endpoint)
-		condition.ConditionMark(bkeCluster, bkev1beta1.ControlPlaneEndPointSetCondition, confv1beta1.ConditionTrue, constant.LoadBalancerReadyReason, "")
-		bkeCluster.Status.Ready = true
-
 	} else {
 		log.Debug("ControlPlaneEndpoint is a internal point")
 		condition.ConditionMark(bkeCluster, bkev1beta1.ControlPlaneEndPointSetCondition, confv1beta1.ConditionTrue, constant.LoadBalancerNotConfiguredReason, "load balancer not configured")
@@ -178,5 +111,73 @@ func (e *EnsureLoadBalance) ConfiguringLoadBalancer() (err error) {
 		return err
 	}
 	log.Debug("reconcile load balance success")
+	return nil
+}
+
+// configureExternalLoadBalancer configures an external load balancer for the control plane endpoint.
+func (e *EnsureLoadBalance) configureExternalLoadBalancer(nodes bkenode.Nodes) error {
+	ctx, c, bkeCluster, scheme, log := e.Ctx.Untie()
+	log.Debug("ControlPlaneEndpoint is a external load balancer")
+	log.Info("ConfigureLoadBalancer", "Start to configure load balancer for control plane endpoint")
+
+	cfg := bkeinit.BkeConfig(*bkeCluster.Spec.ClusterConfig)
+	loadBalanceCommand := command.HA{
+		BaseCommand: command.BaseCommand{
+			Ctx: ctx, NameSpace: bkeCluster.Namespace,
+			Client:      c,
+			Scheme:      scheme,
+			OwnerObj:    bkeCluster,
+			ClusterName: bkeCluster.Name,
+			Unique:      true,
+		},
+		MasterNodes:              nodes.Master(),
+		ControlPlaneEndpointPort: bkeCluster.Spec.ControlPlaneEndpoint.Port,
+		ControlPlaneEndpointVIP:  bkeCluster.Spec.ControlPlaneEndpoint.Host,
+		ImageRepo:                cfg.ImageRepo(),
+		ManifestsDir:             cfg.Cluster.Kubelet.ManifestsDir,
+		VirtualRouterId:          cfg.CustomExtra["masterVirtualRouterId"],
+	}
+
+	log.Debug("step 3 configure load balancer, and new HA command")
+	if err := loadBalanceCommand.New(); err != nil {
+		errInfo := "failed to create k8s HA Command"
+		log.Warn("ConfigureLoadBalancer", "%s: %v", errInfo, err)
+		condition.ConditionMark(bkeCluster, bkev1beta1.ControlPlaneEndPointSetCondition, confv1beta1.ConditionFalse, constant.CommandCreateFailedReason, errInfo)
+		return nil
+	}
+
+	log.Info(constant.LoadBalancerCreatingReason, "Waiting load balancer configured ready")
+	err, successNodes, failedNodes := loadBalanceCommand.Wait()
+	if err != nil {
+		return errors.Errorf("failed to configure load balancer: %v", err)
+	}
+
+	for _, node := range failedNodes {
+		bkeCluster.SetNodeStateWithMessage(phaseutil.GetNodeIPFromCommandWaitResult(node), bkev1beta1.NodeInitFailed, "Failed to configure load balancer")
+	}
+	for _, node := range successNodes {
+		nodeIP := phaseutil.GetNodeIPFromCommandWaitResult(node)
+		bkeCluster.SetNodeStateWithMessage(nodeIP, bkev1beta1.NodeInitializing, "Load balancer configured")
+		bkeCluster.MarkNodeStateFlag(nodeIP, bkev1beta1.NodeHAFlag)
+	}
+
+	if err := mergecluster.SyncStatusUntilComplete(c, bkeCluster); err != nil {
+		return err
+	}
+
+	if len(failedNodes) > 0 {
+		log.Warn(constant.LoadBalancerNotReadyReason, "failed to configure load balancer: %v", err)
+		log.Warn(constant.LoadBalancerNotReadyReason, "The load balancer configured failed on the following Nodes %v", failedNodes, ",")
+		commandErrs, err := phaseutil.LogCommandFailed(*loadBalanceCommand.Command, failedNodes, log, constant.LoadBalancerNotReadyReason)
+		phaseutil.MarkNodeStatusByCommandErrs(bkeCluster, commandErrs)
+		log.Warn(constant.LoadBalancerNotReadyReason, "Load balancer configured failed, you can check the BKEAgent log on the error node (/var/log/bkeagent.log) and manually resolve the problem. Then restart the BKEAgent on the node")
+		return errors.Errorf("failed to configure load balancer, loadBalanceCommand run failed in flow nodes: %v, err: %v", strings.Join(failedNodes, ","), err)
+	}
+
+	endpoint := bkeCluster.Spec.ControlPlaneEndpoint.String()
+	log.Info(constant.LoadBalancerReadyReason, "The load balancer was configured on the following Nodes %v", successNodes)
+	log.Info(constant.LoadBalancerReadyReason, "The cluster %q control plane endpoint will be %q", bkeCluster.Name, endpoint)
+	condition.ConditionMark(bkeCluster, bkev1beta1.ControlPlaneEndPointSetCondition, confv1beta1.ConditionTrue, constant.LoadBalancerReadyReason, "")
+	bkeCluster.Status.Ready = true
 	return nil
 }
