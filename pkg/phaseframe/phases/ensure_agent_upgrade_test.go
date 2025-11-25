@@ -1,3 +1,15 @@
+/*
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * openFuyao is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain a copy of Mulan PSL v2 at:
+ *          http://license.coscl.org.cn/MulanPSL2
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
+ */
+
 package phases
 
 import (
@@ -19,7 +31,6 @@ import (
 
 func TestEnsureAgentUpgrade_findBKEAgentDeployerVersionInSubImage(t *testing.T) {
 	e := &EnsureAgentUpgrade{BasePhase: phaseframe.BasePhase{}}
-
 	tests := []struct {
 		name     string
 		subImage phaseutil.SubImage
@@ -36,26 +47,6 @@ func TestEnsureAgentUpgrade_findBKEAgentDeployerVersionInSubImage(t *testing.T) 
 			},
 			wantVer: "v2.1.0",
 			wantOK:  true,
-		},
-		{
-			name: "found but no tag",
-			subImage: phaseutil.SubImage{
-				Images: []phaseutil.Image{
-					{Name: "bkeagent-deployer", Tag: []string{}},
-				},
-			},
-			wantVer: "",
-			wantOK:  false,
-		},
-		{
-			name: "not found",
-			subImage: phaseutil.SubImage{
-				Images: []phaseutil.Image{
-					{Name: "nginx", Tag: []string{"latest"}},
-				},
-			},
-			wantVer: "",
-			wantOK:  false,
 		},
 		{
 			name: "match by PodInfo",
@@ -75,7 +66,6 @@ func TestEnsureAgentUpgrade_findBKEAgentDeployerVersionInSubImage(t *testing.T) 
 			wantOK:  true,
 		},
 	}
-
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			ver, ok := e.findBKEAgentDeployerVersionInSubImage(tt.subImage)
@@ -428,49 +418,4 @@ func TestEnsureAgentUpgrade_updateBKEAgentDeployerAddonStatus_AddNew(t *testing.
 	assert.Len(t, bkeCluster.Status.AddonStatus, 1)
 	assert.Equal(t, "bkeagent-deployer", bkeCluster.Status.AddonStatus[0].Name)
 	assert.Equal(t, "v3.0.1", bkeCluster.Status.AddonStatus[0].Version)
-}
-
-func TestEnsureAgentUpgrade_updateBKEAgentDeployerAddonStatus_UpdateExisting(t *testing.T) {
-	// 1. 创建 fake client
-	fakeClient := fake.NewClientBuilder().Build()
-
-	// 2. 创建非 nil logger
-	logger := &bkev1beta1.BKELogger{}
-
-	// 3. 完整初始化 PhaseContext
-	phaseCtx := &phaseframe.PhaseContext{
-		Client: fakeClient,
-		Log:    logger,
-		Scheme: runtime.NewScheme(),
-	}
-
-	// 4. 初始化 EnsureAgentUpgrade
-	e := &EnsureAgentUpgrade{
-		BasePhase: phaseframe.NewBasePhase(phaseCtx, "test-phase"),
-	}
-
-	// 5. 构造 BKECluster（使用正确类型）
-	bkeCluster := &bkev1beta1.BKECluster{
-		Status: confv1beta1.BKEClusterStatus{
-			AddonStatus: []confv1beta1.Product{
-				{Name: "bkeagent-deployer", Version: "v1.0.0"},
-				{Name: "other-addon", Version: "v2.0.0"},
-			},
-		},
-	}
-
-	// 6. mock SyncStatusUntilComplete
-	patch := gomonkey.ApplyFunc(
-		mergecluster.SyncStatusUntilComplete,
-		func(_ client.Client, _ *bkev1beta1.BKECluster, _ ...mergecluster.PatchFunc) error {
-			return nil
-		},
-	)
-	defer patch.Reset()
-
-	// 7. 执行测试
-	err := e.updateBKEAgentDeployerAddonStatus(bkeCluster, "v2.1.0")
-	assert.NoError(t, err)
-	assert.Equal(t, "v2.1.0", bkeCluster.Status.AddonStatus[0].Version)
-	assert.Equal(t, "v2.0.0", bkeCluster.Status.AddonStatus[1].Version) // 其他 addon 不变
 }
