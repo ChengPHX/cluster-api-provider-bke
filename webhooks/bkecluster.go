@@ -590,13 +590,13 @@ func (webhook *BKECluster) validateFieldUpdate(newBKECluster, oldBKECluster *bke
 	if err != nil {
 		return apierrors.NewInternalError(err)
 	}
-	
+
 	// Parse the patch into a map structure
 	jsonPatch := map[string]interface{}{}
 	if err := json.Unmarshal(diff, &jsonPatch); err != nil {
 		return apierrors.NewInternalError(err)
 	}
-	
+
 	// Extract all modified paths from the patch
 	modifiedPaths := extractPaths([]string{}, jsonPatch)
 
@@ -607,7 +607,7 @@ func (webhook *BKECluster) validateFieldUpdate(newBKECluster, oldBKECluster *bke
 		if len(path) == 0 {
 			continue
 		}
-		
+
 		// Check if this path is in the not-allowed list
 		if isPathNotAllowed(notAllowedPaths, path) {
 			// Build the field path for the error message
@@ -618,7 +618,7 @@ func (webhook *BKECluster) validateFieldUpdate(newBKECluster, oldBKECluster *bke
 			}
 		}
 	}
-	
+
 	// Return validation errors if any were found
 	if len(allErrs) > 0 {
 		return apierrors.NewInvalid(bkev1beta1.GroupVersion.WithKind("BKECluster").GroupKind(), "BKECluster", allErrs)
@@ -639,11 +639,11 @@ func isPathNotAllowed(notAllowedPaths [][]string, path []string) bool {
 // extractPaths recursively builds a list of all paths that are being modified in the diff
 func extractPaths(currentPath []string, diff map[string]interface{}) [][]string {
 	allPaths := [][]string{}
-	
+
 	for key, value := range diff {
 		// Try to cast value to a nested map
 		nestedMap, isNested := value.(map[string]interface{})
-		
+
 		if !isNested {
 			// Leaf node - create a copy of the current path and append the key
 			pathCopy := make([]string, len(currentPath))
@@ -654,7 +654,7 @@ func extractPaths(currentPath []string, diff map[string]interface{}) [][]string 
 			allPaths = append(allPaths, extractPaths(append(currentPath, key), nestedMap)...)
 		}
 	}
-	
+
 	return allPaths
 }
 
@@ -664,25 +664,25 @@ func pathsMatch(patternPath, actualPath []string) bool {
 	if len(patternPath) == 0 || len(actualPath) == 0 {
 		return false
 	}
-	
+
 	// Iterate through the actual path
 	for i := range actualPath {
 		// If we've exceeded the pattern length, no match
 		if i > len(patternPath)-1 {
 			return false
 		}
-		
+
 		// Wildcard matches everything from this point
 		if patternPath[i] == "*" {
 			return true
 		}
-		
+
 		// Exact match required
 		if actualPath[i] != patternPath[i] {
 			return false
 		}
 	}
-	
+
 	// The actual path must match the entire pattern path
 	// (or end at a wildcard, which is handled above)
 	return len(actualPath)-1 >= len(patternPath)-1
