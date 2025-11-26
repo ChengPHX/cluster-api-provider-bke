@@ -381,7 +381,10 @@ func NormalizeVersion(version string) (string, error) {
 }
 
 // compareVersionAndGetNodes is a helper function to compare versions and return nodes that need upgrading.
-func compareVersionAndGetNodes(bkeCluster *bkev1beta1.BKECluster, oldVersionStr, newVersionStr string) (nodes bkenode.Nodes) {
+func compareVersionAndGetNodes(
+	bkeCluster *bkev1beta1.BKECluster,
+	oldVersionStr, newVersionStr string,
+) (nodes bkenode.Nodes) {
 	oldVersion, err := NormalizeVersion(oldVersionStr)
 	if err != nil {
 		return nil
@@ -418,7 +421,7 @@ func compareVersionAndGetNodes(bkeCluster *bkev1beta1.BKECluster, oldVersionStr,
 }
 
 // GetNeedUpgradeNodes returns nodes that need to be upgraded.
-func GetNeedUpgradeNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes) {
+func GetNeedUpgradeNodes(bkeCluster *bkev1beta1.BKECluster) bkenode.Nodes {
 	if bkeCluster.Status.OpenFuyaoVersion == "" {
 		return nil
 	}
@@ -599,7 +602,7 @@ func GetClientURLByIP(ip string) string {
 }
 
 // GetNeedUpgradeEtcds returns etcds that need to be upgraded.
-func GetNeedUpgradeEtcds(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes) {
+func GetNeedUpgradeEtcds(bkeCluster *bkev1beta1.BKECluster) bkenode.Nodes {
 	return compareVersionAndGetNodes(
 		bkeCluster,
 		bkeCluster.Status.EtcdVersion,

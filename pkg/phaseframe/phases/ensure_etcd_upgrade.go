@@ -57,6 +57,77 @@ const (
 	EtcdHealthCheckTimeout = 5 * time.Minute
 )
 
+// NodeUpgradeParams encapsulates parameters for upgrading etcd nodes
+type NodeUpgradeParams struct {
+	Client     client.Client
+	BKECluster *bkev1beta1.BKECluster
+	Nodes      bkenode.Nodes
+	NeedBackup bool
+	BackupNode confv1beta1.Node
+	Log        *bkev1beta1.BKELogger
+}
+
+// SingleNodeUpgradeParams encapsulates parameters for upgrading a single etcd node
+type SingleNodeUpgradeParams struct {
+	Client     client.Client
+	BKECluster *bkev1beta1.BKECluster
+	Node       confv1beta1.Node
+	NeedBackup bool
+	BackupNode confv1beta1.Node
+	Log        *bkev1beta1.BKELogger
+}
+
+// EtcdUpgradeParams encapsulates parameters for etcd upgrade operation
+type EtcdUpgradeParams struct {
+	NeedBackup bool
+	BackupNode confv1beta1.Node
+	Node       confv1beta1.Node
+	Version    string
+}
+
+// UpgradeCommandParams encapsulates parameters for creating upgrade command
+type UpgradeCommandParams struct {
+	Ctx        context.Context
+	Client     client.Client
+	BKECluster *bkev1beta1.BKECluster
+	Scheme     *runtime.Scheme
+	Node       confv1beta1.Node
+	NeedBackup bool
+	BackupNode confv1beta1.Node
+}
+
+// NodeStatusParams encapsulates parameters for node status operations
+type NodeStatusParams struct {
+	Client     client.Client
+	BKECluster *bkev1beta1.BKECluster
+	Node       confv1beta1.Node
+}
+
+// UpgradeFailureParams encapsulates parameters for handling upgrade failure
+type UpgradeFailureParams struct {
+	Client     client.Client
+	BKECluster *bkev1beta1.BKECluster
+	Node       confv1beta1.Node
+	Error      error
+	Log        *bkev1beta1.BKELogger
+}
+
+// WaitUpgradeParams encapsulates parameters for waiting upgrade completion
+type WaitUpgradeParams struct {
+	Upgrade    *command.Upgrade
+	BKECluster *bkev1beta1.BKECluster
+	Node       confv1beta1.Node
+	Log        *bkev1beta1.BKELogger
+}
+
+// HealthCheckParams encapsulates parameters for etcd health check
+type HealthCheckParams struct {
+	Ctx     context.Context
+	Node    confv1beta1.Node
+	Version string
+	Log     *bkev1beta1.BKELogger
+}
+
 // EnsureEtcdUpgrade is a phase implementation that handles etcd upgrade operations.
 // It manages the rolling upgrade of etcd components across cluster nodes,
 // including backup, version verification, and health checks.
@@ -124,14 +195,25 @@ func (e *EnsureEtcdUpgrade) rolloutUpgrade() (ctrl.Result, error) {
 
 	log.Info(constant.MasterUpgradingReason, "Start upgrade etcd nodes process, upgrade policy: rollingUpgrade")
 
-	if err := e.upgradeNodes(c, bkeCluster, needUpgradeNodes, needBackupEtcd, backEtcdNode, log); err != nil {
+	params := NodeUpgradeParams{
+		Client:     c,
+		BKECluster: bkeCluster,
+		Nodes:      needUpgradeNodes,
+		NeedBackup: needBackupEtcd,
+		BackupNode: backEtcdNode,
+		Log:        log,
+	}
+	if err := e.upgradeNodes(params); err != nil {
 		return ctrl.Result{}, err
 	}
 
 	return e.finalizeUpgrade(c, bkeCluster, log)
 }
 
-func (e *EnsureEtcdUpgrade) filterUpgradeableNodes(bkeCluster *bkev1beta1.BKECluster, log *bkev1beta1.BKELogger) (bkenode.Nodes, error) {
+func (e *EnsureEtcdUpgrade) filterUpgradeableNodes(
+	bkeCluster *bkev1beta1.BKECluster,
+	log *bkev1beta1.BKELogger,
+) (bkenode.Nodes, error) {
 	needUpgradeNodes := bkenode.Nodes{}
 	nodes := phaseutil.GetNeedUpgradeEtcds(bkeCluster)
 
@@ -151,7 +233,10 @@ func (e *EnsureEtcdUpgrade) filterUpgradeableNodes(bkeCluster *bkev1beta1.BKEClu
 	return needUpgradeNodes, nil
 }
 
-func (e *EnsureEtcdUpgrade) determineBackupNode(bkeCluster *bkev1beta1.BKECluster, log *bkev1beta1.BKELogger) (bool, confv1beta1.Node) {
+func (e *EnsureEtcdUpgrade) determineBackupNode(
+	bkeCluster *bkev1beta1.BKECluster,
+	log *bkev1beta1.BKELogger,
+) (bool, confv1beta1.Node) {
 	specNodes := bkenode.Nodes(bkeCluster.Spec.ClusterConfig.Nodes)
 	etcdNodes := specNodes.Etcd()
 
@@ -164,38 +249,65 @@ func (e *EnsureEtcdUpgrade) determineBackupNode(bkeCluster *bkev1beta1.BKECluste
 	return true, backEtcdNode
 }
 
-func (e *EnsureEtcdUpgrade) upgradeNodes(c client.Client, bkeCluster *bkev1beta1.BKECluster, nodes bkenode.Nodes, needBackup bool, backupNode confv1beta1.Node, log *bkev1beta1.BKELogger) error {
-	for _, node := range nodes {
-		if err := e.upgradeSingleNode(c, bkeCluster, node, needBackup, backupNode, log); err != nil {
+func (e *EnsureEtcdUpgrade) upgradeNodes(params NodeUpgradeParams) error {
+	for _, node := range params.Nodes {
+		singleNodeParams := SingleNodeUpgradeParams{
+			Client:     params.Client,
+			BKECluster: params.BKECluster,
+			Node:       node,
+			NeedBackup: params.NeedBackup,
+			BackupNode: params.BackupNode,
+			Log:        params.Log,
+		}
+		if err := e.upgradeSingleNode(singleNodeParams); err != nil {
 			return err
 		}
 	}
-	log.Info(constant.EtcdUpgradeSuccess, "upgrade all etcd success")
+	params.Log.Info(constant.EtcdUpgradeSuccess, "upgrade all etcd success")
 	return nil
 }
 
-func (e *EnsureEtcdUpgrade) upgradeSingleNode(c client.Client,
-	bkeCluster *bkev1beta1.BKECluster, node confv1beta1.Node,
-	needBackup bool, backupNode confv1beta1.Node, log *bkev1beta1.BKELogger) error {
-	if skip, err := e.shouldSkipNode(bkeCluster, node, log); err != nil {
+func (e *EnsureEtcdUpgrade) upgradeSingleNode(params SingleNodeUpgradeParams) error {
+	if skip, err := e.shouldSkipNode(params.BKECluster, params.Node, params.Log); err != nil {
 		return err
 	} else if skip {
 		return nil
 	}
 
-	if err := e.markNodeUpgrading(c, bkeCluster, node); err != nil {
+	nodeStatusParams := NodeStatusParams{
+		Client:     params.Client,
+		BKECluster: params.BKECluster,
+		Node:       params.Node,
+	}
+	if err := e.markNodeUpgrading(nodeStatusParams); err != nil {
 		return err
 	}
 
-	if err := e.upgradeEtcd(needBackup, backupNode, node,
-		bkeCluster.Spec.ClusterConfig.Cluster.EtcdVersion); err != nil {
-		return e.handleUpgradeFailure(c, bkeCluster, node, err, log)
+	upgradeParams := EtcdUpgradeParams{
+		NeedBackup: params.NeedBackup,
+		BackupNode: params.BackupNode,
+		Node:       params.Node,
+		Version:    params.BKECluster.Spec.ClusterConfig.Cluster.EtcdVersion,
+	}
+	if err := e.upgradeEtcd(upgradeParams); err != nil {
+		failureParams := UpgradeFailureParams{
+			Client:     params.Client,
+			BKECluster: params.BKECluster,
+			Node:       params.Node,
+			Error:      err,
+			Log:        params.Log,
+		}
+		return e.handleUpgradeFailure(failureParams)
 	}
 
-	return e.markNodeUpgradeSuccess(c, bkeCluster, node)
+	return e.markNodeUpgradeSuccess(nodeStatusParams)
 }
 
-func (e *EnsureEtcdUpgrade) shouldSkipNode(bkeCluster *bkev1beta1.BKECluster, node confv1beta1.Node, log *bkev1beta1.BKELogger) (bool, error) {
+func (e *EnsureEtcdUpgrade) shouldSkipNode(
+	bkeCluster *bkev1beta1.BKECluster,
+	node confv1beta1.Node,
+	log *bkev1beta1.BKELogger,
+) (bool, error) {
 	version, err := e.getEtcdImageVersion(node)
 	if err != nil {
 		log.Error(constant.EtcdUpgradeFailed, "get remote cluster pod resource failed, err: %v", err)
@@ -211,27 +323,30 @@ func (e *EnsureEtcdUpgrade) shouldSkipNode(bkeCluster *bkev1beta1.BKECluster, no
 	return false, nil
 }
 
-func (e *EnsureEtcdUpgrade) markNodeUpgrading(c client.Client, bkeCluster *bkev1beta1.BKECluster, node confv1beta1.Node) error {
-	bkeCluster.SetNodeStateWithMessage(node.IP, bkev1beta1.EtcdUpgrading, "Upgrading")
-	return mergecluster.SyncStatusUntilComplete(c, bkeCluster)
+func (e *EnsureEtcdUpgrade) markNodeUpgrading(params NodeStatusParams) error {
+	params.BKECluster.SetNodeStateWithMessage(params.Node.IP, bkev1beta1.EtcdUpgrading, "Upgrading")
+	return mergecluster.SyncStatusUntilComplete(params.Client, params.BKECluster)
 }
 
-func (e *EnsureEtcdUpgrade) markNodeUpgradeSuccess(c client.Client, bkeCluster *bkev1beta1.BKECluster, node confv1beta1.Node) error {
-	bkeCluster.SetNodeStateWithMessage(node.IP, bkev1beta1.EtcdUpgrading, "Upgrading success")
-	return mergecluster.SyncStatusUntilComplete(c, bkeCluster)
+func (e *EnsureEtcdUpgrade) markNodeUpgradeSuccess(params NodeStatusParams) error {
+	params.BKECluster.SetNodeStateWithMessage(params.Node.IP, bkev1beta1.EtcdUpgrading, "Upgrading success")
+	return mergecluster.SyncStatusUntilComplete(params.Client, params.BKECluster)
 }
 
-func (e *EnsureEtcdUpgrade) handleUpgradeFailure(c client.Client, bkeCluster *bkev1beta1.BKECluster,
-	node confv1beta1.Node, upgradeErr error, log *bkev1beta1.BKELogger) error {
-	log.Error(constant.EtcdUpgradeFailed, "upgrade node %q failed: %v", phaseutil.NodeInfo(node), upgradeErr)
-	bkeCluster.SetNodeStateWithMessage(node.IP, bkev1beta1.EtcdUpgradeFailed, upgradeErr.Error())
-	if err := mergecluster.SyncStatusUntilComplete(c, bkeCluster); err != nil {
-		return errors.Errorf("upgrade node %q failed: %v", phaseutil.NodeInfo(node), err)
+func (e *EnsureEtcdUpgrade) handleUpgradeFailure(params UpgradeFailureParams) error {
+	params.Log.Error(constant.EtcdUpgradeFailed, "upgrade node %q failed: %v", phaseutil.NodeInfo(params.Node), params.Error)
+	params.BKECluster.SetNodeStateWithMessage(params.Node.IP, bkev1beta1.EtcdUpgradeFailed, params.Error.Error())
+	if err := mergecluster.SyncStatusUntilComplete(params.Client, params.BKECluster); err != nil {
+		return errors.Errorf("upgrade node %q failed: %v", phaseutil.NodeInfo(params.Node), err)
 	}
-	return errors.Errorf("upgrade node %q failed: %v", phaseutil.NodeInfo(node), upgradeErr)
+	return errors.Errorf("upgrade node %q failed: %v", phaseutil.NodeInfo(params.Node), params.Error)
 }
 
-func (e *EnsureEtcdUpgrade) finalizeUpgrade(c client.Client, bkeCluster *bkev1beta1.BKECluster, log *bkev1beta1.BKELogger) (ctrl.Result, error) {
+func (e *EnsureEtcdUpgrade) finalizeUpgrade(
+	c client.Client,
+	bkeCluster *bkev1beta1.BKECluster,
+	log *bkev1beta1.BKELogger,
+) (ctrl.Result, error) {
 	bkeCluster.Status.EtcdVersion = bkeCluster.Spec.ClusterConfig.Cluster.EtcdVersion
 	var patchFuncs []mergecluster.PatchFunc
 
@@ -241,49 +356,65 @@ func (e *EnsureEtcdUpgrade) finalizeUpgrade(c client.Client, bkeCluster *bkev1be
 	return ctrl.Result{}, nil
 }
 
-func (e *EnsureEtcdUpgrade) upgradeEtcd(needBackupEtcd bool,
-	backEtcdNode confv1beta1.Node,
-	node confv1beta1.Node,
-	version string) error {
+func (e *EnsureEtcdUpgrade) upgradeEtcd(params EtcdUpgradeParams) error {
 	ctx, c, bkeCluster, scheme, log := e.Ctx.Untie()
 
-	upgrade := e.createUpgradeCommand(ctx, c, bkeCluster, scheme, node, needBackupEtcd, backEtcdNode)
+	cmdParams := UpgradeCommandParams{
+		Ctx:        ctx,
+		Client:     c,
+		BKECluster: bkeCluster,
+		Scheme:     scheme,
+		Node:       params.Node,
+		NeedBackup: params.NeedBackup,
+		BackupNode: params.BackupNode,
+	}
+	upgrade := e.createUpgradeCommand(cmdParams)
 
-	if err := e.executeUpgradeCommand(&upgrade, node, log); err != nil {
+	if err := e.executeUpgradeCommand(&upgrade, params.Node, log); err != nil {
 		return err
 	}
 
-	if err := e.waitForUpgradeComplete(&upgrade, bkeCluster, node, log); err != nil {
+	waitParams := WaitUpgradeParams{
+		Upgrade:    &upgrade,
+		BKECluster: bkeCluster,
+		Node:       params.Node,
+		Log:        log,
+	}
+	if err := e.waitForUpgradeComplete(waitParams); err != nil {
 		return err
 	}
 
-	if err := e.waitForEtcdHealthCheck(ctx, node, version, log); err != nil {
+	healthParams := HealthCheckParams{
+		Ctx:     ctx,
+		Node:    params.Node,
+		Version: params.Version,
+		Log:     log,
+	}
+	if err := e.waitForEtcdHealthCheck(healthParams); err != nil {
 		return err
 	}
 
-	log.Info(constant.EtcdUpgradingReason, "upgrade etcd %q success", phaseutil.NodeInfo(node))
+	log.Info(constant.EtcdUpgradingReason, "upgrade etcd %q success", phaseutil.NodeInfo(params.Node))
 	return nil
 }
 
-func (e *EnsureEtcdUpgrade) createUpgradeCommand(ctx context.Context, c client.Client,
-	bkeCluster *bkev1beta1.BKECluster, scheme *runtime.Scheme,
-	node confv1beta1.Node, needBackupEtcd bool, backEtcdNode confv1beta1.Node) command.Upgrade {
+func (e *EnsureEtcdUpgrade) createUpgradeCommand(params UpgradeCommandParams) command.Upgrade {
 	upgrade := command.Upgrade{
 		BaseCommand: command.BaseCommand{
-			Ctx:         ctx,
-			NameSpace:   bkeCluster.Namespace,
-			Client:      c,
-			Scheme:      scheme,
-			OwnerObj:    bkeCluster,
-			ClusterName: bkeCluster.Name,
+			Ctx:         params.Ctx,
+			NameSpace:   params.BKECluster.Namespace,
+			Client:      params.Client,
+			Scheme:      params.Scheme,
+			OwnerObj:    params.BKECluster,
+			ClusterName: params.BKECluster.Name,
 			Unique:      true,
 		},
-		Node:      &node,
-		BKEConfig: bkeCluster.Name,
+		Node:      &params.Node,
+		BKEConfig: params.BKECluster.Name,
 		Phase:     bkev1beta1.UpgradeEtcd,
 	}
 
-	if needBackupEtcd && node.IP == backEtcdNode.IP {
+	if params.NeedBackup && params.Node.IP == params.BackupNode.IP {
 		upgrade.BackUpEtcd = true
 	}
 
@@ -302,51 +433,52 @@ func (e *EnsureEtcdUpgrade) executeUpgradeCommand(upgrade *command.Upgrade,
 	return nil
 }
 
-func (e *EnsureEtcdUpgrade) waitForUpgradeComplete(upgrade *command.Upgrade,
-	bkeCluster *bkev1beta1.BKECluster, node confv1beta1.Node,
-	log *bkev1beta1.BKELogger) error {
-	log.Info(constant.EtcdUpgradingReason, "wait upgrade etcd %s finish", phaseutil.NodeInfo(node))
+func (e *EnsureEtcdUpgrade) waitForUpgradeComplete(params WaitUpgradeParams) error {
+	params.Log.Info(constant.EtcdUpgradingReason, "wait upgrade etcd %s finish", phaseutil.NodeInfo(params.Node))
 
-	err, _, failedNodes := upgrade.Wait()
+	err, _, failedNodes := params.Upgrade.Wait()
 	if err != nil {
-		log.Error(constant.EtcdUpgradeFailed, "wait upgrade command complete failed，"+
-			"etcd: %q, err: %v", phaseutil.NodeInfo(node), err)
+		params.Log.Error(constant.EtcdUpgradeFailed, "wait upgrade command complete failed，"+
+			"etcd: %q, err: %v", phaseutil.NodeInfo(params.Node), err)
 		return errors.Errorf("wait upgrade command complete failed，"+
-			"etcd: %q, err: %v", phaseutil.NodeInfo(node), err)
+			"etcd: %q, err: %v", phaseutil.NodeInfo(params.Node), err)
 	}
 
 	if len(failedNodes) != 0 {
-		log.Error(constant.EtcdUpgradeFailed, "upgrade etcd %q failed: %v", phaseutil.NodeInfo(node), err)
-		commandErrs, err := phaseutil.LogCommandFailed(*upgrade.Command, failedNodes, log, constant.EtcdUpgradingReason)
-		phaseutil.MarkNodeStatusByCommandErrs(bkeCluster, commandErrs)
-		return errors.Errorf("upgrade etcd %q failed: %v", phaseutil.NodeInfo(node), err)
+		params.Log.Error(constant.EtcdUpgradeFailed, "upgrade etcd %q failed: %v", phaseutil.NodeInfo(params.Node), err)
+		commandErrs, err := phaseutil.LogCommandFailed(*params.Upgrade.Command, failedNodes, params.Log, constant.EtcdUpgradingReason)
+		phaseutil.MarkNodeStatusByCommandErrs(params.BKECluster, commandErrs)
+		return errors.Errorf("upgrade etcd %q failed: %v", phaseutil.NodeInfo(params.Node), err)
 	}
 
-	log.Info(constant.EtcdUpgradingReason, "upgrade etcd %q operation succeed", phaseutil.NodeInfo(node))
+	params.Log.Info(constant.EtcdUpgradingReason, "upgrade etcd %q operation succeed", phaseutil.NodeInfo(params.Node))
 	return nil
 }
 
-func (e *EnsureEtcdUpgrade) waitForEtcdHealthCheck(ctx context.Context,
-	node confv1beta1.Node, version string, log *bkev1beta1.BKELogger) error {
-	log.Info(constant.EtcdUpgradingReason, "wait for etcd %q pass healthy check", phaseutil.NodeInfo(node))
+func (e *EnsureEtcdUpgrade) waitForEtcdHealthCheck(params HealthCheckParams) error {
+	params.Log.Info(constant.EtcdUpgradingReason, "wait for etcd %q pass healthy check", phaseutil.NodeInfo(params.Node))
 
-	err := wait.PollWithContext(ctx, EtcdHealthCheckInterval, EtcdHealthCheckTimeout, func(ctx context.Context) (bool, error) {
-		if utils.CtxDone(ctx) {
-			return false, nil
-		}
-		currentVersion, err := e.getEtcdImageVersion(node)
-		if err != nil {
-			return false, nil
-		}
-		if currentVersion != version {
-			return false, nil
-		}
-		return true, nil
-	})
+	err := wait.PollWithContext(
+		params.Ctx,
+		EtcdHealthCheckInterval,
+		EtcdHealthCheckTimeout,
+		func(ctx context.Context) (bool, error) {
+			if utils.CtxDone(ctx) {
+				return false, nil
+			}
+			currentVersion, err := e.getEtcdImageVersion(params.Node)
+			if err != nil {
+				return false, nil
+			}
+			if currentVersion != params.Version {
+				return false, nil
+			}
+			return true, nil
+		})
 
 	if err != nil {
-		log.Error(constant.EtcdUpgradeFailed, "upgrade etcd %q failed: %v", phaseutil.NodeInfo(node), err)
-		return errors.Errorf("wait for etcd %q pass healthy check failed: %v", phaseutil.NodeInfo(node), err)
+		params.Log.Error(constant.EtcdUpgradeFailed, "upgrade etcd %q failed: %v", phaseutil.NodeInfo(params.Node), err)
+		return errors.Errorf("wait for etcd %q pass healthy check failed: %v", phaseutil.NodeInfo(params.Node), err)
 	}
 
 	return nil
