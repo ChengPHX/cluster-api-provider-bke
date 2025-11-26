@@ -34,6 +34,7 @@ var (
 	// PostDeployPhases post deploy phases
 	PostDeployPhases = []func(ctx *phaseframe.PhaseContext) phaseframe.Phase{
 		NewEnsureProviderSelfUpgrade,
+		NewEnsureAgentUpgrade,
 		NewEnsureContainerdUpgrade,
 		NewEnsureEtcdUpgrade,
 		NewEnsureWorkerUpgrade,
@@ -63,6 +64,7 @@ var (
 		EnsureAgentSwitchName,
 	}
 	ClusterUpgradePhaseNames = []confv1beta1.BKEClusterPhase{
+		EnsureAgentUpgradeName,
 		EnsureContainerdUpgradeName,
 		EnsureMasterUpgradeName,
 		EnsureWorkerUpgradeName,
@@ -77,6 +79,7 @@ var (
 	ClusterScaleWorkerDownPhaseNames = []confv1beta1.BKEClusterPhase{
 		EnsureWorkerDeleteName,
 	}
+
 	ClusterScaleWorkerUpPhaseNames = []confv1beta1.BKEClusterPhase{
 		EnsureWorkerJoinName,
 	}
@@ -121,6 +124,7 @@ var PhaseNameCNMap = map[confv1beta1.BKEClusterPhase]string{
 	EnsureAgentSwitchName:         "Agent监听切换",
 	EnsureAddonDeployName:         "集群组件部署",
 	EnsureProviderSelfUpgradeName: "provider自升级",
+	EnsureAgentUpgradeName:        "Agent升级",
 	EnsureContainerdUpgradeName:   "Containerd升级",
 	EnsureWorkerUpgradeName:       "Worker升级",
 	EnsureMasterUpgradeName:       "Master升级",
