@@ -573,7 +573,9 @@ func (webhook *BKECluster) validateNonStandBKECluster(newBKECluster, oldBKEClust
 	return nil
 }
 
+// validateFieldUpdate validates that certain fields in BKECluster are not modified
 func (webhook *BKECluster) validateFieldUpdate(newBKECluster, oldBKECluster *bkev1beta1.BKECluster, notAllowedPaths [][]string) error {
+	// Serialize old and new objects to JSON for comparison
 	originalJSON, err := json.Marshal(oldBKECluster)
 	if err != nil {
 		return apierrors.NewInternalError(err)
@@ -583,86 +585,107 @@ func (webhook *BKECluster) validateFieldUpdate(newBKECluster, oldBKECluster *bke
 		return apierrors.NewInternalError(err)
 	}
 
+	// Create a merge patch to identify differences
 	diff, err := jsonpatch.CreateMergePatch(originalJSON, modifiedJSON)
 	if err != nil {
 		return apierrors.NewInternalError(err)
 	}
+	
+	// Parse the patch into a map structure
 	jsonPatch := map[string]interface{}{}
 	if err := json.Unmarshal(diff, &jsonPatch); err != nil {
 		return apierrors.NewInternalError(err)
 	}
-	// Build a list of all paths that are trying to change
-	diffpaths := paths([]string{}, jsonPatch)
+	
+	// Extract all modified paths from the patch
+	modifiedPaths := extractPaths([]string{}, jsonPatch)
 
+	// Validate that no disallowed paths are being modified
 	allErrs := field.ErrorList{}
-
-	for _, path := range diffpaths {
-		// Ignore paths that are empty
+	for _, path := range modifiedPaths {
+		// Skip empty paths
 		if len(path) == 0 {
 			continue
 		}
-		if notAllowed(notAllowedPaths, path) {
+		
+		// Check if this path is in the not-allowed list
+		if isPathNotAllowed(notAllowedPaths, path) {
+			// Build the field path for the error message
 			if len(path) == 1 {
 				allErrs = append(allErrs, field.Forbidden(field.NewPath(path[0]), "cannot be modified"))
-				continue
+			} else {
+				allErrs = append(allErrs, field.Forbidden(field.NewPath(path[0], path[1:]...), "cannot be modified"))
 			}
-			allErrs = append(allErrs, field.Forbidden(field.NewPath(path[0], path[1:]...), "cannot be modified"))
 		}
 	}
+	
+	// Return validation errors if any were found
 	if len(allErrs) > 0 {
 		return apierrors.NewInvalid(bkev1beta1.GroupVersion.WithKind("BKECluster").GroupKind(), "BKECluster", allErrs)
 	}
 	return nil
 }
 
-func notAllowed(allowList [][]string, path []string) bool {
-	for _, allowed := range allowList {
-		if pathsMatch(allowed, path) {
+// isPathNotAllowed checks if a given path matches any of the not-allowed paths
+func isPathNotAllowed(notAllowedPaths [][]string, path []string) bool {
+	for _, notAllowedPath := range notAllowedPaths {
+		if pathsMatch(notAllowedPath, path) {
 			return true
 		}
 	}
 	return false
 }
 
-// paths builds a slice of paths that are being modified.
-func paths(path []string, diff map[string]interface{}) [][]string {
+// extractPaths recursively builds a list of all paths that are being modified in the diff
+func extractPaths(currentPath []string, diff map[string]interface{}) [][]string {
 	allPaths := [][]string{}
-	for key, m := range diff {
-		nested, ok := m.(map[string]interface{})
-		if !ok {
-			// We have to use a copy of path, because otherwise the slice we append to
-			// allPaths would be overwritten in another iteration.
-			tmp := make([]string, len(path))
-			copy(tmp, path)
-			allPaths = append(allPaths, append(tmp, key))
-			continue
+	
+	for key, value := range diff {
+		// Try to cast value to a nested map
+		nestedMap, isNested := value.(map[string]interface{})
+		
+		if !isNested {
+			// Leaf node - create a copy of the current path and append the key
+			pathCopy := make([]string, len(currentPath))
+			copy(pathCopy, currentPath)
+			allPaths = append(allPaths, append(pathCopy, key))
+		} else {
+			// Nested object - recurse into it
+			allPaths = append(allPaths, extractPaths(append(currentPath, key), nestedMap)...)
 		}
-		allPaths = append(allPaths, paths(append(path, key), nested)...)
 	}
+	
 	return allPaths
 }
 
-func pathsMatch(allowed, path []string) bool {
-	// if either are empty then no match can be made
-	if len(allowed) == 0 || len(path) == 0 {
+// pathsMatch determines if a given path matches a pattern path (which may contain wildcards)
+func pathsMatch(patternPath, actualPath []string) bool {
+	// Empty paths cannot match
+	if len(patternPath) == 0 || len(actualPath) == 0 {
 		return false
 	}
-	i := 0
-	for i = range path {
-		// reached the end of the notAllowed path and no match was found
-		if i > len(allowed)-1 {
+	
+	// Iterate through the actual path
+	for i := range actualPath {
+		// If we've exceeded the pattern length, no match
+		if i > len(patternPath)-1 {
 			return false
 		}
-		if allowed[i] == "*" {
+		
+		// Wildcard matches everything from this point
+		if patternPath[i] == "*" {
 			return true
 		}
-		if path[i] != allowed[i] {
+		
+		// Exact match required
+		if actualPath[i] != patternPath[i] {
 			return false
 		}
 	}
-	// path has been completely iterated and has not matched the end of the path.
-	// e.g. notAllowed: []string{"a","b","c"}, path: []string{"a"}
-	return i >= len(allowed)-1
+	
+	// The actual path must match the entire pattern path
+	// (or end at a wildcard, which is handled above)
+	return len(actualPath)-1 >= len(patternPath)-1
 }
 
 func setBKEClusterDefaultConfig(ctx context.Context, c client.Client, bkeCluster *bkev1beta1.BKECluster) {
