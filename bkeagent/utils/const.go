@@ -37,6 +37,7 @@ const (
 	JoinWorker          = "JoinWorker"
 	UpgradeControlPlane = "UpgradeControlPlane"
 	UpgradeWorker       = "UpgradeWorker"
+	UpgradeEtcd         = "UpgradeEtcd"
 )
 
 // NTPServerEnvKey is the environment variable key for NTP server

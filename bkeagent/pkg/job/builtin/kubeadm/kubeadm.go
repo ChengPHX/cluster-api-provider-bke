@@ -63,7 +63,7 @@ func (k *KubeadmPlugin) Param() map[string]plugin.PluginParam {
 	return map[string]plugin.PluginParam{
 		"phase": {
 			Key:         "phase",
-			Value:       "initControlPlane,joinControlPlane,joinWorker,upgradeControlPlane,upgradeWorker",
+			Value:       "initControlPlane,joinControlPlane,joinWorker,upgradeControlPlane,upgradeWorker,upgradeEtcd",
 			Required:    true,
 			Default:     "initControlPlane",
 			Description: "phase",
@@ -88,6 +88,13 @@ func (k *KubeadmPlugin) Param() map[string]plugin.PluginParam {
 			Required:    false,
 			Default:     "bke",
 			Description: "clusterType enum[bke,bocloud]",
+		},
+		"etcdVersion": {
+			Key:         "etcdVersion",
+			Value:       "3.6.4",
+			Required:    false,
+			Default:     "",
+			Description: "etcd version number, used only for etcd upgrades",
 		},
 	}
 }
@@ -132,6 +139,18 @@ func (k *KubeadmPlugin) Execute(commands []string) ([]string, error) {
 		return nil, k.upgradeControlPlane(backupEtcd, parseCommands["clusterType"])
 	case utils.UpgradeWorker:
 		return nil, k.upgradeWorker()
+	case utils.UpgradeEtcd:
+		backupEtcd := false
+		if v, ok := parseCommands["backUpEtcd"]; ok {
+			backupEtcd = v == "true"
+		}
+
+		k.localK8sClient, err = clientutil.ClientSetFromManagerClusterSecret(k.GableNameSpace, k.clusterName)
+		if err != nil {
+			return nil, err
+		}
+
+		return nil, k.upgradeEtcd(backupEtcd, parseCommands["clusterType"])
 	default:
 		return nil, errors.New("unknown command")
 	}
@@ -214,15 +233,41 @@ func (k *KubeadmPlugin) joinWorker() error {
 	return nil
 }
 
-func (k *KubeadmPlugin) upgradeControlPlane(backUpEtcd bool, clusterType string) error {
-	log.Info("upgrade cluster in upgrade master node phase")
+// prepareUpgrade performs pre-upgrade tasks: backup etcd,
+// backup cluster config, pre-pull images, and get component pod hash values
+func (k *KubeadmPlugin) prepareUpgrade(backUpEtcd bool, clusterType string) (map[string]string, error) {
 	// step 1 backup etcd
 	log.Infof("backup etcd")
 	if backUpEtcd {
 		if err := k.backupEtcd(); err != nil {
-			return err
+			return nil, err
 		}
 	}
+
+	// step 2 backup cluster etc
+	log.Infof("backup cluster etc")
+	if err := k.backupClusterEtc(clusterType); err != nil {
+		return nil, err
+	}
+
+	// step 3 pre pull image
+	if err := k.upgradePrePullImageCommand(); err != nil {
+		log.Errorf("failed to upgrade pre pull image, err: %v", err)
+		return nil, err
+	}
+
+	// step 4 get component pod hash map
+	beforeHash, err := k.getBeforeUpgradeComponentPodHash()
+	if err != nil {
+		log.Errorf("failed to get before upgrade component pod hash, err: %v", err)
+		return nil, err
+	}
+
+	return beforeHash, nil
+}
+
+func (k *KubeadmPlugin) upgradeControlPlane(backUpEtcd bool, clusterType string) error {
+	log.Info("upgrade cluster in upgrade master node phase")
 
 	if clusterType == "bocloud" {
 		// 对于bocloud集群，需要先替换证书（重新创建manifests），重启kubelet容器，再升级组件，最后再次重启kubelet容器
@@ -231,22 +276,9 @@ func (k *KubeadmPlugin) upgradeControlPlane(backUpEtcd bool, clusterType string)
 
 	// step2 load certs
 
-	// step 2 backup cluster etc
-	log.Infof("backup cluster etc")
-	if err := k.backupClusterEtc(clusterType); err != nil {
-		return err
-	}
-
-	// step 1 pre pull image
-	if err := k.upgradePrePullImageCommand(); err != nil {
-		log.Errorf("failed to upgrade pre pull image, err: %v", err)
-		return err
-	}
-
-	// step 3 get component pod hash map
-	beforeHash, err := k.getBeforeUpgradeComponentPodHash()
+	// 执行升级前的准备工作
+	beforeHash, err := k.prepareUpgrade(backUpEtcd, clusterType)
 	if err != nil {
-		log.Errorf("failed to get before upgrade component pod hash, err: %v", err)
 		return err
 	}
 
@@ -306,6 +338,42 @@ func (k *KubeadmPlugin) upgradeWorker() error {
 	if err := k.installKubectlCommand(); err != nil {
 		return err
 	}
+	return nil
+}
+
+func (k *KubeadmPlugin) upgradeEtcd(backUpEtcd bool, clusterType string) error {
+	log.Info("upgrade etcd ")
+
+	// 执行升级前的准备工作
+	beforeHash, err := k.prepareUpgrade(backUpEtcd, clusterType)
+	if err != nil {
+		return err
+	}
+
+	// step 4 upgrade components one by one
+	log.Infof("upgrade components")
+	component := mfutil.Etcd
+	need, err := k.needUpgradeEtcd()
+	if err != nil {
+		log.Errorf("failed to check need upgrade component, err: %v", err)
+		return err
+	}
+	if !need {
+		log.Infof("component %s already upgrade to %s, skip upgrade", component, k.boot.BkeConfig.Cluster.EtcdVersion)
+		return nil
+	}
+
+	// generate new component static pod yaml
+	if err := k.upgradeControlPlaneManifestCommand(component); err != nil {
+		return err
+	}
+	podHash := beforeHash[component]
+	// wait component ready
+	if err := k.waitComponentReady(component, podHash); err != nil {
+		return err
+	}
+	log.Infof("component %s upgrade success", component)
+
 	return nil
 }
 
@@ -470,6 +538,21 @@ func (k *KubeadmPlugin) needUpgradeComponent(component string) (bool, error) {
 	// 判断镜像tag是否与bkeconfig中的集群版本共同
 	// 如果不同，则需要升级
 	if !strings.Contains(image, k.boot.BkeConfig.Cluster.KubernetesVersion) {
+		return true, nil
+	}
+	return false, err
+}
+
+func (k *KubeadmPlugin) needUpgradeEtcd() (bool, error) {
+	image, err := getStaticPodImage(k.localK8sClient, k.boot.HostName, mfutil.Etcd)
+	if err != nil {
+		return false, err
+	}
+	if image == "" {
+		return false, errors.New("component image is empty")
+	}
+
+	if !strings.Contains(image, k.boot.BkeConfig.Cluster.EtcdVersion) {
 		return true, nil
 	}
 	return false, err

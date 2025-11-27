@@ -28,15 +28,6 @@ func TestRemoveRepIP(t *testing.T) {
 
 }
 
-func TestChooseBindAddressForInterface(t *testing.T) {
-	forInterface, err := ChooseBindAddressForInterface("eth0")
-	if err != nil {
-		return
-	}
-	fmt.Println(forInterface)
-
-}
-
 func TestInterfaceIpExit(t *testing.T) {
 	ip := "192.168.0.1"
 	exit, err := InterfaceIpExit("eth0", ip)

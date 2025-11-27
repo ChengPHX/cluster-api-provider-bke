@@ -868,7 +868,7 @@ func (kp *kubeletPlugin) ensureImages(config map[string]string) error {
 	// 镜像路径中增加kubernetes前缀，因为kube-apiserver等 k8s components 静态pod yaml中也使用了kubernetes前缀
 	repo = fmt.Sprintf("%s/", strings.TrimRight(repo, "/"))
 
-	exporter := imagehelper.NewImageExporter(repo, clusterVersion)
+	exporter := imagehelper.NewImageExporter(repo, clusterVersion, "")
 	imageMap, err := exporter.ExportImageMapWithBootStrapPhase(config["phase"])
 	if err != nil {
 		return err

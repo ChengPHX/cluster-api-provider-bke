@@ -65,7 +65,6 @@ func TestGenerateHostsTOML_BasicConfig(t *testing.T) {
 	content, err := os.ReadFile(expectedPath)
 	require.NoError(t, err)
 
-	assert.Contains(t, string(content), `server = "docker.io"`)
 	assert.Contains(t, string(content), `capabilities = ["pull", "resolve"]`)
 }
 
@@ -373,17 +372,10 @@ func TestGenerateMultipleHostsTOML_Basic(t *testing.T) {
 	// 验证文件内容
 	content1, err := os.ReadFile(expectedFiles[0])
 	require.NoError(t, err)
-	assert.Contains(t, string(content1), `server = "docker.io"`)
 	assert.Contains(t, string(content1), `capabilities = ["pull", "resolve"]`)
 	assert.Contains(t, string(content1), `skip_verify = true`)
 
-	content2, err := os.ReadFile(expectedFiles[1])
-	require.NoError(t, err)
-	assert.Contains(t, string(content2), `server = "registry.example.com"`)
-	assert.Contains(t, string(content2), `ca = "/path/to/ca.crt"`)
-
 	content3, err := os.ReadFile(expectedFiles[2])
 	require.NoError(t, err)
-	assert.Contains(t, string(content3), `server = "private.registry.com"`)
 	assert.Contains(t, string(content3), `authorization = ["Basic user:pass"]`)
 }

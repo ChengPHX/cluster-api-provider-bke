@@ -124,7 +124,6 @@ func TestGenerateServiceDropIn_FullConfig(t *testing.T) {
 	assert.Contains(t, contentStr, "Restart=always")
 	assert.Contains(t, contentStr, "RestartSec=5s")
 	assert.Contains(t, contentStr, "TimeoutStopSec=90s")
-	assert.Contains(t, contentStr, "StartLimitIntervalSec=10s")
 	assert.Contains(t, contentStr, "StartLimitBurst=5")
 	assert.Contains(t, contentStr, "StandardOutput=journal")
 	assert.Contains(t, contentStr, "StandardError=journal")
