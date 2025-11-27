@@ -161,7 +161,8 @@ func (e *EnsureEtcdUpgrade) NeedExecute(old *bkev1beta1.BKECluster, new *bkev1be
 		return false
 	}
 
-	if new.Spec.ClusterConfig.Cluster.EtcdVersion == new.Status.EtcdVersion {
+	if old.Spec.ClusterConfig.Cluster.EtcdVersion == new.Spec.ClusterConfig.Cluster.EtcdVersion ||
+		new.Spec.ClusterConfig.Cluster.EtcdVersion == new.Status.EtcdVersion {
 		return false
 	}
 
