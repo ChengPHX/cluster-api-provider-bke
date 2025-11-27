@@ -380,15 +380,12 @@ func NormalizeVersion(version string) (string, error) {
 	return "v" + strings.Join(parts, "."), nil
 }
 
-// GetNeedUpgradeNodes returns nodes that need to be upgraded.
-func GetNeedUpgradeNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes) {
-	newConfig := bkeCluster.Spec.ClusterConfig
-
-	if bkeCluster.Status.OpenFuyaoVersion == "" {
-		return nil
-	}
-
-	oldVersion, err := NormalizeVersion(bkeCluster.Status.OpenFuyaoVersion)
+// compareVersionAndGetNodes is a helper function to compare versions and return nodes that need upgrading.
+func compareVersionAndGetNodes(
+	bkeCluster *bkev1beta1.BKECluster,
+	oldVersionStr, newVersionStr string,
+) (nodes bkenode.Nodes) {
+	oldVersion, err := NormalizeVersion(oldVersionStr)
 	if err != nil {
 		return nil
 	}
@@ -397,7 +394,7 @@ func GetNeedUpgradeNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes
 		return nil
 	}
 
-	newVersion, err := NormalizeVersion(newConfig.Cluster.OpenFuyaoVersion)
+	newVersion, err := NormalizeVersion(newVersionStr)
 	if err != nil {
 		return nil
 	}
@@ -406,12 +403,8 @@ func GetNeedUpgradeNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes
 		return nil
 	}
 
-	// step 2 compare cluster version upgrade
+	// compare cluster version upgrade
 	switch version.Compare(newv, oldv) {
-	case -1:
-		// do nothing
-	case 0:
-		// do nothing
 	case 1:
 		statusNodes := GetBKENodesFromNodesStatus(bkeCluster.Status.NodesStatus)
 		for _, node := range statusNodes {
@@ -420,10 +413,24 @@ func GetNeedUpgradeNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes
 			}
 			nodes = append(nodes, node)
 		}
-
 		return nodes
+	default:
+		// case -1 or 0: do nothing
+		return nil
 	}
-	return nil
+}
+
+// GetNeedUpgradeNodes returns nodes that need to be upgraded.
+func GetNeedUpgradeNodes(bkeCluster *bkev1beta1.BKECluster) bkenode.Nodes {
+	if bkeCluster.Status.OpenFuyaoVersion == "" {
+		return nil
+	}
+
+	return compareVersionAndGetNodes(
+		bkeCluster,
+		bkeCluster.Status.OpenFuyaoVersion,
+		bkeCluster.Spec.ClusterConfig.Cluster.OpenFuyaoVersion,
+	)
 }
 
 // GetNeedUpgradeMasterNodes returns master nodes that need to be upgraded.
@@ -592,4 +599,13 @@ func GetRemoteNodeByBKENode(ctx context.Context, clientSet *kubernetes.Clientset
 // GetClientURLByIP formats an etcd client URL from an IP address.
 func GetClientURLByIP(ip string) string {
 	return fmt.Sprintf("https://%s:2379", ip)
+}
+
+// GetNeedUpgradeEtcds returns etcds that need to be upgraded.
+func GetNeedUpgradeEtcds(bkeCluster *bkev1beta1.BKECluster) bkenode.Nodes {
+	return compareVersionAndGetNodes(
+		bkeCluster,
+		bkeCluster.Status.EtcdVersion,
+		bkeCluster.Spec.ClusterConfig.Cluster.EtcdVersion,
+	)
 }

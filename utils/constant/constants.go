@@ -183,6 +183,11 @@ const (
 	WorkerUpgradeFailedReason  = "WorkerUpgradeFailed"
 	WorkerUpgradeSucceedReason = "WorkerUpgradeSucceed"
 
+	EtcdUpgradingReason = "EtcdUpgrading"
+	EtcdUpgradedReason  = "EtcdUpgraded"
+	EtcdUpgradeFailed   = "EtcdUpgradeFailed"
+	EtcdUpgradeSuccess  = "EtcdUpgradeSuccess"
+
 	ContainerdUpgradingReason = "ContainerdUpgrading"
 	ContainerdUpgradeFailed   = "ContainerdUpgradeFailed"
 	ContainerdUpgradeSuccess  = "ContainerdUpgradeSuccess"
