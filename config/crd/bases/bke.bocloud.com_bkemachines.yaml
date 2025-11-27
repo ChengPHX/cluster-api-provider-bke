@@ -3,7 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    controller-gen.kubebuilder.io/version: v0.19.0
+    controller-gen.kubebuilder.io/version: v0.16.5
   labels:
     cluster.x-k8s.io/provider: infrastructure-bke
     cluster.x-k8s.io/v1beta1: v1beta1
@@ -139,148 +139,150 @@ spec:
               node:
                 properties:
                   apiServer:
-                    description: APIServer contains additional settings for the API
-                      server component
+                    description: APIServer contains extra settings for the api server
+                      control plane component
                     properties:
                       certSANs:
                         description: CertSANs sets extra Subject Alternative Names
-                          for the API Server signing certificate
+                          for the API Server signing cert.
                         items:
                           type: string
                         type: array
                       extraArgs:
                         additionalProperties:
                           type: string
-                        description: ExtraArgs specifies additional command line flags
-                          to pass to the control plane component
+                        description: ExtraArgs is an extra set of flags to pass to
+                          the control plane component.
                         type: object
                       extraVolumes:
-                        description: ExtraVolumes specifies additional host volumes
-                          to mount to the control plane component
+                        description: ExtraVolumes is an extra set of host volumes,
+                          mounted to the control plane component.
                         items:
-                          description: HostPathMount describes volumes that are mounted
-                            from the host into pods
+                          description: |-
+                            HostPathMount contains elements describing volumes that are mounted from the
+                            host.
                           properties:
                             hostPath:
-                              description: HostPath specifies the path on the host
-                                that will be mounted into the pod
+                              description: |-
+                                HostPath is the path in the host that will be mounted inside
+                                the pod.
                               type: string
                             mountPath:
-                              description: MountPath specifies the path inside the
-                                pod where the hostPath will be mounted
+                              description: MountPath is the path inside the pod where
+                                hostPath will be mounted.
                               type: string
                             name:
-                              description: Name specifies the name of the volume within
-                                the pod template
+                              description: Name of the volume inside the pod template.
                               type: string
                             pathType:
-                              description: PathType specifies the type of the HostPath
+                              description: PathType is the type of the HostPath.
                               type: string
                             readOnly:
-                              description: ReadOnly specifies whether the volume should
-                                be mounted as read-only
+                              description: ReadOnly controls write access to the volume
                               type: boolean
                           type: object
                         type: array
                       host:
-                        description: Host sets the Host for the API server to advertise.
+                        description: AdvertiseAddress sets the IP address for the
+                          API server to advertise.
                         type: string
                       port:
-                        description: Port sets the secure port for the API Server
-                          to bind to. Defaults to 6443.
+                        description: |-
+                          BindPort sets the secure port for the API Server to bind to.
+                          Defaults to 6443.
                         format: int32
                         type: integer
                     type: object
                   controllerManager:
-                    description: ControllerManager contains additional settings for
-                      the controller manager component
+                    description: ControllerManager contains extra settings for the
+                      controller manager control plane component
                     properties:
                       extraArgs:
                         additionalProperties:
                           type: string
-                        description: ExtraArgs specifies additional command line flags
-                          to pass to the control plane component
+                        description: ExtraArgs is an extra set of flags to pass to
+                          the control plane component.
                         type: object
                       extraVolumes:
-                        description: ExtraVolumes specifies additional host volumes
-                          to mount to the control plane component
+                        description: ExtraVolumes is an extra set of host volumes,
+                          mounted to the control plane component.
                         items:
-                          description: HostPathMount describes volumes that are mounted
-                            from the host into pods
+                          description: |-
+                            HostPathMount contains elements describing volumes that are mounted from the
+                            host.
                           properties:
                             hostPath:
-                              description: HostPath specifies the path on the host
-                                that will be mounted into the pod
+                              description: |-
+                                HostPath is the path in the host that will be mounted inside
+                                the pod.
                               type: string
                             mountPath:
-                              description: MountPath specifies the path inside the
-                                pod where the hostPath will be mounted
+                              description: MountPath is the path inside the pod where
+                                hostPath will be mounted.
                               type: string
                             name:
-                              description: Name specifies the name of the volume within
-                                the pod template
+                              description: Name of the volume inside the pod template.
                               type: string
                             pathType:
-                              description: PathType specifies the type of the HostPath
+                              description: PathType is the type of the HostPath.
                               type: string
                             readOnly:
-                              description: ReadOnly specifies whether the volume should
-                                be mounted as read-only
+                              description: ReadOnly controls write access to the volume
                               type: boolean
                           type: object
                         type: array
                     type: object
                   etcd:
-                    description: Etcd contains configuration for etcd
+                    description: Etcd holds configuration for etcd
                     properties:
                       dataDir:
                         description: |-
-                          DataDir specifies the directory path where etcd will store its data.
-                          If not specified, defaults to "/var/lib/etcd".
+                          DataDir is the directory etcd will place its data.
+                          Defaults to "/var/lib/etcd".
                         type: string
                       extraArgs:
                         additionalProperties:
                           type: string
-                        description: ExtraArgs specifies additional command line flags
-                          to pass to the control plane component
+                        description: ExtraArgs is an extra set of flags to pass to
+                          the control plane component.
                         type: object
                       extraVolumes:
-                        description: ExtraVolumes specifies additional host volumes
-                          to mount to the control plane component
+                        description: ExtraVolumes is an extra set of host volumes,
+                          mounted to the control plane component.
                         items:
-                          description: HostPathMount describes volumes that are mounted
-                            from the host into pods
+                          description: |-
+                            HostPathMount contains elements describing volumes that are mounted from the
+                            host.
                           properties:
                             hostPath:
-                              description: HostPath specifies the path on the host
-                                that will be mounted into the pod
+                              description: |-
+                                HostPath is the path in the host that will be mounted inside
+                                the pod.
                               type: string
                             mountPath:
-                              description: MountPath specifies the path inside the
-                                pod where the hostPath will be mounted
+                              description: MountPath is the path inside the pod where
+                                hostPath will be mounted.
                               type: string
                             name:
-                              description: Name specifies the name of the volume within
-                                the pod template
+                              description: Name of the volume inside the pod template.
                               type: string
                             pathType:
-                              description: PathType specifies the type of the HostPath
+                              description: PathType is the type of the HostPath.
                               type: string
                             readOnly:
-                              description: ReadOnly specifies whether the volume should
-                                be mounted as read-only
+                              description: ReadOnly controls write access to the volume
                               type: boolean
                           type: object
                         type: array
                       peerCertSANs:
-                        description: PeerCertSANs defines additional Subject Alternative
-                          Names (SANs) for the etcd peer-to-peer communication certificate.
+                        description: PeerCertSANs sets extra Subject Alternative Names
+                          for the etcd peer signing cert.
                         items:
                           type: string
                         type: array
                       serverCertSANs:
-                        description: ServerCertSANs defines additional Subject Alternative
-                          Names (SANs) for the etcd server certificate.
+                        description: ServerCertSANs sets extra Subject Alternative
+                          Names for the etcd server signing cert.
                         items:
                           type: string
                         type: array
@@ -297,34 +299,34 @@ spec:
                       extraArgs:
                         additionalProperties:
                           type: string
-                        description: ExtraArgs specifies additional command line flags
-                          to pass to the control plane component
+                        description: ExtraArgs is an extra set of flags to pass to
+                          the control plane component.
                         type: object
                       extraVolumes:
-                        description: ExtraVolumes specifies additional host volumes
-                          to mount to the control plane component
+                        description: ExtraVolumes is an extra set of host volumes,
+                          mounted to the control plane component.
                         items:
-                          description: HostPathMount describes volumes that are mounted
-                            from the host into pods
+                          description: |-
+                            HostPathMount contains elements describing volumes that are mounted from the
+                            host.
                           properties:
                             hostPath:
-                              description: HostPath specifies the path on the host
-                                that will be mounted into the pod
+                              description: |-
+                                HostPath is the path in the host that will be mounted inside
+                                the pod.
                               type: string
                             mountPath:
-                              description: MountPath specifies the path inside the
-                                pod where the hostPath will be mounted
+                              description: MountPath is the path inside the pod where
+                                hostPath will be mounted.
                               type: string
                             name:
-                              description: Name specifies the name of the volume within
-                                the pod template
+                              description: Name of the volume inside the pod template.
                               type: string
                             pathType:
-                              description: PathType specifies the type of the HostPath
+                              description: PathType is the type of the HostPath.
                               type: string
                             readOnly:
-                              description: ReadOnly specifies whether the volume should
-                                be mounted as read-only
+                              description: ReadOnly controls write access to the volume
                               type: boolean
                           type: object
                         type: array
@@ -336,8 +338,6 @@ spec:
                   labels:
                     description: Node Labels
                     items:
-                      description: Label represents a key-value pair used for setting
-                        labels on Kubernetes nodes
                       properties:
                         key:
                           type: string
@@ -357,40 +357,40 @@ spec:
                       type: string
                     type: array
                   scheduler:
-                    description: Scheduler contains additional settings for the scheduler
-                      component
+                    description: Scheduler contains extra settings for the scheduler
+                      control plane component
                     properties:
                       extraArgs:
                         additionalProperties:
                           type: string
-                        description: ExtraArgs specifies additional command line flags
-                          to pass to the control plane component
+                        description: ExtraArgs is an extra set of flags to pass to
+                          the control plane component.
                         type: object
                       extraVolumes:
-                        description: ExtraVolumes specifies additional host volumes
-                          to mount to the control plane component
+                        description: ExtraVolumes is an extra set of host volumes,
+                          mounted to the control plane component.
                         items:
-                          description: HostPathMount describes volumes that are mounted
-                            from the host into pods
+                          description: |-
+                            HostPathMount contains elements describing volumes that are mounted from the
+                            host.
                           properties:
                             hostPath:
-                              description: HostPath specifies the path on the host
-                                that will be mounted into the pod
+                              description: |-
+                                HostPath is the path in the host that will be mounted inside
+                                the pod.
                               type: string
                             mountPath:
-                              description: MountPath specifies the path inside the
-                                pod where the hostPath will be mounted
+                              description: MountPath is the path inside the pod where
+                                hostPath will be mounted.
                               type: string
                             name:
-                              description: Name specifies the name of the volume within
-                                the pod template
+                              description: Name of the volume inside the pod template.
                               type: string
                             pathType:
-                              description: PathType specifies the type of the HostPath
+                              description: PathType is the type of the HostPath.
                               type: string
                             readOnly:
-                              description: ReadOnly specifies whether the volume should
-                                be mounted as read-only
+                              description: ReadOnly controls write access to the volume
                               type: boolean
                           type: object
                         type: array
