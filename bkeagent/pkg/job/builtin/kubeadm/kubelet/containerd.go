@@ -69,7 +69,7 @@ func (kp *kubeletPlugin) removeKubeletContainers(config map[string]string) error
 	repo := config["imageRepo"]
 	clusterVersion := config["kubernetesVersion"]
 
-	exporter := imagehelper.NewImageExporter(repo, clusterVersion)
+	exporter := imagehelper.NewImageExporter(repo, clusterVersion, "")
 	images, err := exporter.ExportImageList()
 	if err != nil {
 		return err

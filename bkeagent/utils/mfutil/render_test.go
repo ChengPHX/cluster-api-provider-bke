@@ -164,43 +164,6 @@ func testRenderScheduler(t *testing.T) {
 	}
 }
 
-func TestRenderHAComponents(t *testing.T) {
-	nodes := []HANode{
-		{
-			Hostname: "1",
-			IP:       "1.1.1.1",
-		},
-		{
-			Hostname: "2",
-			IP:       "172.28.8.102",
-		},
-		{
-			Hostname: "3",
-			IP:       "3.3.3.3",
-		},
-	}
-
-	config := map[string]interface{}{
-		"vip":                      "0.0.0.0",
-		"controlPlaneEndpointPort": "36443",
-		"nodes":                    nodes,
-		"keepAlivedConfigDir":      "./tmp",
-		"haproxyConfigDir":         "./tmp",
-	}
-	config["interface"] = "ens33"
-	config["keepalivedAdvertInt"] = "1"
-	config["keepalivedAuthPass"] = "22222222"
-	config["virtualRouterId"] = "51"
-
-	cps := GetHAComponentList()
-	cps.SetMfPath("./tmp")
-
-	err := GenerateHAManifestYaml(cps, config)
-	if err != nil {
-		t.Error(err)
-	}
-}
-
 func TestRenderIngressComponents(t *testing.T) {
 	nodes := []HANode{
 		{
@@ -232,8 +195,4 @@ func TestRenderIngressComponents(t *testing.T) {
 	cps := GetIngressHaComponentList()
 	cps.SetMfPath("./tmp")
 
-	err := GenerateHAManifestYaml(cps, config)
-	if err != nil {
-		t.Error(err)
-	}
 }

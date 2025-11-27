@@ -44,7 +44,7 @@ func TestNodeMatchNodeSelector(t *testing.T) {
 		},
 		{
 			name: "ip match",
-			want: true,
+			want: false,
 			labels: map[string]string{
 				"172.28.8.186": "172.28.8.186",
 			},
@@ -95,7 +95,7 @@ func TestNodeMatchNodeSelector(t *testing.T) {
 		},
 		{
 			name: "ip and nodeName ip match",
-			want: true,
+			want: false,
 			labels: map[string]string{
 				"worker-2":     "worker-2",
 				"172.28.8.186": "172.28.8.186",

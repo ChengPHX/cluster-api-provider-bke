@@ -508,7 +508,14 @@ func etcdFuncMap() *template.FuncMap {
 			return strings.Join(result, ",")
 		},
 		"imageInfo": func(cfg *BootScope) string {
-			return fmt.Sprintf("%s:of-%s", bkeinit.DefaultEtcdImageName, bkeinit.DefaultEtcdImageTag)
+			var etcdVersion string
+			if cfg.BkeConfig.Cluster.EtcdVersion != "" {
+				etcdVersion = cfg.BkeConfig.Cluster.EtcdVersion
+			} else {
+				etcdVersion = bkeinit.DefaultEtcdImageTag
+			}
+
+			return fmt.Sprintf("%s:of-%s", bkeinit.DefaultEtcdImageName, etcdVersion)
 		},
 		"dataDir": func(cfg *BootScope) string {
 			if cfg.CurrentNode.Etcd != nil && cfg.CurrentNode.Etcd.DataDir != "" {

@@ -28,7 +28,7 @@ func TestServiceGenerator_GenerateService_NilConfig(t *testing.T) {
 	generator := NewServiceData(tempDir)
 
 	// 2. 传入 nil 配置，执行生成
-	err := generator.GenerateService(nil)
+	err := generator.GenerateService(nil, nil, nil)
 	if err == nil {
 		t.Fatal("GenerateService 传入 nil 配置时未返回错误，不符合预期")
 	}
@@ -62,7 +62,7 @@ func TestServiceGenerator_GenerateService_PartialConfig(t *testing.T) {
 	}
 
 	// 3. 执行生成
-	err := generator.GenerateService(testConfig)
+	err := generator.GenerateService(testConfig, nil, nil)
 	if err != nil {
 		t.Fatalf("GenerateService 失败：%v", err)
 	}

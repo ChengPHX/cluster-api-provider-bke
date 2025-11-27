@@ -719,8 +719,9 @@ func exportImageList(cfg *bkev1beta1.BKEConfig) []string {
 	conf := bkeinit.BkeConfig(*cfg)
 	repo := fmt.Sprintf("%s/", strings.TrimRight(conf.ImageRepo(), "/"))
 	k8sVersion := cfg.Cluster.KubernetesVersion
+	etcdVersion := cfg.Cluster.EtcdVersion
 
-	exporter := imagehelper.NewImageExporter(repo, k8sVersion)
+	exporter := imagehelper.NewImageExporter(repo, k8sVersion, etcdVersion)
 	images, _ = exporter.ExportImageList()
 
 	//images = append(images, fmt.Sprintf("%s%s:%s", repo, bkeinit.DefaultAPIServerImageName, cfg.Cluster.KubernetesVersion))
@@ -870,7 +871,7 @@ func (ep *EnvPlugin) downloadCriDockerd() error {
 			return nil
 		}
 		repo := cfg.ImageRepo()
-		exporter := imagehelper.NewImageExporter(repo, k8sVersion)
+		exporter := imagehelper.NewImageExporter(repo, k8sVersion, "")
 		imageMap, _ := exporter.ExportImageMap()
 		sandboxImage = imageMap[bkeinit.DefaultPauseImageName]
 		baseDownloadUrl := bkesource.GetCustomDownloadPath(cfg.YumRepo())

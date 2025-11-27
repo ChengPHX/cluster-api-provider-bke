@@ -25,7 +25,7 @@ require (
 	golang.org/x/sys v0.34.0
 	google.golang.org/grpc v1.72.2
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1
-	gopkg.openfuyao.cn/bkecommon v0.0.14
+	gopkg.openfuyao.cn/bkecommon v0.0.20
 	k8s.io/api v0.32.0
 	k8s.io/apiextensions-apiserver v0.32.0
 	k8s.io/apimachinery v0.32.0
@@ -36,8 +36,6 @@ require (
 )
 
 replace github.com/opencontainers/runtime-spec => github.com/opencontainers/runtime-spec v1.1.0-rc.2
-
-replace gopkg.openfuyao.cn/bkecommon => gitcode.com/youou1/bkecommon v0.0.0-20251030025406-11a647297f93
 
 replace (
 	github.com/Microsoft/hcsshim => github.com/Microsoft/hcsshim v0.11.7
