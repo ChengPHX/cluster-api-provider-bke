@@ -36,7 +36,6 @@ var (
 		NewEnsureProviderSelfUpgrade,
 		NewEnsureAgentUpgrade,
 		NewEnsureContainerdUpgrade,
-		NewEnsureEtcdUpgrade,
 		NewEnsureWorkerUpgrade,
 		NewEnsureMasterUpgrade,
 		NewEnsureWorkerDelete,
