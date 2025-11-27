@@ -24,8 +24,8 @@ require (
 	gomodules.xyz/jsonpatch/v2 v2.4.0
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1
 	gopkg.in/yaml.v3 v3.0.1
-	gopkg.openfuyao.cn/bkeagent v0.0.10
-	gopkg.openfuyao.cn/bkecommon v0.0.20
+	gopkg.openfuyao.cn/bkeagent v0.0.9
+	gopkg.openfuyao.cn/bkecommon v0.0.19
 	gotest.tools/v3 v3.4.0
 	helm.sh/helm/v3 v3.19.0
 	k8s.io/api v0.34.0
