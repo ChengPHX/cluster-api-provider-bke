@@ -140,3 +140,52 @@ func TestPatchVersion(t *testing.T) {
 		})
 	}
 }
+
+func TestNeedUpgrade(t *testing.T) {
+	tests := []struct {
+		name     string
+		oldV     string
+		newV     string
+		expected bool
+	}{
+		// --- Case 1: from v25.09 ---
+		{"v25.09 to v25.10-rc.2", "v25.09", "v25.10-rc.2", true},
+		{"v25.09 to v25.10", "v25.09", "v25.10", true},
+		{"v25.09 to v25.12", "v25.09", "v25.12", true},
+		{"v25.09 to v25.12-rc.1", "v25.09", "v25.12-rc.1", true},
+
+		// --- Case 2: from v25.10 ---
+		{"v25.10 to v25.10.2", "v25.10", "v25.10.2", true},
+		{"v25.10 to v25.12", "v25.10", "v25.12", true},
+		{"v25.10 to v25.12-rc.1", "v25.10", "v25.12-rc.1", true},
+
+		// --- Case 3: from v25.10-rc.2 ---
+		{"v25.10-rc.2 to v25.10", "v25.10-rc.2", "v25.10", true},
+		{"v25.10-rc.2 to v25.12", "v25.10-rc.2", "v25.12", true},
+		{"v25.10-rc.2 to v25.12-rc.1", "v25.10-rc.2", "v25.12-rc.1", true},
+
+		// --- Edge: no upgrade needed ---
+		{"same version", "v25.10", "v25.10", false},
+		{"downgrade", "v25.10", "v25.09", false},
+		{"rc to earlier rc", "v25.10-rc.2", "v25.10-rc.1", false},
+		{"patch to lower patch", "v25.10.2", "v25.10.1", false},
+
+		// --- Pre-release ordering ---
+		{"rc to final", "v25.10-rc.2", "v25.10", true},
+		{"final to rc (should be false)", "v25.10", "v25.10-rc.3", false}, // rc < final
+
+		// --- Invalid versions ---
+		{"invalid old", "invalid", "v25.10", false},
+		{"invalid new", "v25.10", "not-a-version", false},
+		{"both invalid", "foo", "bar", false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := NeedUpgrade(tt.oldV, tt.newV)
+			if got != tt.expected {
+				t.Errorf("NeedUpgrade(%q, %q) = %v, want %v", tt.oldV, tt.newV, got, tt.expected)
+			}
+		})
+	}
+}

@@ -109,7 +109,7 @@ func (e *EnsureComponentUpgrade) isComponentNeedUpgrade(old *bkev1beta1.BKEClust
 		return e.isPatchVersion(new.Spec.ClusterConfig.Cluster.OpenFuyaoVersion)
 	}
 	// 非初次安装，需要根据status和spec中的openFuyao版本判断是否需要进行核心组件的升级处理
-	nodes := phaseutil.GetNeedUpgradeNodes(new)
+	nodes := phaseutil.GetNeedUpgradeComponentNodes(new)
 	if nodes == nil || nodes.Length() == 0 {
 		return false
 	}
@@ -243,7 +243,6 @@ func (e *EnsureComponentUpgrade) updatePodImageTag(update *phaseutil.ImageUpdate
 	pods, err := e.findMatchingPods(update.NameSpace, update.PodPrefix)
 	if err != nil {
 		return fmt.Errorf("failed to find matching %s/%s pods: %v", update.NameSpace, update.PodPrefix, err)
-
 	}
 
 	if len(pods) == 0 {

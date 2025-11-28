@@ -11,6 +11,7 @@ require (
 	github.com/evanphx/json-patch v5.9.11+incompatible
 	github.com/go-logr/logr v1.4.3
 	github.com/google/uuid v1.6.0
+	github.com/hashicorp/go-version v1.8.0
 	github.com/onsi/ginkgo/v2 v2.23.4
 	github.com/pkg/errors v0.9.1
 	github.com/pkg/sftp v1.13.6
