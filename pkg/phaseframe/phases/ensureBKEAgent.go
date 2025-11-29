@@ -11,7 +11,6 @@ import (
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	bkevalidate "gopkg.openfuyao.cn/bkecommon/cluster/validation"
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	ctrl "sigs.k8s.io/controller-runtime"
 
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
@@ -96,16 +95,12 @@ func (e *EnsureBKEAgent) NeedExecute(old *bkev1beta1.BKECluster, new *bkev1beta1
 }
 
 func (e *EnsureBKEAgent) loadLocalKubeConfig() error {
-	ctx, c, _, _, log := e.Ctx.Untie()
-	// getLocalClusterKubeconfig
-	localKubeConfig, err := phaseutil.GetLocalKubeConfig(ctx, c)
+	ctx, c, bkeCluster, _, log := e.Ctx.Untie()
+	// generate low-privilege kubeconfig for bkeagent
+	localKubeConfig, err := phaseutil.GenerateLowPrivilegeKubeConfig(ctx, c, bkeCluster)
 	if err != nil {
-		if apierrors.IsNotFound(err) {
-			log.Error(constant.BKEAgentNotReadyReason, "Local kubeconfig secret not found")
-			return errors.New("Local kubeconfig secret not found")
-		}
-		log.Error(constant.BKEAgentNotReadyReason, "Failed to get local kubeconfig secret, err：%v", err)
-		return errors.Errorf("Failed to get local kubeconfig secret, err：%v", err)
+		log.Error(constant.BKEAgentNotReadyReason, "Failed to generate low-privilege kubeconfig, err：%v", err)
+		return errors.Wrap(err, "failed to generate low-privilege kubeconfig")
 	}
 	e.localKubeConfig = localKubeConfig
 	return nil
