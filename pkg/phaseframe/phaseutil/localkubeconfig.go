@@ -23,6 +23,13 @@ import (
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
 )
 
+// managementClusterCA contains the parsed CA certificate, private key, and certificate bytes
+type managementClusterCA struct {
+	cert      *x509.Certificate
+	key       *rsa.PrivateKey
+	certBytes []byte
+}
+
 func GetLocalKubeConfig(ctx context.Context, c client.Client) ([]byte, error) {
 	// get kubeconfig
 	localKubeConfigSecret := &corev1.Secret{}
@@ -35,25 +42,22 @@ func GetLocalKubeConfig(ctx context.Context, c client.Client) ([]byte, error) {
 
 // GenerateLowPrivilegeKubeConfig generates a low-privilege kubeconfig for bkeagent
 func GenerateLowPrivilegeKubeConfig(ctx context.Context, c client.Client, bkeCluster *bkev1beta1.BKECluster) ([]byte, error) {
-	// Step 1: Extract server URL from local kubeconfig
+
 	serverURL, err := extractServerURLFromLocalKubeConfig(ctx, c)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to extract server URL")
 	}
 
-	// Step 2: Parse CA certificate and key
-	caCert, caKey, caCertBytes, err := parseManagementClusterCA()
+	ca, err := parseManagementClusterCA()
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to parse management cluster CA")
 	}
 
-	// Step 3: Generate client certificate and kubeconfig
-	kubeconfig, err := generateKubeConfigWithCert(serverURL, caCert, caKey, caCertBytes)
+	kubeconfig, err := generateKubeConfigWithCert(serverURL, ca)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to generate kubeconfig")
 	}
 
-	// Step 4: Create RBAC resources to restrict permissions
 	if err := createBKEAgentRBAC(ctx, c, bkeCluster); err != nil {
 		return nil, errors.Wrap(err, "failed to create RBAC resources")
 	}
@@ -83,41 +87,45 @@ func extractServerURLFromLocalKubeConfig(ctx context.Context, c client.Client) (
 }
 
 // parseManagementClusterCA parses the management cluster CA certificate and key
-func parseManagementClusterCA() (*x509.Certificate, *rsa.PrivateKey, []byte, error) {
+func parseManagementClusterCA() (*managementClusterCA, error) {
 	caCertBytes, caKeyBytes, err := getManagementClusterCA()
 	if err != nil {
-		return nil, nil, nil, errors.Wrap(err, "failed to get management cluster CA")
+		return nil, errors.Wrap(err, "failed to get management cluster CA")
 	}
 
 	caCerts, err := crypto.ParseCertsPEM(caCertBytes)
 	if err != nil {
-		return nil, nil, nil, errors.Wrap(err, "failed to parse CA certificate")
+		return nil, errors.Wrap(err, "failed to parse CA certificate")
 	}
 	if len(caCerts) == 0 {
-		return nil, nil, nil, errors.New("CA certificate is empty")
+		return nil, errors.New("CA certificate is empty")
 	}
 
 	caKey, err := crypto.ParsePrivateKeyPEM(caKeyBytes)
 	if err != nil {
-		return nil, nil, nil, errors.Wrap(err, "failed to parse CA private key")
+		return nil, errors.Wrap(err, "failed to parse CA private key")
 	}
 
 	rsaKey, ok := caKey.(*rsa.PrivateKey)
 	if !ok {
-		return nil, nil, nil, errors.New("CA private key is not RSA private key")
+		return nil, errors.New("CA private key is not RSA private key")
 	}
 
-	return caCerts[0], rsaKey, caCertBytes, nil
+	return &managementClusterCA{
+		cert:      caCerts[0],
+		key:       rsaKey,
+		certBytes: caCertBytes,
+	}, nil
 }
 
 // generateKubeConfigWithCert generates kubeconfig with client certificate
-func generateKubeConfigWithCert(serverURL string, caCert *x509.Certificate, caKey *rsa.PrivateKey, caCertBytes []byte) ([]byte, error) {
-	clientCert, clientKey, err := generateBKEAgentClientCert(caCert, caKey)
+func generateKubeConfigWithCert(serverURL string, ca *managementClusterCA) ([]byte, error) {
+	clientCert, clientKey, err := generateBKEAgentClientCert(ca.cert, ca.key)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to generate client certificate")
 	}
 
-	kubeconfig, err := createKubeConfigWithClientCert(serverURL, clientCert, clientKey, caCertBytes)
+	kubeconfig, err := createKubeConfigWithClientCert(serverURL, clientCert, clientKey, ca.certBytes)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to create kubeconfig")
 	}
@@ -131,7 +139,6 @@ func getManagementClusterCA() ([]byte, []byte, error) {
 	caCertPath := "/etc/kubernetes/ca.crt"
 	caKeyPath := "/etc/kubernetes/ca.key"
 
-	// Read CA certificate
 	certBytes, err := os.ReadFile(caCertPath)
 	if err != nil {
 		return nil, nil, errors.Wrapf(err, "failed to read CA certificate from %s", caCertPath)
@@ -140,7 +147,6 @@ func getManagementClusterCA() ([]byte, []byte, error) {
 		return nil, nil, errors.Errorf("CA certificate file %s is empty", caCertPath)
 	}
 
-	// Read CA private key
 	keyBytes, err := os.ReadFile(caKeyPath)
 	if err != nil {
 		return nil, nil, errors.Wrapf(err, "failed to read CA private key from %s", caKeyPath)
@@ -153,9 +159,7 @@ func getManagementClusterCA() ([]byte, []byte, error) {
 }
 
 // generateBKEAgentClientCert generates a client certificate for bkeagent
-// with CN=bkeagent-cert-user and valid for 100 years
 func generateBKEAgentClientCert(caCert *x509.Certificate, caKey *rsa.PrivateKey) (*x509.Certificate, *rsa.PrivateKey, error) {
-	// Create certificate configuration
 	certConfig := &pkiutil.BKECert{
 		BaseName: "bkeagent-client",
 		Name:     "bkeagent-client",
@@ -169,7 +173,6 @@ func generateBKEAgentClientCert(caCert *x509.Certificate, caKey *rsa.PrivateKey)
 		},
 	}
 
-	// Generate certificate and key
 	cert, key, err := pkiutil.NewCertAndKey(certConfig, caCert, caKey)
 	if err != nil {
 		return nil, nil, errors.Wrap(err, "failed to generate certificate and key")
@@ -180,37 +183,30 @@ func generateBKEAgentClientCert(caCert *x509.Certificate, caKey *rsa.PrivateKey)
 
 // createKubeConfigWithClientCert creates a kubeconfig with client certificate authentication
 func createKubeConfigWithClientCert(serverURL string, clientCert *x509.Certificate, clientKey *rsa.PrivateKey, caCertBytes []byte) ([]byte, error) {
-	// Encode certificate and key to PEM
 	clientCertPEM := pkiutil.EncodeCertToPEM(clientCert)
 	clientKeyPEM := pkiutil.EncodeKeyToPEM(clientKey)
 
-	// Create kubeconfig structure
 	config := api.NewConfig()
 
-	// Create cluster
 	clusterName := "management-cluster"
 	config.Clusters[clusterName] = &api.Cluster{
 		Server:                   serverURL,
 		CertificateAuthorityData: caCertBytes,
 	}
 
-	// Create context
 	contextName := "bkeagent-context"
 	config.Contexts[contextName] = &api.Context{
 		Cluster:  clusterName,
 		AuthInfo: "bkeagent-cert-user",
 	}
 
-	// Create auth info with client certificate
 	config.AuthInfos["bkeagent-cert-user"] = &api.AuthInfo{
 		ClientCertificateData: clientCertPEM,
 		ClientKeyData:         clientKeyPEM,
 	}
 
-	// Set current context
 	config.CurrentContext = contextName
 
-	// Write kubeconfig to bytes
 	kubeconfigBytes, err := clientcmd.Write(*config)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to write kubeconfig")
@@ -219,15 +215,12 @@ func createKubeConfigWithClientCert(serverURL string, clientCert *x509.Certifica
 	return kubeconfigBytes, nil
 }
 
-// createBKEAgentRBAC creates all necessary RBAC resources for bkeagent
-// including ClusterRoles, RoleBindings, and ClusterRoleBinding
+// createBKEAgentRBAC creates all necessary RBAC resources for bkeagent including ClusterRoles, RoleBindings, and ClusterRoleBinding
 func createBKEAgentRBAC(ctx context.Context, c client.Client, bkeCluster *bkev1beta1.BKECluster) error {
-	// Step 1: Create ClusterRoles
 	if err := createBKEAgentClusterRoles(ctx, c); err != nil {
 		return errors.Wrap(err, "failed to create ClusterRoles")
 	}
 
-	// Step 2: Create RoleBindings for fixed namespaces
 	if err := createRoleBindingForNamespace(ctx, c, "kube-system", "bkeagent-readonly"); err != nil {
 		return errors.Wrap(err, "failed to create RoleBinding for kube-system")
 	}
@@ -235,7 +228,6 @@ func createBKEAgentRBAC(ctx context.Context, c client.Client, bkeCluster *bkev1b
 		return errors.Wrap(err, "failed to create RoleBinding for bke-system")
 	}
 
-	// Step 3: Create RoleBinding for BKECluster namespace (readwrite)
 	if bkeCluster != nil {
 		clusterNamespace := bkeCluster.Namespace
 		if clusterNamespace != "" {
@@ -245,7 +237,6 @@ func createBKEAgentRBAC(ctx context.Context, c client.Client, bkeCluster *bkev1b
 		}
 	}
 
-	// Step 4: Create ClusterRoleBinding for CRD resources
 	if err := createBKEAgentClusterRoleBinding(ctx, c); err != nil {
 		return errors.Wrap(err, "failed to create ClusterRoleBinding")
 	}
@@ -292,11 +283,6 @@ func createReadonlyClusterRole(ctx context.Context, c client.Client) error {
 				Resources: []string{"pods"},
 				Verbs:     []string{"get", "list"},
 			},
-			{
-				APIGroups: []string{""},
-				Resources: []string{"namespaces"},
-				Verbs:     []string{"get"},
-			},
 		},
 	}
 
@@ -324,11 +310,6 @@ func createReadwriteClusterRole(ctx context.Context, c client.Client) error {
 				APIGroups: []string{""},
 				Resources: []string{"pods"},
 				Verbs:     []string{"get", "list"},
-			},
-			{
-				APIGroups: []string{""},
-				Resources: []string{"namespaces"},
-				Verbs:     []string{"get"},
 			},
 		},
 	}
@@ -390,7 +371,6 @@ func createOrUpdateClusterRole(ctx context.Context, c client.Client, role *rbacv
 		return err
 	}
 
-	// Update existing ClusterRole
 	existing.Rules = role.Rules
 	return c.Update(ctx, existing)
 }
@@ -425,7 +405,6 @@ func createRoleBindingForNamespace(ctx context.Context, c client.Client, namespa
 		return err
 	}
 
-	// Update existing RoleBinding
 	existing.Subjects = roleBinding.Subjects
 	existing.RoleRef = roleBinding.RoleRef
 	return c.Update(ctx, existing)
@@ -460,7 +439,6 @@ func createBKEAgentClusterRoleBinding(ctx context.Context, c client.Client) erro
 		return err
 	}
 
-	// Update existing ClusterRoleBinding
 	existing.Subjects = clusterRoleBinding.Subjects
 	existing.RoleRef = clusterRoleBinding.RoleRef
 	return c.Update(ctx, existing)
