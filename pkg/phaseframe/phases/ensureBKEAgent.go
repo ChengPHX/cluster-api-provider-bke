@@ -96,11 +96,15 @@ func (e *EnsureBKEAgent) NeedExecute(old *bkev1beta1.BKECluster, new *bkev1beta1
 
 func (e *EnsureBKEAgent) loadLocalKubeConfig() error {
 	ctx, c, bkeCluster, _, log := e.Ctx.Untie()
-	// generate low-privilege kubeconfig for bkeagent
+	// try to generate low-privilege kubeconfig for bkeagent first
 	localKubeConfig, err := phaseutil.GenerateLowPrivilegeKubeConfig(ctx, c, bkeCluster)
 	if err != nil {
-		log.Error(constant.BKEAgentNotReadyReason, "Failed to generate low-privilege kubeconfig, err：%v", err)
-		return errors.Wrap(err, "failed to generate low-privilege kubeconfig")
+		// if failed (e.g., CA files not found on bootstrap nodes), fallback to GetLocalKubeConfig
+		localKubeConfig, err = phaseutil.GetLocalKubeConfig(ctx, c)
+		if err != nil {
+			log.Error(constant.BKEAgentNotReadyReason, "Failed to get local kubeconfig, err：%v", err)
+			return errors.Wrap(err, "failed to get local kubeconfig")
+		}
 	}
 	e.localKubeConfig = localKubeConfig
 	return nil
