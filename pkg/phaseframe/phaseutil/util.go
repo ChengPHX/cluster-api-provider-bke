@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 
+	hashversion "github.com/hashicorp/go-version"
 	"github.com/pkg/errors"
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
@@ -378,6 +379,38 @@ func NormalizeVersion(version string) (string, error) {
 	}
 
 	return "v" + strings.Join(parts, "."), nil
+}
+
+func NeedUpgrade(oldV, newV string) bool {
+	oldVer, err := hashversion.NewVersion(oldV)
+	if err != nil {
+		return false
+	}
+	newVer, err := hashversion.NewVersion(newV)
+	if err != nil {
+		return false
+	}
+	return newVer.GreaterThan(oldVer)
+}
+
+func GetNeedUpgradeComponentNodes(bkeCluster *bkev1beta1.BKECluster) bkenode.Nodes {
+	if bkeCluster.Status.OpenFuyaoVersion == "" {
+		return nil
+	}
+	newConfig := bkeCluster.Spec.ClusterConfig
+	if !NeedUpgrade(bkeCluster.Status.OpenFuyaoVersion, newConfig.Cluster.OpenFuyaoVersion) {
+		return nil
+	}
+	var nodes bkenode.Nodes
+	statusNodes := GetBKENodesFromNodesStatus(bkeCluster.Status.NodesStatus)
+	for _, node := range statusNodes {
+		if bkeCluster.GetNodeStateFlag(node.IP, bkev1beta1.NodeFailedFlag) {
+			continue
+		}
+		nodes = append(nodes, node)
+	}
+
+	return nodes
 }
 
 // GetNeedUpgradeNodes returns nodes that need to be upgraded.
