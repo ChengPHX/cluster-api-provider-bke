@@ -170,6 +170,9 @@ func (c *Collector) collectNodeInfo() {
 func (c *Collector) collectClusterInfo() {
 
 	version, err := c.client.ClientSet.Discovery().ServerVersion()
+	if strings.Contains(version.String(), "-") {
+		version.GitVersion = strings.Split(version.String(), `-`)[0]
+	}
 	if err != nil {
 		c.errs = append(c.errs, apierrors.NewBadRequest(fmt.Sprintf("failed to get kubernetes cluster version err: %v", err)))
 	} else {

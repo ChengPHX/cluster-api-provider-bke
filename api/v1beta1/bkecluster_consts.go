@@ -23,7 +23,7 @@ var (
 	// ExpectMinK8sVersion is the minimum kubernetes version supported by the provider
 	ExpectMinK8sVersion, _ = version.ParseMajorMinorPatch("v1.27.0")
 	// ExpectMaxK8sVersion is the maximum kubernetes version supported by the provider
-	ExpectMaxK8sVersion, _ = version.ParseMajorMinorPatch("v1.29.9")
+	ExpectMaxK8sVersion, _ = version.ParseMajorMinorPatch("v1.34.2")
 )
 
 // BKELogger is a wrapper of zap.SugaredLogger and record.EventRecorder

@@ -314,175 +314,106 @@ func (webhook *BKECluster) ValidateControlPlaneEndpoint(bkeCluster *bkev1beta1.B
 
 // validateVersionUpdate validate the cluster version update
 func (webhook *BKECluster) validateVersionUpdate(newBKECluster, oldBKECluster *bkev1beta1.BKECluster) error {
-	params := ComponentVersionUpdateParams{
-		NewBKECluster: newBKECluster,
-		OldBKECluster: oldBKECluster,
-		OldVersion:    oldBKECluster.Spec.ClusterConfig.Cluster.KubernetesVersion,
-		NewVersion:    newBKECluster.Spec.ClusterConfig.Cluster.KubernetesVersion,
-		FieldName:     "kubernetesVersion",
-		ComponentName: "kubernetes",
-		MinVersion:    &bkev1beta1.ExpectMinK8sVersion,
-		MaxVersion:    &bkev1beta1.ExpectMaxK8sVersion,
-	}
-	return webhook.validateComponentVersionUpdate(params)
-}
-
-// validateEtcdVersionUpdate validate the etcd version update
-func (webhook *BKECluster) validateEtcdVersionUpdate(newBKECluster, oldBKECluster *bkev1beta1.BKECluster) error {
-	params := ComponentVersionUpdateParams{
-		NewBKECluster: newBKECluster,
-		OldBKECluster: oldBKECluster,
-		OldVersion:    oldBKECluster.Spec.ClusterConfig.Cluster.EtcdVersion,
-		NewVersion:    newBKECluster.Spec.ClusterConfig.Cluster.EtcdVersion,
-		FieldName:     "etcdVersion",
-		ComponentName: "etcd",
-		MinVersion:    nil,
-		MaxVersion:    nil,
-	}
-	return webhook.validateComponentVersionUpdate(params)
-}
-
-// validateComponentVersionUpdate validates component version update with common logic
-func (webhook *BKECluster) validateComponentVersionUpdate(params ComponentVersionUpdateParams) error {
-	if params.OldVersion == "" {
+	if oldBKECluster.Spec.ClusterConfig.Cluster.KubernetesVersion == "" {
 		return nil
 	}
 
-	if err := webhook.validateVersionParsing(params); err != nil {
-		return err
-	}
-
-	if err := webhook.validateVersionComparison(params); err != nil {
-		return err
-	}
-
-	if err := webhook.validateVersionRange(params); err != nil {
-		return err
-	}
-
-	if err := webhook.validateClusterUpgradeability(params); err != nil {
-		return err
-	}
-
-	return nil
-}
-
-// validateVersionParsing parses and validates version strings
-func (webhook *BKECluster) validateVersionParsing(params ComponentVersionUpdateParams) error {
-	versionPath := field.NewPath("spec", "clusterConfig", "cluster", params.FieldName)
-
-	fromVersion, err := version.ParseMajorMinorPatch(params.OldVersion)
+	versionPath := field.NewPath("spec", "clusterConfig", "cluster", "kubernetesVersion")
+	fromVersion, err := version.ParseMajorMinorPatch(oldBKECluster.Spec.ClusterConfig.Cluster.KubernetesVersion)
 	if err != nil {
-		return field.InternalError(
-			versionPath,
-			errors.Errorf(
-				"parse %s version %q failed, err: %v",
-				params.ComponentName,
-				params.OldVersion,
-				err,
-			),
-		)
+		return field.InternalError(versionPath, errors.Errorf("parse kubernetes version %q failed, err: %v", oldBKECluster.Spec.ClusterConfig.Cluster.KubernetesVersion, err))
 	}
-
-	toVersion, err := version.ParseMajorMinorPatch(params.NewVersion)
+	toVersion, err := version.ParseMajorMinorPatch(newBKECluster.Spec.ClusterConfig.Cluster.KubernetesVersion)
 	if err != nil {
-		return field.InternalError(versionPath,
-			errors.Errorf("parse %s version %q failed, err: %v", params.ComponentName, params.NewVersion, err))
+		return field.InternalError(versionPath, errors.Errorf("parse kubernetes version %q failed, err: %v", newBKECluster.Spec.ClusterConfig.Cluster.KubernetesVersion, err))
 	}
 
-	// Store parsed versions for later use
-	params.OldBKECluster.Annotations["parsed-from-version"] = fromVersion.String()
-	params.NewBKECluster.Annotations["parsed-to-version"] = toVersion.String()
-
-	return nil
-}
-
-// validateVersionComparison checks version upgrade validity
-func (webhook *BKECluster) validateVersionComparison(params ComponentVersionUpdateParams) error {
-	versionPath := field.NewPath("spec", "clusterConfig", "cluster", params.FieldName)
-
-	fromVersion, _ := version.ParseMajorMinorPatch(params.OldVersion)
-	toVersion, _ := version.ParseMajorMinorPatch(params.NewVersion)
-
-	// return early if version not change
+	// return early if kubernetes version not change
 	if version.Compare(toVersion, fromVersion) == 0 {
 		return nil
 	}
 
+	if err := webhook.validateKubernetesVersionUpgrade(newBKECluster, oldBKECluster, fromVersion, toVersion, versionPath); err != nil {
+		return err
+	}
+
+	if err := webhook.validateKubernetesClusterUpgradeability(newBKECluster, oldBKECluster); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+// validateKubernetesVersionUpgrade validates kubernetes version upgrade rules
+func (webhook *BKECluster) validateKubernetesVersionUpgrade(newBKECluster, oldBKECluster *bkev1beta1.BKECluster, fromVersion, toVersion semver.Version, versionPath *field.Path) error {
 	// compare version is upgrade
 	if version.Compare(toVersion, fromVersion) < 0 {
-		return field.Invalid(versionPath,
-			params.NewVersion,
-			fmt.Sprintf("new %s version %q is lower than old %s version %q, that is not allowed",
-				params.ComponentName, params.NewVersion, params.ComponentName, params.OldVersion))
+		return field.Invalid(
+			versionPath,
+			newBKECluster.Spec.ClusterConfig.Cluster.KubernetesVersion,
+			fmt.Sprintf(
+				"new kubernetes version %q is lower than old kubernetes version %q, that is not allowed",
+				newBKECluster.Spec.ClusterConfig.Cluster.KubernetesVersion,
+				oldBKECluster.Spec.ClusterConfig.Cluster.KubernetesVersion,
+			),
+		)
 	}
 
 	// return early if BKECluster is 'other' type
-	if clusterutil.IsOtherCluster(params.NewBKECluster) ||
-		clusterutil.IsOtherCluster(params.OldBKECluster) {
-		return field.InternalError(versionPath,
+	if clusterutil.IsOtherCluster(newBKECluster) || clusterutil.IsOtherCluster(oldBKECluster) {
+		return field.InternalError(
+			versionPath,
 			errors.Errorf(
-				"BKECluster %s is 'other' type cluster, not support upgrade %s version",
-				params.NewBKECluster.Name,
-				params.ComponentName))
-	}
-
-	return nil
-}
-
-// validateVersionRange validates version against min/max constraints
-func (webhook *BKECluster) validateVersionRange(params ComponentVersionUpdateParams) error {
-	versionPath := field.NewPath("spec", "clusterConfig", "cluster", params.FieldName)
-	toVersion, _ := version.ParseMajorMinorPatch(params.NewVersion)
-
-	if params.MinVersion != nil && toVersion.LT(*params.MinVersion) {
-		return field.Invalid(versionPath, params.NewVersion,
-			fmt.Sprintf("new %s version %q is lower than expect min %s version %q, that is not allowed",
-				params.ComponentName, params.NewVersion, params.ComponentName, params.MinVersion))
-	}
-
-	if params.MaxVersion != nil && toVersion.GTE(*params.MaxVersion) {
-		return field.Invalid(versionPath, params.NewVersion,
-			fmt.Sprintf("new %s version %q is higher than expect max %s version %q, that is not allowed",
-				params.ComponentName, params.NewVersion, params.ComponentName, params.MaxVersion))
-	}
-
-	return nil
-}
-
-// validateClusterUpgradeability checks if cluster can be upgraded
-func (webhook *BKECluster) validateClusterUpgradeability(params ComponentVersionUpdateParams) error {
-	if err := webhook.validateClusterHealthState(params); err != nil {
-		return err
-	}
-
-	if err := webhook.validateNodesNotChanged(params); err != nil {
-		return err
-	}
-
-	if err := webhook.validateAgentsAlive(params); err != nil {
-		return err
-	}
-
-	return nil
-}
-
-// validateClusterHealthState checks if cluster is healthy
-func (webhook *BKECluster) validateClusterHealthState(params ComponentVersionUpdateParams) error {
-	if params.NewBKECluster.Status.ClusterHealthState != bkev1beta1.Healthy {
-		return apierrors.NewForbidden(
-			bkev1beta1.GroupVersion.WithResource("bkeclusters").GroupResource(),
-			params.NewBKECluster.Name,
-			errors.Errorf("BKECluster %s is not in a ready state and cannot be upgraded", params.NewBKECluster.Name),
+				"BKECluster %s is 'other' type cluster, not support upgrade kubernetes version",
+				newBKECluster.Name,
+			),
 		)
 	}
+
+	// compare toVersion is lower than ExpectMinK8sVersion
+	if toVersion.LT(bkev1beta1.ExpectMinK8sVersion) {
+		return field.Invalid(
+			versionPath,
+			newBKECluster.Spec.ClusterConfig.Cluster.KubernetesVersion,
+			fmt.Sprintf(
+				"new kubernetes version %q is lower than expect min kubernetes version %q, that is not allowed",
+				newBKECluster.Spec.ClusterConfig.Cluster.KubernetesVersion,
+				bkev1beta1.ExpectMinK8sVersion,
+			),
+		)
+	}
+	// compare toVersion is higher than ExpectMaxK8sVersion
+	if toVersion.GTE(bkev1beta1.ExpectMaxK8sVersion) {
+		return field.Invalid(
+			versionPath,
+			newBKECluster.Spec.ClusterConfig.Cluster.KubernetesVersion,
+			fmt.Sprintf(
+				"new kubernetes version %q is higher than expect max kubernetes version %q, that is not allowed",
+				newBKECluster.Spec.ClusterConfig.Cluster.KubernetesVersion,
+				bkev1beta1.ExpectMaxK8sVersion,
+			),
+		)
+	}
+
 	return nil
 }
 
-// validateNodesNotChanged ensures nodes are not modified during version upgrade
-func (webhook *BKECluster) validateNodesNotChanged(params ComponentVersionUpdateParams) error {
-	nodesT, nodeFlag := bkenode.CompareBKEConfigNode(params.OldBKECluster.Spec.ClusterConfig.Nodes,
-		params.NewBKECluster.Spec.ClusterConfig.Nodes)
+// validateKubernetesClusterUpgradeability checks if kubernetes cluster can be upgraded
+func (webhook *BKECluster) validateKubernetesClusterUpgradeability(newBKECluster, oldBKECluster *bkev1beta1.BKECluster) error {
+	// not allow upgrade if newBKECluster not healthy
+	if newBKECluster.Status.ClusterHealthState != bkev1beta1.Healthy {
+		return apierrors.NewForbidden(
+			bkev1beta1.GroupVersion.WithResource("bkeclusters").GroupResource(),
+			newBKECluster.Name,
+			errors.Errorf("BKECluster %s is not in a ready state and cannot be upgraded", newBKECluster.Name),
+		)
+	}
+
+	// not allow update any nodes any field
+	nodesT, nodeFlag := bkenode.CompareBKEConfigNode(
+		oldBKECluster.Spec.ClusterConfig.Nodes,
+		newBKECluster.Spec.ClusterConfig.Nodes,
+	)
 	if nodeFlag {
 		for _, nodeT := range nodesT {
 			log.Debugf("node %s change, %v", phaseutil.NodeInfo(*nodeT.Node), nodeT.Operate)
@@ -490,33 +421,143 @@ func (webhook *BKECluster) validateNodesNotChanged(params ComponentVersionUpdate
 
 		return apierrors.NewForbidden(
 			bkev1beta1.GroupVersion.WithResource("bkeclusters").GroupResource(),
-			params.NewBKECluster.Name,
+			newBKECluster.Name,
 			errors.Errorf("The cluster version cannot be changed at the same time as the nodes field change"),
 		)
 	}
-	return nil
-}
 
-// validateAgentsAlive checks if all node agents are alive
-func (webhook *BKECluster) validateAgentsAlive(params ComponentVersionUpdateParams) error {
-	var errs []error
+	errs := []error{}
 	// 排除所有具有失败状态的节点判断agent是否alive
-	for _, nodeState := range params.NewBKECluster.Status.NodesStatus {
+	for _, nodeState := range newBKECluster.Status.NodesStatus {
 		nodeIP := nodeState.Node.IP
-		if params.NewBKECluster.GetNodeStateFlag(nodeIP, bkev1beta1.NodeFailedFlag) {
+		if newBKECluster.GetNodeStateFlag(nodeIP, bkev1beta1.NodeFailedFlag) {
 			continue
 		}
-		if !params.NewBKECluster.GetNodeStateFlag(nodeIP, bkev1beta1.NodeAgentReadyFlag) {
+		if !newBKECluster.GetNodeStateFlag(nodeIP, bkev1beta1.NodeAgentReadyFlag) {
 			errs = append(errs, fmt.Errorf("node %s BKEAgent is not alive, cannot be upgraded", nodeIP))
 		}
 	}
 	if len(errs) > 0 {
 		return apierrors.NewForbidden(
 			bkev1beta1.GroupVersion.WithResource("bkeclusters").GroupResource(),
-			params.NewBKECluster.Name,
+			newBKECluster.Name,
 			kerrors.NewAggregate(errs),
 		)
 	}
+
+	return nil
+}
+
+// validateEtcdVersionUpdate validate the etcd version update
+func (webhook *BKECluster) validateEtcdVersionUpdate(newBKECluster, oldBKECluster *bkev1beta1.BKECluster) error {
+	if oldBKECluster.Spec.ClusterConfig.Cluster.EtcdVersion == "" {
+		return nil
+	}
+
+	versionPath := field.NewPath("spec", "clusterConfig", "cluster", "etcdVersion")
+	fromVersion, err := version.ParseMajorMinorPatch(oldBKECluster.Spec.ClusterConfig.Cluster.EtcdVersion)
+	if err != nil {
+		return field.InternalError(versionPath, errors.Errorf("parse etcd version %q failed, err: %v", oldBKECluster.Spec.ClusterConfig.Cluster.EtcdVersion, err))
+	}
+	toVersion, err := version.ParseMajorMinorPatch(newBKECluster.Spec.ClusterConfig.Cluster.EtcdVersion)
+	if err != nil {
+		return field.InternalError(versionPath, errors.Errorf("parse etcd version %q failed, err: %v", newBKECluster.Spec.ClusterConfig.Cluster.EtcdVersion, err))
+	}
+
+	// return early if etcd version not change
+	if version.Compare(toVersion, fromVersion) == 0 {
+		return nil
+	}
+
+	if err := webhook.validateEtcdVersionUpgrade(newBKECluster, oldBKECluster, fromVersion, toVersion, versionPath); err != nil {
+		return err
+	}
+
+	if err := webhook.validateEtcdClusterUpgradeability(newBKECluster, oldBKECluster); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+// validateEtcdVersionUpgrade validates etcd version upgrade rules
+func (webhook *BKECluster) validateEtcdVersionUpgrade(newBKECluster, oldBKECluster *bkev1beta1.BKECluster, fromVersion, toVersion semver.Version, versionPath *field.Path) error {
+	// compare version is upgrade
+	if version.Compare(toVersion, fromVersion) < 0 {
+		return field.Invalid(
+			versionPath,
+			newBKECluster.Spec.ClusterConfig.Cluster.EtcdVersion,
+			fmt.Sprintf(
+				"new etcd version %q is lower than old etcd version %q, that is not allowed",
+				newBKECluster.Spec.ClusterConfig.Cluster.EtcdVersion,
+				oldBKECluster.Spec.ClusterConfig.Cluster.EtcdVersion,
+			),
+		)
+	}
+
+	// it's upgrade now
+
+	// return early if BKECluster is 'other' type
+	if clusterutil.IsOtherCluster(newBKECluster) || clusterutil.IsOtherCluster(oldBKECluster) {
+		return field.InternalError(
+			versionPath,
+			errors.Errorf(
+				"BKECluster %s is 'other' type cluster, not support upgrade etcd version",
+				newBKECluster.Name,
+			),
+		)
+	}
+
+	return nil
+}
+
+// validateEtcdClusterUpgradeability checks if etcd cluster can be upgraded
+func (webhook *BKECluster) validateEtcdClusterUpgradeability(newBKECluster, oldBKECluster *bkev1beta1.BKECluster) error {
+	// not allow upgrade if newBKECluster not healthy
+	if newBKECluster.Status.ClusterHealthState != bkev1beta1.Healthy {
+		return apierrors.NewForbidden(
+			bkev1beta1.GroupVersion.WithResource("bkeclusters").GroupResource(),
+			newBKECluster.Name,
+			errors.Errorf("BKECluster %s is not in a ready state and cannot be upgraded", newBKECluster.Name),
+		)
+	}
+
+	// not allow update any nodes any field
+	nodesT, nodeFlag := bkenode.CompareBKEConfigNode(
+		oldBKECluster.Spec.ClusterConfig.Nodes,
+		newBKECluster.Spec.ClusterConfig.Nodes,
+	)
+	if nodeFlag {
+		for _, nodeT := range nodesT {
+			log.Debugf("node %s change, %v", phaseutil.NodeInfo(*nodeT.Node), nodeT.Operate)
+		}
+
+		return apierrors.NewForbidden(
+			bkev1beta1.GroupVersion.WithResource("bkeclusters").GroupResource(),
+			newBKECluster.Name,
+			errors.Errorf("The cluster version cannot be changed at the same time as the nodes field change"),
+		)
+	}
+
+	errs := []error{}
+	// 排除所有具有失败状态的节点判断agent是否alive
+	for _, nodeState := range newBKECluster.Status.NodesStatus {
+		nodeIP := nodeState.Node.IP
+		if newBKECluster.GetNodeStateFlag(nodeIP, bkev1beta1.NodeFailedFlag) {
+			continue
+		}
+		if !newBKECluster.GetNodeStateFlag(nodeIP, bkev1beta1.NodeAgentReadyFlag) {
+			errs = append(errs, fmt.Errorf("node %s BKEAgent is not alive, cannot be upgraded", nodeIP))
+		}
+	}
+	if len(errs) > 0 {
+		return apierrors.NewForbidden(
+			bkev1beta1.GroupVersion.WithResource("bkeclusters").GroupResource(),
+			newBKECluster.Name,
+			kerrors.NewAggregate(errs),
+		)
+	}
+
 	return nil
 }
 
@@ -527,7 +568,11 @@ func (webhook *BKECluster) validateDryRun(newBKECluster, oldBKECluster *bkev1bet
 		return apierrors.NewForbidden(
 			bkev1beta1.GroupVersion.WithResource("bkeclusters").GroupResource(),
 			newBKECluster.Name,
-			errors.Errorf("BKECluster %s is %q type cluster, not support dryRun", newBKECluster.Name, clusterutil.GetClusterType(newBKECluster)),
+			errors.Errorf(
+				"BKECluster %s is %q type cluster, not support dryRun",
+				newBKECluster.Name,
+				clusterutil.GetClusterType(newBKECluster),
+			),
 		)
 	}
 	return nil

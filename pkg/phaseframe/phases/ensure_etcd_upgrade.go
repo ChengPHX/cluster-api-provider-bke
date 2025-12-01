@@ -161,8 +161,9 @@ func (e *EnsureEtcdUpgrade) NeedExecute(old *bkev1beta1.BKECluster, new *bkev1be
 		return false
 	}
 
-	if old.Spec.ClusterConfig.Cluster.EtcdVersion == new.Spec.ClusterConfig.Cluster.EtcdVersion ||
-		new.Spec.ClusterConfig.Cluster.EtcdVersion == new.Status.EtcdVersion {
+	if new.Spec.ClusterConfig.Cluster.EtcdVersion == new.Status.EtcdVersion ||
+		len(new.Spec.ClusterConfig.Cluster.EtcdVersion) == 0 ||
+		len(new.Status.EtcdVersion) == 0 {
 		return false
 	}
 
@@ -172,7 +173,9 @@ func (e *EnsureEtcdUpgrade) NeedExecute(old *bkev1beta1.BKECluster, new *bkev1be
 
 func (e *EnsureEtcdUpgrade) reconcileEtcdUpgrade() (ctrl.Result, error) {
 	_, _, bkeCluster, _, log := e.Ctx.Untie()
-	if bkeCluster.Spec.ClusterConfig.Cluster.EtcdVersion != bkeCluster.Status.EtcdVersion {
+	if bkeCluster.Spec.ClusterConfig.Cluster.EtcdVersion != bkeCluster.Status.EtcdVersion &&
+		len(bkeCluster.Spec.ClusterConfig.Cluster.EtcdVersion) != 0 &&
+		len(bkeCluster.Status.EtcdVersion) != 0 {
 		ret, err := e.rolloutUpgrade()
 		if err != nil {
 			return ret, err
