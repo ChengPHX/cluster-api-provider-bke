@@ -168,7 +168,22 @@ func (c *Collector) collectNodeInfo() {
 }
 
 func (c *Collector) collectClusterInfo() {
+	c.collectKubernetesVersion()
 
+	if c.availableCollectNode == nil {
+		c.errs = append(c.errs, errors.New("no basic information collection node, could not collect cluster base info"))
+		return
+	}
+
+	hostName := c.availableCollectNode.Hostname
+	c.collectControllerManagerInfo(hostName)
+	c.collectAPIServerInfo(hostName)
+	c.collectEtcdInfo(hostName)
+	c.collectControlPlaneEndpoint()
+	c.setDefaults()
+}
+
+func (c *Collector) collectKubernetesVersion() {
 	version, err := c.client.ClientSet.Discovery().ServerVersion()
 	if strings.Contains(version.String(), "-") {
 		version.GitVersion = strings.Split(version.String(), `-`)[0]
@@ -178,79 +193,81 @@ func (c *Collector) collectClusterInfo() {
 	} else {
 		c.result.KubernetesVersion = version.String()
 	}
+}
 
-	if c.availableCollectNode == nil {
-		c.errs = append(c.errs, errors.New("no basic information collection node, could not collect cluster base info"))
+func (c *Collector) collectControllerManagerInfo(hostName string) {
+	controllerManagerPodName := StaticPodName(mfutil.KubeControllerManager, hostName)
+	controllerManagerPod, err := c.client.GetPod(metav1.NamespaceSystem, controllerManagerPodName)
+	if err != nil || controllerManagerPod == nil {
+		c.errs = append(c.errs, errors.Errorf("failed to get pod %s, so that can't get cluster pod CIDR and service CIDR, err: %v", controllerManagerPodName, err))
 		return
-	} else {
-		hostName := c.availableCollectNode.Hostname
-		controllerManagerPodName := StaticPodName(mfutil.KubeControllerManager, hostName)
-		controllerManagerPod, err := c.client.GetPod(metav1.NamespaceSystem, controllerManagerPodName)
-		if err != nil || controllerManagerPod == nil {
-			c.errs = append(c.errs, errors.Errorf("failed to get pod %s, so that can't get cluster pod CIDR and service CIDR, err: %v", controllerManagerPodName, err))
-		}
-		if controllerManagerPod != nil {
-			// pod cidr
-			if v, ok := commandExit("--cluster-cidr", controllerManagerPod.Spec.Containers[0].Command); ok {
-				c.result.Networking.PodSubnet = v
-			} else {
-				c.result.Networking.PodSubnet = bkeinit.DefaultPodSubnet
-				c.warns = append(c.warns, errors.Errorf("can't get cluster pod CIDR form pod %s, start command '--cluster-cidr' not found", controllerManagerPodName))
-			}
-		}
-
-		apiServerPodName := StaticPodName(mfutil.KubeAPIServer, hostName)
-		apiServerPod, err := c.client.GetPod(metav1.NamespaceSystem, apiServerPodName)
-		if err != nil || apiServerPod == nil {
-			c.errs = append(c.errs, errors.Errorf("failed to get pod %s, so that can't get cluster dns domain and service CIDR, err: %v", apiServerPodName, err))
-		} else {
-			// dns domain
-			if v, ok := commandExit("--service-account-issuer", apiServerPod.Spec.Containers[0].Command); ok {
-				v = strings.TrimPrefix(v, "https://kubernetes.default.svc.")
-				v = strings.TrimPrefix(v, "http://kubernetes.default.svc")
-				c.result.Networking.DNSDomain = v
-			} else {
-				c.result.Networking.DNSDomain = bkeinit.DefaultServiceDNSDomain
-				c.warns = append(c.warns, errors.Errorf("can't get cluster dns domain form pod %s, start command '--service-account-issuer' not found, use default dns domain %s", apiServerPodName, bkeinit.DefaultServiceDNSDomain))
-			}
-
-			// service cidr
-			if v, ok := commandExit("--service-cluster-ip-range", apiServerPod.Spec.Containers[0].Command); ok {
-				c.result.Networking.ServiceSubnet = v
-			} else {
-				c.result.Networking.ServiceSubnet = bkeinit.DefaultServicesSubnet
-				c.warns = append(c.warns, errors.Errorf("can't get cluster service CIDR form pod %s, start command '--service-cluster-ip-range' not found, use default service CIDR %s", apiServerPodName, bkeinit.DefaultServicesSubnet))
-			}
-
-			// k8s pki store dir
-			for _, v := range apiServerPod.Spec.Volumes {
-				if v.Name == "pki" || v.Name == "k8s-certs" {
-					pkiPath := v.HostPath.Path
-					if !strings.HasSuffix(pkiPath, "pki") {
-						pkiPath = filepath.Join(pkiPath, "pki")
-					}
-					c.result.K8sCertificatesDir = pkiPath
-					break
-				}
-			}
-		}
-
-		// etcd pki store dir
-		etcdPodName := StaticPodName(mfutil.Etcd, hostName)
-		etcdPod, err := c.client.GetPod(metav1.NamespaceSystem, etcdPodName)
-		if err != nil || etcdPod == nil {
-			c.errs = append(c.errs, errors.Errorf("failed to get pod %s, so that can't get etcd pki store dir, err: %v", etcdPodName, err))
-		}
-		if etcdPod != nil {
-			for _, v := range etcdPod.Spec.Volumes {
-				if v.Name == "etcd-certs" {
-					c.result.EtcdCertificatesDir = strings.TrimSuffix(v.HostPath.Path, "etcd")
-					break
-				}
-			}
-		}
 	}
 
+	// pod cidr
+	if v, ok := commandExit("--cluster-cidr", controllerManagerPod.Spec.Containers[0].Command); ok {
+		c.result.Networking.PodSubnet = v
+	} else {
+		c.result.Networking.PodSubnet = bkeinit.DefaultPodSubnet
+		c.warns = append(c.warns, errors.Errorf("can't get cluster pod CIDR form pod %s, start command '--cluster-cidr' not found", controllerManagerPodName))
+	}
+}
+
+func (c *Collector) collectAPIServerInfo(hostName string) {
+	apiServerPodName := StaticPodName(mfutil.KubeAPIServer, hostName)
+	apiServerPod, err := c.client.GetPod(metav1.NamespaceSystem, apiServerPodName)
+	if err != nil || apiServerPod == nil {
+		c.errs = append(c.errs, errors.Errorf("failed to get pod %s, so that can't get cluster dns domain and service CIDR, err: %v", apiServerPodName, err))
+		return
+	}
+
+	// dns domain
+	if v, ok := commandExit("--service-account-issuer", apiServerPod.Spec.Containers[0].Command); ok {
+		v = strings.TrimPrefix(v, "https://kubernetes.default.svc.")
+		v = strings.TrimPrefix(v, "http://kubernetes.default.svc")
+		c.result.Networking.DNSDomain = v
+	} else {
+		c.result.Networking.DNSDomain = bkeinit.DefaultServiceDNSDomain
+		c.warns = append(c.warns, errors.Errorf("can't get cluster dns domain form pod %s, start command '--service-account-issuer' not found, use default dns domain %s", apiServerPodName, bkeinit.DefaultServiceDNSDomain))
+	}
+
+	// service cidr
+	if v, ok := commandExit("--service-cluster-ip-range", apiServerPod.Spec.Containers[0].Command); ok {
+		c.result.Networking.ServiceSubnet = v
+	} else {
+		c.result.Networking.ServiceSubnet = bkeinit.DefaultServicesSubnet
+		c.warns = append(c.warns, errors.Errorf("can't get cluster service CIDR form pod %s, start command '--service-cluster-ip-range' not found, use default service CIDR %s", apiServerPodName, bkeinit.DefaultServicesSubnet))
+	}
+
+	// k8s pki store dir
+	for _, v := range apiServerPod.Spec.Volumes {
+		if v.Name == "pki" || v.Name == "k8s-certs" {
+			pkiPath := v.HostPath.Path
+			if !strings.HasSuffix(pkiPath, "pki") {
+				pkiPath = filepath.Join(pkiPath, "pki")
+			}
+			c.result.K8sCertificatesDir = pkiPath
+			break
+		}
+	}
+}
+
+func (c *Collector) collectEtcdInfo(hostName string) {
+	etcdPodName := StaticPodName(mfutil.Etcd, hostName)
+	etcdPod, err := c.client.GetPod(metav1.NamespaceSystem, etcdPodName)
+	if err != nil || etcdPod == nil {
+		c.errs = append(c.errs, errors.Errorf("failed to get pod %s, so that can't get etcd pki store dir, err: %v", etcdPodName, err))
+		return
+	}
+
+	for _, v := range etcdPod.Spec.Volumes {
+		if v.Name == "etcd-certs" {
+			c.result.EtcdCertificatesDir = strings.TrimSuffix(v.HostPath.Path, "etcd")
+			break
+		}
+	}
+}
+
+func (c *Collector) collectControlPlaneEndpoint() {
 	// control plane endpoint
 	endpoint, err := url.Parse(c.client.RestConfig.Host)
 	if err != nil {
@@ -266,7 +283,9 @@ func (c *Collector) collectClusterInfo() {
 		Host: endpoint.Hostname(),
 		Port: int32(portInt),
 	}
+}
 
+func (c *Collector) setDefaults() {
 	if c.result.EtcdCertificatesDir == "" {
 		c.result.EtcdCertificatesDir = bocloudEtcdCertDefaultPath
 		c.warns = append(c.warns, errors.Errorf("etcd pki store dir not found, use default value: %s", bocloudEtcdCertDefaultPath))

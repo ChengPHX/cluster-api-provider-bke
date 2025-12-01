@@ -337,7 +337,8 @@ func (e *EnsureEtcdUpgrade) markNodeUpgradeSuccess(params NodeStatusParams) erro
 }
 
 func (e *EnsureEtcdUpgrade) handleUpgradeFailure(params UpgradeFailureParams) error {
-	params.Log.Error(constant.EtcdUpgradeFailed, "upgrade node %q failed: %v", phaseutil.NodeInfo(params.Node), params.Error)
+	params.Log.Error(constant.EtcdUpgradeFailed, "upgrade node %q failed: %v",
+		phaseutil.NodeInfo(params.Node), params.Error)
 	params.BKECluster.SetNodeStateWithMessage(params.Node.IP, bkev1beta1.EtcdUpgradeFailed, params.Error.Error())
 	if err := mergecluster.SyncStatusUntilComplete(params.Client, params.BKECluster); err != nil {
 		return errors.Errorf("upgrade node %q failed: %v", phaseutil.NodeInfo(params.Node), err)
@@ -448,7 +449,8 @@ func (e *EnsureEtcdUpgrade) waitForUpgradeComplete(params WaitUpgradeParams) err
 	}
 
 	if len(failedNodes) != 0 {
-		params.Log.Error(constant.EtcdUpgradeFailed, "upgrade etcd %q failed: %v", phaseutil.NodeInfo(params.Node), err)
+		params.Log.Error(constant.EtcdUpgradeFailed, "upgrade etcd %q failed: %v",
+			phaseutil.NodeInfo(params.Node), err)
 		commandErrs, err := phaseutil.LogCommandFailed(*params.Upgrade.Command, failedNodes, params.Log, constant.EtcdUpgradingReason)
 		phaseutil.MarkNodeStatusByCommandErrs(params.BKECluster, commandErrs)
 		return errors.Errorf("upgrade etcd %q failed: %v", phaseutil.NodeInfo(params.Node), err)
