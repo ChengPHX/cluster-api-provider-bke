@@ -451,12 +451,14 @@ func (e *EnsureEtcdUpgrade) waitForUpgradeComplete(params WaitUpgradeParams) err
 	if len(failedNodes) != 0 {
 		params.Log.Error(constant.EtcdUpgradeFailed, "upgrade etcd %q failed: %v",
 			phaseutil.NodeInfo(params.Node), err)
-		commandErrs, err := phaseutil.LogCommandFailed(*params.Upgrade.Command, failedNodes, params.Log, constant.EtcdUpgradingReason)
+		commandErrs, err := phaseutil.LogCommandFailed(*params.Upgrade.Command,
+			failedNodes, params.Log, constant.EtcdUpgradingReason)
 		phaseutil.MarkNodeStatusByCommandErrs(params.BKECluster, commandErrs)
 		return errors.Errorf("upgrade etcd %q failed: %v", phaseutil.NodeInfo(params.Node), err)
 	}
 
-	params.Log.Info(constant.EtcdUpgradingReason, "upgrade etcd %q operation succeed", phaseutil.NodeInfo(params.Node))
+	params.Log.Info(constant.EtcdUpgradingReason, "upgrade etcd %q operation succeed",
+		phaseutil.NodeInfo(params.Node))
 	return nil
 }
 

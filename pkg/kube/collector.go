@@ -32,6 +32,9 @@ const (
 
 	kubeadmK8sCertsVolumeName  = "k8s-certs"
 	kubeadmEtcdCertsVolumeName = "etcd-certs"
+
+	base    = 10
+	bitsize = 32
 )
 
 // Collect is a func for collecting information from a exit cluster
@@ -199,7 +202,8 @@ func (c *Collector) collectControllerManagerInfo(hostName string) {
 	controllerManagerPodName := StaticPodName(mfutil.KubeControllerManager, hostName)
 	controllerManagerPod, err := c.client.GetPod(metav1.NamespaceSystem, controllerManagerPodName)
 	if err != nil || controllerManagerPod == nil {
-		c.errs = append(c.errs, errors.Errorf("failed to get pod %s, so that can't get cluster pod CIDR and service CIDR, err: %v", controllerManagerPodName, err))
+		c.errs = append(c.errs, errors.Errorf("failed to get pod %s, "+
+			"so that can't get cluster pod CIDR and service CIDR, err: %v", controllerManagerPodName, err))
 		return
 	}
 
@@ -208,7 +212,8 @@ func (c *Collector) collectControllerManagerInfo(hostName string) {
 		c.result.Networking.PodSubnet = v
 	} else {
 		c.result.Networking.PodSubnet = bkeinit.DefaultPodSubnet
-		c.warns = append(c.warns, errors.Errorf("can't get cluster pod CIDR form pod %s, start command '--cluster-cidr' not found", controllerManagerPodName))
+		c.warns = append(c.warns, errors.Errorf("can't get cluster pod CIDR form pod %s, "+
+			"start command '--cluster-cidr' not found", controllerManagerPodName))
 	}
 }
 
@@ -216,7 +221,8 @@ func (c *Collector) collectAPIServerInfo(hostName string) {
 	apiServerPodName := StaticPodName(mfutil.KubeAPIServer, hostName)
 	apiServerPod, err := c.client.GetPod(metav1.NamespaceSystem, apiServerPodName)
 	if err != nil || apiServerPod == nil {
-		c.errs = append(c.errs, errors.Errorf("failed to get pod %s, so that can't get cluster dns domain and service CIDR, err: %v", apiServerPodName, err))
+		c.errs = append(c.errs, errors.Errorf("failed to get pod %s, "+
+			"so that can't get cluster dns domain and service CIDR, err: %v", apiServerPodName, err))
 		return
 	}
 
@@ -227,7 +233,9 @@ func (c *Collector) collectAPIServerInfo(hostName string) {
 		c.result.Networking.DNSDomain = v
 	} else {
 		c.result.Networking.DNSDomain = bkeinit.DefaultServiceDNSDomain
-		c.warns = append(c.warns, errors.Errorf("can't get cluster dns domain form pod %s, start command '--service-account-issuer' not found, use default dns domain %s", apiServerPodName, bkeinit.DefaultServiceDNSDomain))
+		c.warns = append(c.warns, errors.Errorf("can't get cluster dns domain form pod %s, "+
+			"start command '--service-account-issuer' not found, use default dns domain %s",
+			apiServerPodName, bkeinit.DefaultServiceDNSDomain))
 	}
 
 	// service cidr
@@ -235,7 +243,9 @@ func (c *Collector) collectAPIServerInfo(hostName string) {
 		c.result.Networking.ServiceSubnet = v
 	} else {
 		c.result.Networking.ServiceSubnet = bkeinit.DefaultServicesSubnet
-		c.warns = append(c.warns, errors.Errorf("can't get cluster service CIDR form pod %s, start command '--service-cluster-ip-range' not found, use default service CIDR %s", apiServerPodName, bkeinit.DefaultServicesSubnet))
+		c.warns = append(c.warns, errors.Errorf("can't get cluster service CIDR form pod %s, "+
+			"start command '--service-cluster-ip-range' not found, use default service CIDR %s",
+			apiServerPodName, bkeinit.DefaultServicesSubnet))
 	}
 
 	// k8s pki store dir
@@ -255,7 +265,8 @@ func (c *Collector) collectEtcdInfo(hostName string) {
 	etcdPodName := StaticPodName(mfutil.Etcd, hostName)
 	etcdPod, err := c.client.GetPod(metav1.NamespaceSystem, etcdPodName)
 	if err != nil || etcdPod == nil {
-		c.errs = append(c.errs, errors.Errorf("failed to get pod %s, so that can't get etcd pki store dir, err: %v", etcdPodName, err))
+		c.errs = append(c.errs, errors.Errorf("failed to get pod %s, "+
+			"so that can't get etcd pki store dir, err: %v", etcdPodName, err))
 		return
 	}
 
@@ -274,7 +285,8 @@ func (c *Collector) collectControlPlaneEndpoint() {
 		c.errs = append(c.errs, errors.Errorf("failed to parse control plane endpoint form kubeconfig: %v", err))
 		return
 	}
-	portInt, err := strconv.ParseInt(endpoint.Port(), 10, 32)
+	// 使用十进制解析端口号
+	portInt, err := strconv.ParseInt(endpoint.Port(), base, bitsize)
 	if err != nil {
 		c.errs = append(c.errs, errors.Errorf("failed to parse control plane endpoint port form kubeconfig: %v", err))
 		return
@@ -288,11 +300,13 @@ func (c *Collector) collectControlPlaneEndpoint() {
 func (c *Collector) setDefaults() {
 	if c.result.EtcdCertificatesDir == "" {
 		c.result.EtcdCertificatesDir = bocloudEtcdCertDefaultPath
-		c.warns = append(c.warns, errors.Errorf("etcd pki store dir not found, use default value: %s", bocloudEtcdCertDefaultPath))
+		c.warns = append(c.warns, errors.Errorf("etcd pki store dir not found, "+
+			"use default value: %s", bocloudEtcdCertDefaultPath))
 	}
 	if c.result.K8sCertificatesDir == "" {
 		c.result.K8sCertificatesDir = bocloudPkiCertDefaultPath
-		c.warns = append(c.warns, errors.Errorf("k8s pki store dir not found, use default value: %s", bocloudPkiCertDefaultPath))
+		c.warns = append(c.warns, errors.Errorf("k8s pki store dir not found, "+
+			"use default value: %s", bocloudPkiCertDefaultPath))
 	}
 }
 
@@ -424,7 +438,8 @@ func (c CommandKeyWords) certVolumeExit(volumeName string, componentType string)
 	case mfutil.Etcd:
 		return utils.ContainsString(c["etcdComponentVolumeCertName"], volumeName)
 	case "":
-		return utils.ContainsString(c["etcdComponentVolumeCertName"], volumeName) || utils.ContainsString(c["k8sComponentVolumeCertName"], volumeName)
+		return utils.ContainsString(c["etcdComponentVolumeCertName"], volumeName) ||
+			utils.ContainsString(c["k8sComponentVolumeCertName"], volumeName)
 	default:
 		return utils.ContainsString(c["k8sComponentVolumeCertName"], volumeName)
 	}
