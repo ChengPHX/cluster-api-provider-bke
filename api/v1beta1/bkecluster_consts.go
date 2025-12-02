@@ -128,6 +128,7 @@ const (
 	FailedBootstrapNode  confv1beta1.BKEClusterPhase = "FailedBootstrapNode"
 	UpgradeControlPlane  confv1beta1.BKEClusterPhase = "UpgradeControlPlane"
 	UpgradeWorker        confv1beta1.BKEClusterPhase = "UpgradeWorker"
+	UpgradeEtcd          confv1beta1.BKEClusterPhase = "UpgradeEtcd"
 	ClusterReadyOld      confv1beta1.BKEClusterPhase = "ClusterReady"
 	Scale                confv1beta1.BKEClusterPhase = "Scale"
 )
@@ -195,6 +196,9 @@ const (
 
 	NodeManaging     confv1beta1.NodeStates = "Managing"
 	NodeManageFailed confv1beta1.NodeStates = "ManageFailed"
+
+	EtcdUpgrading     confv1beta1.NodeStates = "Upgrading"
+	EtcdUpgradeFailed confv1beta1.NodeStates = "UpgradeFailed"
 )
 
 const (

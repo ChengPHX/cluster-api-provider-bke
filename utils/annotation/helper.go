@@ -14,7 +14,7 @@ const (
 	LastUpdateConfigurationAnnotationKey   = "bke.bocloud.com/last-update-configuration"
 	AtPrecheckPhaseAnnotationKey           = "bke.bocloud.com/at-precheck-phase"
 	BKEMachineProviderIDAnnotationKey      = "bke.bocloud.com/providerID"
-	EtcdAdvertiseClientUrlsAnnotationKey   = "bkeagent.bocloud.com/etcd.advertise-client-urls"
+	EtcdAdvertiseClientUrlsAnnotationKey   = "kubeadm.kubernetes.io/etcd.advertise-client-urls"
 
 	StatusRecordAnnotationKey = "bke.bocloud.com/status-record"
 )
