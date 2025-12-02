@@ -39,7 +39,7 @@ require (
 	sigs.k8s.io/cluster-api v1.5.0
 	sigs.k8s.io/controller-runtime v0.19.0
 )
-
+replace gopkg.openfuyao.cn/bkecommon => ../bkecommon
 replace (
 	// 更新 docker distribution
 	github.com/docker/distribution => github.com/docker/distribution v2.8.2+incompatible
