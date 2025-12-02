@@ -206,7 +206,7 @@ func (e *EnsureClusterManage) pushAgent() error {
 
 	// get bkeagent image from custom extra
 	cfg := bkeinit.BkeConfig(*bkeCluster.Spec.ClusterConfig)
-	lancherImage := imagehelper.GetFullImageName(cfg.ImageRepo(), "bkeagent-launcher", "v1.0.1")
+	lancherImage := imagehelper.GetFullImageName(cfg.ImageRepo(), "bkeagent-launcher", "1.0.1")
 	if v, ok := cfg.CustomExtra["bkeagent-launcher-image"]; ok && v != "" {
 		lancherImage = v
 	}
