@@ -101,7 +101,7 @@ func (k *KubeadmPlugin) installKubeletCommand() error {
 		fmt.Sprintf("clusterDNSIP=%s", clusterDNSIP.String()),
 		fmt.Sprintf("certificatesDir=%s", cfg.Cluster.CertificatesDir),
 		fmt.Sprintf("clusterDNSDomain=%s", cfg.Cluster.Networking.DNSDomain),
-		fmt.Sprintf("kubernetesVersion=%s", cfg.Cluster.KubernetesVersion),
+		fmt.Sprintf("kubernetesVersion=%s", strings.TrimPrefix(cfg.Cluster.KubernetesVersion, "v")),
 		fmt.Sprintf("manifestDir=%s", cfg.Cluster.Kubelet.ManifestsDir),
 		fmt.Sprintf("hostIP=%s", k.boot.HostIP),
 		fmt.Sprintf("imageRepo=%s", cfg.ImageRepo()),
