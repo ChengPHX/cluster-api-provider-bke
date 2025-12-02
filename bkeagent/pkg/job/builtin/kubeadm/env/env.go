@@ -123,6 +123,7 @@ var (
 		"quay.io",
 		"gcr.io",
 		"cr.openfuyao.cn",
+		"hub.oepkgs.net",
 	}
 )
 

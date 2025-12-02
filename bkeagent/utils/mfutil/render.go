@@ -458,7 +458,8 @@ func apiServerFuncMap() *template.FuncMap {
 			return cfg.BkeConfig.Cluster.APIServer.Port
 		},
 		"imageInfo": func(cfg *BootScope) string {
-			return fmt.Sprintf("%s:of-%s", bkeinit.DefaultAPIServerImageName, cfg.BkeConfig.Cluster.KubernetesVersion)
+			k8sVersion := strings.TrimPrefix(cfg.BkeConfig.Cluster.KubernetesVersion, "v") // 去掉前缀字符 v
+			return fmt.Sprintf("%s:%s", bkeinit.DefaultAPIServerImageName, k8sVersion)
 		},
 		"clientCAFile": func(cfg *BootScope) string {
 			caChainPath := fmt.Sprintf("%s/%s", cfg.BkeConfig.Cluster.CertificatesDir, CertCAAndChainFileName)
@@ -514,8 +515,8 @@ func etcdFuncMap() *template.FuncMap {
 			} else {
 				etcdVersion = bkeinit.DefaultEtcdImageTag
 			}
-
-			return fmt.Sprintf("%s:of-%s", bkeinit.DefaultEtcdImageName, etcdVersion)
+			etcdVersion = strings.TrimPrefix(etcdVersion, "v") // 去掉前缀字符 v
+			return fmt.Sprintf("%s:%s", bkeinit.DefaultEtcdImageName, etcdVersion)
 		},
 		"dataDir": func(cfg *BootScope) string {
 			if cfg.CurrentNode.Etcd != nil && cfg.CurrentNode.Etcd.DataDir != "" {
@@ -542,7 +543,8 @@ func etcdFuncMap() *template.FuncMap {
 func controllerFuncMap() *template.FuncMap {
 	return &template.FuncMap{
 		"imageInfo": func(cfg *BootScope) string {
-			return fmt.Sprintf("%s:of-%s", bkeinit.DefaultControllerManagerImageName, cfg.BkeConfig.Cluster.KubernetesVersion)
+			k8sVersion := strings.TrimPrefix(cfg.BkeConfig.Cluster.KubernetesVersion, "v") // 去掉前缀字符 v
+			return fmt.Sprintf("%s:%s", bkeinit.DefaultControllerManagerImageName, k8sVersion)
 		},
 		"extraArgs": func(cfg *BootScope) []string {
 			if cfg.CurrentNode.ControllerManager != nil && cfg.CurrentNode.ControllerManager.ExtraArgs != nil {
@@ -571,7 +573,8 @@ func controllerFuncMap() *template.FuncMap {
 func schedulerFuncMap() *template.FuncMap {
 	return &template.FuncMap{
 		"imageInfo": func(cfg *BootScope) string {
-			return fmt.Sprintf("%s:of-%s", bkeinit.DefaultSchedulerImageName, cfg.BkeConfig.Cluster.KubernetesVersion)
+			k8sVersion := strings.TrimPrefix(cfg.BkeConfig.Cluster.KubernetesVersion, "v") // 去掉前缀字符 v
+			return fmt.Sprintf("%s:%s", bkeinit.DefaultSchedulerImageName, k8sVersion)
 		},
 		"extraArgs": func(cfg *BootScope) []string {
 			if cfg.CurrentNode.Scheduler != nil && cfg.CurrentNode.Scheduler.ExtraArgs != nil {
