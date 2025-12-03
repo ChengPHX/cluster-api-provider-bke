@@ -265,6 +265,10 @@ func (e *EnsureAddonDeploy) handleClusterAPI() error {
 		e.Ctx.Log.Warn("DeployAddonError", "create cluster-api local kubeconfig secret failed: %s", err.Error())
 		return err
 	}
+	if err := e.createClusterAPILeastPrivilegeKubeConfigSecret(); err != nil {
+		e.Ctx.Log.Warn("DeployAddonError", "create cluster-api least privilege kubeconfig secret failed: %s", err.Error())
+		return err
+	}
 	if err := e.switchBKEAgentToBKECluster(); err != nil {
 		e.Ctx.Log.Warn("DeployAddonError", "switch bkeagent to bkecluster failed: %s", err.Error())
 		return err
@@ -587,6 +591,48 @@ func (e *EnsureAddonDeploy) createClusterAPILocalkubeconfigSecret() error {
 	}
 
 	log.Info("BeforeCreateCustomOperate", "create localkubeconfig secret for cluster-api success")
+	return nil
+}
+
+func (e *EnsureAddonDeploy) createClusterAPILeastPrivilegeKubeConfigSecret() error {
+	ctx, c, bkeCluster, _, log := e.Ctx.Untie()
+
+	log.Debug("create least privilege kubeconfig secret for cluster-api")
+
+	remoteLocalKubeConfig, err := phaseutil.GetRemoteLocalKubeConfig(ctx, e.remoteClient)
+	if err != nil {
+		return errors.Wrap(err, "failed to get localkubeconfig from remote cluster")
+	}
+
+	leastPrivilegeKubeConfig, err := phaseutil.GenerateLowPrivilegeKubeConfig(ctx, c, bkeCluster, remoteLocalKubeConfig)
+	if err != nil {
+		return errors.Wrap(err, "failed to generate least privilege kubeconfig")
+	}
+
+	_, err = e.remoteClient.CoreV1().Secrets(metav1.NamespaceSystem).Get(ctx, constant.LeastPrivilegeKubeConfigName, metav1.GetOptions{})
+	if err == nil {
+		log.Info("BeforeCreateCustomOperate", "least privilege kubeconfig secret already exists in remote cluster")
+		return nil
+	}
+	if !apierrors.IsNotFound(err) {
+		return errors.Wrap(err, "failed to check least privilege kubeconfig secret in remote cluster")
+	}
+
+	leastPrivilegeKubeConfigSecret := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      constant.LeastPrivilegeKubeConfigName,
+			Namespace: metav1.NamespaceSystem,
+		},
+		StringData: map[string]string{
+			"config": string(leastPrivilegeKubeConfig),
+		},
+	}
+	_, err = e.remoteClient.CoreV1().Secrets(metav1.NamespaceSystem).Create(ctx, leastPrivilegeKubeConfigSecret, metav1.CreateOptions{})
+	if err != nil {
+		return errors.Wrap(err, "failed to create least privilege kubeconfig secret in remote cluster")
+	}
+
+	log.Info("BeforeCreateCustomOperate", "create least privilege kubeconfig secret for cluster-api success")
 	return nil
 }
 

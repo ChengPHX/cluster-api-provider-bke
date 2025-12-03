@@ -9,6 +9,8 @@ import (
 const (
 	// LocalKubeConfigName defines the secret name of local kube config .
 	LocalKubeConfigName = "localkubeconfig"
+	// LeastPrivilegeKubeConfigName defines the secret name of least privilege kube config.
+	LeastPrivilegeKubeConfigName = "leastprivilegekubeconfig"
 
 	KubeadmConfigKey = "kubeadm-config"
 	MockData         = ""
