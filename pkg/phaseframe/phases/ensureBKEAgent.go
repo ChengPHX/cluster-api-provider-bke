@@ -96,16 +96,45 @@ func (e *EnsureBKEAgent) NeedExecute(old *bkev1beta1.BKECluster, new *bkev1beta1
 
 func (e *EnsureBKEAgent) loadLocalKubeConfig() error {
 	ctx, c, bkeCluster, _, log := e.Ctx.Untie()
-	// try to generate low-privilege kubeconfig for bkeagent first
-	localKubeConfig, err := phaseutil.GenerateLowPrivilegeKubeConfig(ctx, c, bkeCluster)
-	if err != nil {
-		// if failed (e.g., CA files not found on bootstrap nodes), fallback to GetLocalKubeConfig
+
+	hasClusterAPI := false
+	if bkeCluster != nil && bkeCluster.Spec.ClusterConfig != nil && bkeCluster.Spec.ClusterConfig.Addons != nil {
+		for _, addon := range bkeCluster.Spec.ClusterConfig.Addons {
+			if addon.Name == "cluster-api" {
+				hasClusterAPI = true
+				break
+			}
+		}
+	}
+
+	var localKubeConfig []byte
+	var err error
+
+	if !hasClusterAPI {
+		localKubeConfig, err = phaseutil.GetLeastPrivilegeKubeConfig(ctx, c)
+		if err != nil {
+			log.Error(constant.BKEAgentNotReadyReason, "Failed to get least privilege kubeconfig, err：%v", err)
+			return errors.Wrap(err, "failed to get least privilege kubeconfig")
+		}
+
+		localKubeConfigBytes, err := phaseutil.GetLocalKubeConfig(ctx, c)
+		if err != nil {
+			log.Error(constant.BKEAgentNotReadyReason, "Failed to get localkubeconfig for RBAC creation, err：%v", err)
+			return errors.Wrap(err, "failed to get localkubeconfig for RBAC creation")
+		}
+
+		if err := phaseutil.CreateBKEAgentRBACWithLocalKubeConfig(ctx, localKubeConfigBytes, bkeCluster); err != nil {
+			log.Warn(constant.BKEAgentNotReadyReason, "Failed to create RBAC resources, err：%v", err)
+			return errors.Wrap(err, "failed to create RBAC resources")
+		}
+	} else {
 		localKubeConfig, err = phaseutil.GetLocalKubeConfig(ctx, c)
 		if err != nil {
 			log.Error(constant.BKEAgentNotReadyReason, "Failed to get local kubeconfig, err：%v", err)
 			return errors.Wrap(err, "failed to get local kubeconfig")
 		}
 	}
+
 	e.localKubeConfig = localKubeConfig
 	return nil
 }

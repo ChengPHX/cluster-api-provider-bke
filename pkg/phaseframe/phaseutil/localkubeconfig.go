@@ -4,7 +4,7 @@ import (
 	"context"
 	"crypto/rsa"
 	"crypto/x509"
-	"os"
+	"fmt"
 	"time"
 
 	"github.com/pkg/errors"
@@ -14,9 +14,12 @@ import (
 	rbacv1 "k8s.io/api/rbac/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/tools/clientcmd"
 	"k8s.io/client-go/tools/clientcmd/api"
 	certutil "k8s.io/client-go/util/cert"
+	"k8s.io/klog/v2"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
@@ -40,15 +43,70 @@ func GetLocalKubeConfig(ctx context.Context, c client.Client) ([]byte, error) {
 	return localKubeConfig, nil
 }
 
-// GenerateLowPrivilegeKubeConfig generates a low-privilege kubeconfig for bkeagent
-func GenerateLowPrivilegeKubeConfig(ctx context.Context, c client.Client, bkeCluster *bkev1beta1.BKECluster) ([]byte, error) {
+// GetLeastPrivilegeKubeConfig gets the least privilege kubeconfig from secret
+func GetLeastPrivilegeKubeConfig(ctx context.Context, c client.Client) ([]byte, error) {
+	// get least privilege kubeconfig from secret
+	leastPrivilegeKubeConfigSecret := &corev1.Secret{}
+	secretKey := client.ObjectKey{
+		Namespace: metav1.NamespaceSystem,
+		Name:      constant.LeastPrivilegeKubeConfigName,
+	}
+	if err := c.Get(ctx, secretKey, leastPrivilegeKubeConfigSecret); err != nil {
+		return nil, err
+	}
+	leastPrivilegeKubeConfig := leastPrivilegeKubeConfigSecret.Data["config"]
+	return leastPrivilegeKubeConfig, nil
+}
 
-	serverURL, err := extractServerURLFromLocalKubeConfig(ctx, c)
+// GetRemoteLocalKubeConfig gets the localkubeconfig from remote cluster (target cluster)
+// This function extracts the localkubeconfig secret from the remote cluster's kube-system namespace
+func GetRemoteLocalKubeConfig(ctx context.Context, remoteClient *kubernetes.Clientset) ([]byte, error) {
+	secret, err := remoteClient.CoreV1().Secrets("kube-system").Get(ctx, constant.LocalKubeConfigName, metav1.GetOptions{})
+	if err != nil {
+		return nil, errors.Wrapf(err, "failed to get localkubeconfig from remote cluster")
+	}
+
+	localKubeConfig := secret.Data["config"]
+	if len(localKubeConfig) == 0 {
+		return nil, errors.New("localkubeconfig from remote cluster is empty")
+	}
+
+	return localKubeConfig, nil
+}
+
+// NewClientFromKubeConfig creates a controller-runtime client from kubeconfig bytes
+// It creates a scheme with corev1 API group added
+func NewClientFromKubeConfig(kubeConfig []byte) (client.Client, error) {
+	// Create rest.Config from kubeconfig
+	restConfig, err := clientcmd.RESTConfigFromKubeConfig(kubeConfig)
+	if err != nil {
+		return nil, errors.Wrap(err, "failed to create rest config from kubeconfig")
+	}
+
+	// Create scheme and add core API group
+	scheme := runtime.NewScheme()
+	if err := corev1.AddToScheme(scheme); err != nil {
+		return nil, errors.Wrap(err, "failed to add core API to scheme")
+	}
+
+	// Create client from rest.Config
+	kubeClient, err := client.New(restConfig, client.Options{Scheme: scheme})
+	if err != nil {
+		return nil, errors.Wrap(err, "failed to create client from kubeconfig")
+	}
+
+	return kubeClient, nil
+}
+
+// GenerateLowPrivilegeKubeConfig generates a low-privilege kubeconfig for bkeagent
+// Note: RBAC resources should be created in ensureBKEAgent phase, not here
+func GenerateLowPrivilegeKubeConfig(ctx context.Context, c client.Client, bkeCluster *bkev1beta1.BKECluster, remoteLocalKubeConfig []byte) ([]byte, error) {
+	serverURL, err := extractServerURLFromKubeConfig(remoteLocalKubeConfig)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to extract server URL")
 	}
 
-	ca, err := parseManagementClusterCA()
+	ca, err := parseManagementClusterCA(ctx, c, bkeCluster)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to parse management cluster CA")
 	}
@@ -58,11 +116,23 @@ func GenerateLowPrivilegeKubeConfig(ctx context.Context, c client.Client, bkeClu
 		return nil, errors.Wrap(err, "failed to generate kubeconfig")
 	}
 
-	if err := createBKEAgentRBAC(ctx, c, bkeCluster); err != nil {
-		return nil, errors.Wrap(err, "failed to create RBAC resources")
+	return kubeconfig, nil
+}
+
+// extractServerURLFromKubeConfig extracts the server URL from kubeconfig bytes
+func extractServerURLFromKubeConfig(kubeConfig []byte) (string, error) {
+	config, err := clientcmd.Load(kubeConfig)
+	if err != nil {
+		return "", errors.Wrap(err, "failed to parse kubeconfig")
 	}
 
-	return kubeconfig, nil
+	for _, cluster := range config.Clusters {
+		if cluster.Server != "" {
+			return cluster.Server, nil
+		}
+	}
+
+	return "", errors.New("failed to extract server URL from kubeconfig")
 }
 
 // extractServerURLFromLocalKubeConfig extracts the server URL from local kubeconfig
@@ -87,8 +157,8 @@ func extractServerURLFromLocalKubeConfig(ctx context.Context, c client.Client) (
 }
 
 // parseManagementClusterCA parses the management cluster CA certificate and key
-func parseManagementClusterCA() (*managementClusterCA, error) {
-	caCertBytes, caKeyBytes, err := getManagementClusterCA()
+func parseManagementClusterCA(ctx context.Context, c client.Client, bkeCluster *bkev1beta1.BKECluster) (*managementClusterCA, error) {
+	caCertBytes, caKeyBytes, err := getManagementClusterCA(ctx, c, bkeCluster)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to get management cluster CA")
 	}
@@ -134,42 +204,53 @@ func generateKubeConfigWithCert(serverURL string, ca *managementClusterCA) ([]by
 }
 
 // getManagementClusterCA retrieves the management cluster CA certificate and key
-// from local files /etc/kubernetes/ca.crt and /etc/kubernetes/ca.key
-func getManagementClusterCA() ([]byte, []byte, error) {
-	caCertPath := "/etc/kubernetes/ca.crt"
-	caKeyPath := "/etc/kubernetes/ca.key"
+// from a secret named bkeCluster.Name + "ca" in bkeCluster.Namespace
+func getManagementClusterCA(ctx context.Context, c client.Client, bkeCluster *bkev1beta1.BKECluster) ([]byte, []byte, error) {
+	secretName := fmt.Sprintf("%s-%s", bkeCluster.Name, "ca")
+	secretNamespace := bkeCluster.Namespace
 
-	certBytes, err := os.ReadFile(caCertPath)
-	if err != nil {
-		return nil, nil, errors.Wrapf(err, "failed to read CA certificate from %s", caCertPath)
+	secret := &corev1.Secret{}
+	secretKey := client.ObjectKey{
+		Name:      secretName,
+		Namespace: secretNamespace,
+	}
+
+	if err := c.Get(ctx, secretKey, secret); err != nil {
+		return nil, nil, errors.Wrapf(err, "failed to get CA secret %s/%s", secretNamespace, secretName)
+	}
+
+	certBytes, ok := secret.Data["tls.crt"]
+	if !ok {
+		return nil, nil, errors.Errorf("CA secret %s/%s does not contain ca.crt key", secretNamespace, secretName)
 	}
 	if len(certBytes) == 0 {
-		return nil, nil, errors.Errorf("CA certificate file %s is empty", caCertPath)
+		return nil, nil, errors.Errorf("CA certificate in secret %s/%s is empty", secretNamespace, secretName)
 	}
 
-	keyBytes, err := os.ReadFile(caKeyPath)
-	if err != nil {
-		return nil, nil, errors.Wrapf(err, "failed to read CA private key from %s", caKeyPath)
+	keyBytes, ok := secret.Data["tls.key"]
+	if !ok {
+		return nil, nil, errors.Errorf("CA secret %s/%s does not contain ca.key key", secretNamespace, secretName)
 	}
 	if len(keyBytes) == 0 {
-		return nil, nil, errors.Errorf("CA private key file %s is empty", caKeyPath)
+		return nil, nil, errors.Errorf("CA private key in secret %s/%s is empty", secretNamespace, secretName)
 	}
 
 	return certBytes, keyBytes, nil
 }
 
 // generateBKEAgentClientCert generates a client certificate for bkeagent
+// The certificate does not include system:masters group to ensure RBAC controls permissions
 func generateBKEAgentClientCert(caCert *x509.Certificate, caKey *rsa.PrivateKey) (*x509.Certificate, *rsa.PrivateKey, error) {
 	certConfig := &pkiutil.BKECert{
 		BaseName: "bkeagent-client",
 		Name:     "bkeagent-client",
 		Config: pkiutil.CertConfig{
 			Config: certutil.Config{
-				CommonName:   "bkeagent-cert-user",
-				Organization: []string{"system:masters"},
-				Usages:       []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
+				CommonName: "bkeagent-cert-user",
+				//Organization: []string{"system:masters"}, // Use a custom organization instead of system:masters
+				Usages: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
 			},
-			Validity: 100 * 365 * 24 * time.Hour, // 100 years
+			Validity: 100 * 365 * 24 * time.Hour,
 		},
 	}
 
@@ -215,29 +296,54 @@ func createKubeConfigWithClientCert(serverURL string, clientCert *x509.Certifica
 	return kubeconfigBytes, nil
 }
 
-// createBKEAgentRBAC creates all necessary RBAC resources for bkeagent including ClusterRoles, RoleBindings, and ClusterRoleBinding
-func createBKEAgentRBAC(ctx context.Context, c client.Client, bkeCluster *bkev1beta1.BKECluster) error {
-	if err := createBKEAgentClusterRoles(ctx, c); err != nil {
+// CreateBKEAgentRBACWithLocalKubeConfig creates all necessary RBAC resources for bkeagent using the provided local kubeconfig
+// It uses localkubeconfig from remote cluster to create a high-privilege client for creating RBAC resources
+// bkeCluster can be nil if the target cluster doesn't exist yet
+func CreateBKEAgentRBACWithLocalKubeConfig(ctx context.Context, localKubeConfig []byte, bkeCluster *bkev1beta1.BKECluster) error {
+
+	restConfig, err := clientcmd.RESTConfigFromKubeConfig(localKubeConfig)
+	if err != nil {
+
+		return errors.Wrap(err, "failed to create rest config from kubeconfig")
+	}
+
+	scheme := runtime.NewScheme()
+	if err := rbacv1.AddToScheme(scheme); err != nil {
+
+		return errors.Wrap(err, "failed to add rbac API to scheme")
+	}
+	if err := corev1.AddToScheme(scheme); err != nil {
+
+		return errors.Wrap(err, "failed to add core API to scheme")
+	}
+
+	highPrivilegeClient, err := client.New(restConfig, client.Options{Scheme: scheme})
+	if err != nil {
+		return errors.Wrap(err, "failed to create high-privilege client")
+	}
+
+	if err := createBKEAgentClusterRoles(ctx, highPrivilegeClient); err != nil {
 		return errors.Wrap(err, "failed to create ClusterRoles")
 	}
 
-	if err := createRoleBindingForNamespace(ctx, c, "kube-system", "bkeagent-readonly"); err != nil {
+	if err := createRoleBindingForNamespace(ctx, highPrivilegeClient, "kube-system", "bkeagent-readonly"); err != nil {
 		return errors.Wrap(err, "failed to create RoleBinding for kube-system")
 	}
-	if err := createRoleBindingForNamespace(ctx, c, "bke-system", "bkeagent-readonly"); err != nil {
+
+	if err := createRoleBindingForNamespace(ctx, highPrivilegeClient, "bke-system", "bkeagent-readonly"); err != nil {
 		return errors.Wrap(err, "failed to create RoleBinding for bke-system")
 	}
 
 	if bkeCluster != nil {
 		clusterNamespace := bkeCluster.Namespace
 		if clusterNamespace != "" {
-			if err := createRoleBindingForNamespace(ctx, c, clusterNamespace, "bkeagent-readwrite"); err != nil {
+			if err := createRoleBindingForNamespace(ctx, highPrivilegeClient, clusterNamespace, "bkeagent-readwrite"); err != nil {
 				return errors.Wrapf(err, "failed to create RoleBinding for namespace %s", clusterNamespace)
 			}
 		}
 	}
 
-	if err := createBKEAgentClusterRoleBinding(ctx, c); err != nil {
+	if err := createBKEAgentClusterRoleBinding(ctx, highPrivilegeClient); err != nil {
 		return errors.Wrap(err, "failed to create ClusterRoleBinding")
 	}
 
@@ -327,32 +433,32 @@ func createCRDClusterRole(ctx context.Context, c client.Client) error {
 			{
 				APIGroups: []string{"bke.bocloud.com"},
 				Resources: []string{"bkeclusters"},
-				Verbs:     []string{"get"},
+				Verbs:     []string{"*"},
 			},
 			{
 				APIGroups: []string{"bke.bocloud.com"},
 				Resources: []string{"containerdconfigs"},
-				Verbs:     []string{"get"},
+				Verbs:     []string{"*"},
 			},
 			{
 				APIGroups: []string{"bke.bocloud.com"},
 				Resources: []string{"kubeletconfigs"},
-				Verbs:     []string{"get"},
+				Verbs:     []string{"*"},
 			},
 			{
 				APIGroups: []string{"bkeagent.bocloud.com"},
 				Resources: []string{"commands"},
-				Verbs:     []string{"get", "list", "watch", "update", "patch", "delete"},
+				Verbs:     []string{"*"}, // Allow all operations
 			},
 			{
 				APIGroups: []string{"bkeagent.bocloud.com"},
 				Resources: []string{"commands/finalizers"},
-				Verbs:     []string{"update"},
+				Verbs:     []string{"*"}, // Allow all operations
 			},
 			{
 				APIGroups: []string{"bkeagent.bocloud.com"},
 				Resources: []string{"commands/status"},
-				Verbs:     []string{"get", "patch", "update"},
+				Verbs:     []string{"*"}, // Allow all operations
 			},
 		},
 	}
@@ -376,7 +482,35 @@ func createOrUpdateClusterRole(ctx context.Context, c client.Client, role *rbacv
 }
 
 // createRoleBindingForNamespace creates a RoleBinding in the specified namespace
+// It will create the namespace if it doesn't exist
 func createRoleBindingForNamespace(ctx context.Context, c client.Client, namespace, roleName string) error {
+	klog.Infof("Starting to create RoleBinding 'bkeagent' in namespace '%s' with ClusterRole '%s'", namespace, roleName)
+
+	// Ensure namespace exists
+	ns := &corev1.Namespace{}
+	err := c.Get(ctx, client.ObjectKey{Name: namespace}, ns)
+	if err != nil {
+		if apierrors.IsNotFound(err) {
+			klog.Infof("Namespace '%s' does not exist, creating it", namespace)
+			// Create namespace if it doesn't exist
+			ns = &corev1.Namespace{
+				ObjectMeta: metav1.ObjectMeta{
+					Name: namespace,
+				},
+			}
+			if err := c.Create(ctx, ns); err != nil {
+				klog.Errorf("Failed to create namespace '%s': %v", namespace, err)
+				return errors.Wrapf(err, "failed to create namespace %s", namespace)
+			}
+			klog.Infof("Successfully created namespace '%s'", namespace)
+		} else {
+			klog.Errorf("Failed to get namespace '%s': %v", namespace, err)
+			return errors.Wrapf(err, "failed to get namespace %s", namespace)
+		}
+	} else {
+		klog.Infof("Namespace '%s' already exists", namespace)
+	}
+
 	roleBinding := &rbacv1.RoleBinding{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "bkeagent",
@@ -396,18 +530,32 @@ func createRoleBindingForNamespace(ctx context.Context, c client.Client, namespa
 		},
 	}
 
+	klog.Infof("Checking if RoleBinding 'bkeagent' already exists in namespace '%s'", namespace)
 	existing := &rbacv1.RoleBinding{}
-	err := c.Get(ctx, client.ObjectKey{Name: "bkeagent", Namespace: namespace}, existing)
+	err = c.Get(ctx, client.ObjectKey{Name: "bkeagent", Namespace: namespace}, existing)
 	if err != nil {
 		if apierrors.IsNotFound(err) {
-			return c.Create(ctx, roleBinding)
+			klog.Infof("RoleBinding 'bkeagent' does not exist in namespace '%s', creating it", namespace)
+			if err := c.Create(ctx, roleBinding); err != nil {
+				klog.Errorf("Failed to create RoleBinding 'bkeagent' in namespace '%s': %v", namespace, err)
+				return errors.Wrapf(err, "failed to create RoleBinding 'bkeagent' in namespace %s", namespace)
+			}
+			klog.Infof("Successfully created RoleBinding 'bkeagent' in namespace '%s'", namespace)
+			return nil
 		}
-		return err
+		klog.Errorf("Failed to get RoleBinding 'bkeagent' in namespace '%s': %v", namespace, err)
+		return errors.Wrapf(err, "failed to get RoleBinding 'bkeagent' in namespace %s", namespace)
 	}
 
+	klog.Infof("RoleBinding 'bkeagent' already exists in namespace '%s', updating it", namespace)
 	existing.Subjects = roleBinding.Subjects
 	existing.RoleRef = roleBinding.RoleRef
-	return c.Update(ctx, existing)
+	if err := c.Update(ctx, existing); err != nil {
+		klog.Errorf("Failed to update RoleBinding 'bkeagent' in namespace '%s': %v", namespace, err)
+		return errors.Wrapf(err, "failed to update RoleBinding 'bkeagent' in namespace %s", namespace)
+	}
+	klog.Infof("Successfully updated RoleBinding 'bkeagent' in namespace '%s'", namespace)
+	return nil
 }
 
 // createBKEAgentClusterRoleBinding creates the ClusterRoleBinding for CRD resources
