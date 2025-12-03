@@ -405,17 +405,17 @@ func createReadwriteClusterRole(ctx context.Context, c client.Client) error {
 			{
 				APIGroups: []string{""},
 				Resources: []string{"secrets"},
-				Verbs:     []string{"get", "create", "update"},
+				Verbs:     []string{"get", "list", "watch", "create", "update"},
 			},
 			{
 				APIGroups: []string{""},
 				Resources: []string{"configmaps"},
-				Verbs:     []string{"get", "create", "update"},
+				Verbs:     []string{"get", "list", "watch", "create", "update"},
 			},
 			{
 				APIGroups: []string{""},
 				Resources: []string{"pods"},
-				Verbs:     []string{"get", "list"},
+				Verbs:     []string{"get", "list", "watch"},
 			},
 		},
 	}
@@ -433,32 +433,32 @@ func createCRDClusterRole(ctx context.Context, c client.Client) error {
 			{
 				APIGroups: []string{"bke.bocloud.com"},
 				Resources: []string{"bkeclusters"},
-				Verbs:     []string{"*"},
+				Verbs:     []string{"get", "list", "watch"},
 			},
 			{
 				APIGroups: []string{"bke.bocloud.com"},
 				Resources: []string{"containerdconfigs"},
-				Verbs:     []string{"*"},
+				Verbs:     []string{"get", "list", "watch"},
 			},
 			{
 				APIGroups: []string{"bke.bocloud.com"},
 				Resources: []string{"kubeletconfigs"},
-				Verbs:     []string{"*"},
+				Verbs:     []string{"get", "list", "watch"},
 			},
 			{
 				APIGroups: []string{"bkeagent.bocloud.com"},
 				Resources: []string{"commands"},
-				Verbs:     []string{"*"}, // Allow all operations
+				Verbs:     []string{"get", "list", "watch", "update", "patch", "delete"},
 			},
 			{
 				APIGroups: []string{"bkeagent.bocloud.com"},
 				Resources: []string{"commands/finalizers"},
-				Verbs:     []string{"*"}, // Allow all operations
+				Verbs:     []string{"get", "list", "watch", "update"},
 			},
 			{
 				APIGroups: []string{"bkeagent.bocloud.com"},
 				Resources: []string{"commands/status"},
-				Verbs:     []string{"*"}, // Allow all operations
+				Verbs:     []string{"get", "patch", "update"},
 			},
 		},
 	}
