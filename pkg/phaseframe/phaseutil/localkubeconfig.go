@@ -377,17 +377,17 @@ func createReadonlyClusterRole(ctx context.Context, c client.Client) error {
 			{
 				APIGroups: []string{""},
 				Resources: []string{"secrets"},
-				Verbs:     []string{"get"},
+				Verbs:     []string{"get", "list", "watch"},
 			},
 			{
 				APIGroups: []string{""},
 				Resources: []string{"configmaps"},
-				Verbs:     []string{"get"},
+				Verbs:     []string{"get", "list", "watch"},
 			},
 			{
 				APIGroups: []string{""},
 				Resources: []string{"pods"},
-				Verbs:     []string{"get", "list"},
+				Verbs:     []string{"get", "list", "watch"},
 			},
 		},
 	}
@@ -396,12 +396,15 @@ func createReadonlyClusterRole(ctx context.Context, c client.Client) error {
 }
 
 // createReadwriteClusterRole creates the bkeagent-readwrite ClusterRole
+// This role is bound to specific namespaces via RoleBinding to provide namespace-scoped permissions
+// It includes permissions for Cluster API resources that are namespace-scoped
 func createReadwriteClusterRole(ctx context.Context, c client.Client) error {
 	role := &rbacv1.ClusterRole{
 		ObjectMeta: metav1.ObjectMeta{
 			Name: "bkeagent-readwrite",
 		},
 		Rules: []rbacv1.PolicyRule{
+			// Core API resources
 			{
 				APIGroups: []string{""},
 				Resources: []string{"secrets"},
@@ -424,12 +427,15 @@ func createReadwriteClusterRole(ctx context.Context, c client.Client) error {
 }
 
 // createCRDClusterRole creates the bkeagent-crd ClusterRole
+// This role provides minimal permissions for bkeagent to access CRDs and Cluster API resources
+// Note: Most Cluster API write operations are restricted - only read access is granted
 func createCRDClusterRole(ctx context.Context, c client.Client) error {
 	role := &rbacv1.ClusterRole{
 		ObjectMeta: metav1.ObjectMeta{
 			Name: "bkeagent-crd",
 		},
 		Rules: []rbacv1.PolicyRule{
+			// BKE CRDs - read only
 			{
 				APIGroups: []string{"bke.bocloud.com"},
 				Resources: []string{"bkeclusters"},
@@ -445,6 +451,7 @@ func createCRDClusterRole(ctx context.Context, c client.Client) error {
 				Resources: []string{"kubeletconfigs"},
 				Verbs:     []string{"get", "list", "watch"},
 			},
+			// BKEAgent CRDs - read and update (for command status updates)
 			{
 				APIGroups: []string{"bkeagent.bocloud.com"},
 				Resources: []string{"commands"},
@@ -459,6 +466,11 @@ func createCRDClusterRole(ctx context.Context, c client.Client) error {
 				APIGroups: []string{"bkeagent.bocloud.com"},
 				Resources: []string{"commands/status"},
 				Verbs:     []string{"get", "patch", "update"},
+			},
+			{
+				APIGroups: []string{""},
+				Resources: []string{"secrets"},
+				Verbs:     []string{"list"},
 			},
 		},
 	}
@@ -484,14 +496,11 @@ func createOrUpdateClusterRole(ctx context.Context, c client.Client, role *rbacv
 // createRoleBindingForNamespace creates a RoleBinding in the specified namespace
 // It will create the namespace if it doesn't exist
 func createRoleBindingForNamespace(ctx context.Context, c client.Client, namespace, roleName string) error {
-	klog.Infof("Starting to create RoleBinding 'bkeagent' in namespace '%s' with ClusterRole '%s'", namespace, roleName)
-
 	// Ensure namespace exists
 	ns := &corev1.Namespace{}
 	err := c.Get(ctx, client.ObjectKey{Name: namespace}, ns)
 	if err != nil {
 		if apierrors.IsNotFound(err) {
-			klog.Infof("Namespace '%s' does not exist, creating it", namespace)
 			// Create namespace if it doesn't exist
 			ns = &corev1.Namespace{
 				ObjectMeta: metav1.ObjectMeta{
@@ -502,13 +511,10 @@ func createRoleBindingForNamespace(ctx context.Context, c client.Client, namespa
 				klog.Errorf("Failed to create namespace '%s': %v", namespace, err)
 				return errors.Wrapf(err, "failed to create namespace %s", namespace)
 			}
-			klog.Infof("Successfully created namespace '%s'", namespace)
 		} else {
 			klog.Errorf("Failed to get namespace '%s': %v", namespace, err)
 			return errors.Wrapf(err, "failed to get namespace %s", namespace)
 		}
-	} else {
-		klog.Infof("Namespace '%s' already exists", namespace)
 	}
 
 	roleBinding := &rbacv1.RoleBinding{
@@ -530,31 +536,26 @@ func createRoleBindingForNamespace(ctx context.Context, c client.Client, namespa
 		},
 	}
 
-	klog.Infof("Checking if RoleBinding 'bkeagent' already exists in namespace '%s'", namespace)
 	existing := &rbacv1.RoleBinding{}
 	err = c.Get(ctx, client.ObjectKey{Name: "bkeagent", Namespace: namespace}, existing)
 	if err != nil {
 		if apierrors.IsNotFound(err) {
-			klog.Infof("RoleBinding 'bkeagent' does not exist in namespace '%s', creating it", namespace)
 			if err := c.Create(ctx, roleBinding); err != nil {
 				klog.Errorf("Failed to create RoleBinding 'bkeagent' in namespace '%s': %v", namespace, err)
 				return errors.Wrapf(err, "failed to create RoleBinding 'bkeagent' in namespace %s", namespace)
 			}
-			klog.Infof("Successfully created RoleBinding 'bkeagent' in namespace '%s'", namespace)
 			return nil
 		}
 		klog.Errorf("Failed to get RoleBinding 'bkeagent' in namespace '%s': %v", namespace, err)
 		return errors.Wrapf(err, "failed to get RoleBinding 'bkeagent' in namespace %s", namespace)
 	}
 
-	klog.Infof("RoleBinding 'bkeagent' already exists in namespace '%s', updating it", namespace)
 	existing.Subjects = roleBinding.Subjects
 	existing.RoleRef = roleBinding.RoleRef
 	if err := c.Update(ctx, existing); err != nil {
 		klog.Errorf("Failed to update RoleBinding 'bkeagent' in namespace '%s': %v", namespace, err)
 		return errors.Wrapf(err, "failed to update RoleBinding 'bkeagent' in namespace %s", namespace)
 	}
-	klog.Infof("Successfully updated RoleBinding 'bkeagent' in namespace '%s'", namespace)
 	return nil
 }
 
