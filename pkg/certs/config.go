@@ -613,7 +613,7 @@ func (l *CertConfigLoader) parseDuration(durationStr string) time.Duration {
 	return duration
 }
 
-// LoadLocalConfigData reads JSON files from /etc/kubernetes/certs/config and builds CertConfigData
+// LoadLocalConfigData reads JSON files from /etc/openFuyao/certs/cert_config and builds CertConfigData
 func (l *CertConfigLoader) LoadLocalConfigData() (*CertConfigData, error) {
 	l.log.Infof("Attempting to load certificate configuration from local directory: %s", configDir)
 

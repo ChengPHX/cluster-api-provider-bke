@@ -825,7 +825,7 @@ func (k *BKEKubernetesCertGenerator) hasAnyConfig(cfg *CertConfigData) bool {
 
 // loadFromLocalAndPersist load from local files if ConfigMap not exist
 func (k *BKEKubernetesCertGenerator) loadFromLocalAndPersist(loader *CertConfigLoader) *CertConfigData {
-	k.log.Infof("No ConfigMap config found. Trying local files under /etc/kubernetes/certs/config ...")
+
 	localData, err := loader.LoadLocalConfigData()
 	if err != nil {
 		k.log.Warnf("Failed to load local certificate configuration: %v", err)
