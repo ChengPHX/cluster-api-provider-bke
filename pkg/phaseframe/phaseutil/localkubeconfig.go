@@ -344,8 +344,8 @@ func CreateBKEAgentRBACWithLocalKubeConfig(ctx context.Context, localKubeConfig 
 		}
 	}
 
-	if err := createBKEAgentClusterRoleBinding(ctx, highPrivilegeClient); err != nil {
-		return errors.Wrap(err, "failed to create ClusterRoleBinding")
+	if err := createBKEAgentClusterAccessRoleBinding(ctx, highPrivilegeClient); err != nil {
+		return errors.Wrap(err, "failed to create cluster access ClusterRoleBinding")
 	}
 
 	return nil
@@ -361,8 +361,8 @@ func createBKEAgentClusterRoles(ctx context.Context, c client.Client) error {
 		return errors.Wrap(err, "failed to create readwrite ClusterRole")
 	}
 
-	if err := createCRDClusterRole(ctx, c); err != nil {
-		return errors.Wrap(err, "failed to create CRD ClusterRole")
+	if err := createClusterAccessClusterRole(ctx, c); err != nil {
+		return errors.Wrap(err, "failed to create cluster access ClusterRole")
 	}
 
 	return nil
@@ -415,11 +415,12 @@ func createReadwriteClusterRole(ctx context.Context, c client.Client) error {
 	return createOrUpdateClusterRole(ctx, c, role)
 }
 
-// createCRDClusterRole creates the bkeagent-crd ClusterRole
-func createCRDClusterRole(ctx context.Context, c client.Client) error {
+// createClusterAccessClusterRole creates the bkeagent-cluster-access ClusterRole
+// This role provides permissions for accessing CRDs and cluster resources
+func createClusterAccessClusterRole(ctx context.Context, c client.Client) error {
 	role := &rbacv1.ClusterRole{
 		ObjectMeta: metav1.ObjectMeta{
-			Name: "bkeagent-crd",
+			Name: "bkeagent-cluster-access",
 		},
 		Rules: []rbacv1.PolicyRule{
 			// BKE CRDs - read only
@@ -480,8 +481,19 @@ func createOrUpdateClusterRole(ctx context.Context, c client.Client, role *rbacv
 	return c.Update(ctx, existing)
 }
 
-// createRoleBindingForNamespace creates a RoleBinding in the specified namespace
-func createRoleBindingForNamespace(ctx context.Context, c client.Client, namespace, roleName string) error {
+// getBKEAgentSubject returns the Subject for bkeagent-cert-user
+func getBKEAgentSubject() []rbacv1.Subject {
+	return []rbacv1.Subject{
+		{
+			Kind:     "User",
+			Name:     "bkeagent-cert-user",
+			APIGroup: "rbac.authorization.k8s.io",
+		},
+	}
+}
+
+// ensureNamespaceExists ensures the namespace exists, creating it if necessary
+func ensureNamespaceExists(ctx context.Context, c client.Client, namespace string) error {
 	ns := &corev1.Namespace{}
 	err := c.Get(ctx, client.ObjectKey{Name: namespace}, ns)
 	if err != nil {
@@ -498,68 +510,35 @@ func createRoleBindingForNamespace(ctx context.Context, c client.Client, namespa
 			return errors.Wrapf(err, "failed to get namespace %s", namespace)
 		}
 	}
+	return nil
+}
 
-	roleBinding := &rbacv1.RoleBinding{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "bkeagent",
-			Namespace: namespace,
-		},
-		Subjects: []rbacv1.Subject{
-			{
-				Kind:     "User",
-				Name:     "bkeagent-cert-user",
-				APIGroup: "rbac.authorization.k8s.io",
-			},
-		},
-		RoleRef: rbacv1.RoleRef{
-			Kind:     "ClusterRole",
-			Name:     roleName,
-			APIGroup: "rbac.authorization.k8s.io",
-		},
-	}
-
+// createOrUpdateRoleBinding creates or updates a RoleBinding
+func createOrUpdateRoleBinding(ctx context.Context, c client.Client, roleBinding *rbacv1.RoleBinding) error {
 	existing := &rbacv1.RoleBinding{}
-	err = c.Get(ctx, client.ObjectKey{Name: "bkeagent", Namespace: namespace}, existing)
+	err := c.Get(ctx, client.ObjectKey{Name: roleBinding.Name, Namespace: roleBinding.Namespace}, existing)
 	if err != nil {
 		if apierrors.IsNotFound(err) {
 			if err := c.Create(ctx, roleBinding); err != nil {
-				return errors.Wrapf(err, "failed to create RoleBinding 'bkeagent' in namespace %s", namespace)
+				return errors.Wrapf(err, "failed to create RoleBinding '%s' in namespace %s", roleBinding.Name, roleBinding.Namespace)
 			}
 			return nil
 		}
-		return errors.Wrapf(err, "failed to get RoleBinding 'bkeagent' in namespace %s", namespace)
+		return errors.Wrapf(err, "failed to get RoleBinding '%s' in namespace %s", roleBinding.Name, roleBinding.Namespace)
 	}
 
 	existing.Subjects = roleBinding.Subjects
 	existing.RoleRef = roleBinding.RoleRef
 	if err := c.Update(ctx, existing); err != nil {
-		return errors.Wrapf(err, "failed to update RoleBinding 'bkeagent' in namespace %s", namespace)
+		return errors.Wrapf(err, "failed to update RoleBinding '%s' in namespace %s", roleBinding.Name, roleBinding.Namespace)
 	}
 	return nil
 }
 
-// createBKEAgentClusterRoleBinding creates the ClusterRoleBinding for CRD resources
-func createBKEAgentClusterRoleBinding(ctx context.Context, c client.Client) error {
-	clusterRoleBinding := &rbacv1.ClusterRoleBinding{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "bkeagent-crd",
-		},
-		Subjects: []rbacv1.Subject{
-			{
-				Kind:     "User",
-				Name:     "bkeagent-cert-user",
-				APIGroup: "rbac.authorization.k8s.io",
-			},
-		},
-		RoleRef: rbacv1.RoleRef{
-			Kind:     "ClusterRole",
-			Name:     "bkeagent-crd",
-			APIGroup: "rbac.authorization.k8s.io",
-		},
-	}
-
+// createOrUpdateClusterRoleBinding creates or updates a ClusterRoleBinding
+func createOrUpdateClusterRoleBinding(ctx context.Context, c client.Client, clusterRoleBinding *rbacv1.ClusterRoleBinding) error {
 	existing := &rbacv1.ClusterRoleBinding{}
-	err := c.Get(ctx, client.ObjectKey{Name: "bkeagent-crd"}, existing)
+	err := c.Get(ctx, client.ObjectKey{Name: clusterRoleBinding.Name}, existing)
 	if err != nil {
 		if apierrors.IsNotFound(err) {
 			return c.Create(ctx, clusterRoleBinding)
@@ -570,4 +549,43 @@ func createBKEAgentClusterRoleBinding(ctx context.Context, c client.Client) erro
 	existing.Subjects = clusterRoleBinding.Subjects
 	existing.RoleRef = clusterRoleBinding.RoleRef
 	return c.Update(ctx, existing)
+}
+
+// createRoleBindingForNamespace creates a RoleBinding in the specified namespace
+func createRoleBindingForNamespace(ctx context.Context, c client.Client, namespace, roleName string) error {
+	if err := ensureNamespaceExists(ctx, c, namespace); err != nil {
+		return err
+	}
+
+	roleBinding := &rbacv1.RoleBinding{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "bkeagent",
+			Namespace: namespace,
+		},
+		Subjects: getBKEAgentSubject(),
+		RoleRef: rbacv1.RoleRef{
+			Kind:     "ClusterRole",
+			Name:     roleName,
+			APIGroup: "rbac.authorization.k8s.io",
+		},
+	}
+
+	return createOrUpdateRoleBinding(ctx, c, roleBinding)
+}
+
+// createBKEAgentClusterAccessRoleBinding creates the ClusterRoleBinding for cluster access resources
+func createBKEAgentClusterAccessRoleBinding(ctx context.Context, c client.Client) error {
+	clusterRoleBinding := &rbacv1.ClusterRoleBinding{
+		ObjectMeta: metav1.ObjectMeta{
+			Name: "bkeagent-cluster-access",
+		},
+		Subjects: getBKEAgentSubject(),
+		RoleRef: rbacv1.RoleRef{
+			Kind:     "ClusterRole",
+			Name:     "bkeagent-cluster-access",
+			APIGroup: "rbac.authorization.k8s.io",
+		},
+	}
+
+	return createOrUpdateClusterRoleBinding(ctx, c, clusterRoleBinding)
 }
