@@ -98,6 +98,168 @@ func testGetRemoteLocalKubeConfig(ctx context.Context, fakeClient *k8sfake.Clien
 	return localKubeConfig, nil
 }
 
+// runTestWithSecret runs a test case with optional secret object
+func runTestWithSecret(t *testing.T, scheme *runtime.Scheme, secret *corev1.Secret, testFn func(*testing.T, client.Client)) {
+	var objs []client.Object
+	if secret != nil {
+		objs = append(objs, secret)
+	}
+	fakeClient := createFakeClientForKubeConfig(scheme, objs...)
+	testFn(t, fakeClient)
+}
+
+// verifyKubeConfigResult verifies kubeconfig result
+func verifyKubeConfigResult(t *testing.T, result []byte, expected []byte, err error, wantErr bool) {
+	if wantErr {
+		require.Error(t, err)
+		assert.Nil(t, result)
+	} else {
+		require.NoError(t, err)
+		assert.Equal(t, expected, result)
+	}
+}
+
+// verifyServerURLResult verifies server URL result
+func verifyServerURLResult(t *testing.T, result string, expected string, err error, wantErr bool) {
+	if wantErr {
+		require.Error(t, err)
+		assert.Empty(t, result)
+	} else {
+		require.NoError(t, err)
+		assert.Equal(t, expected, result)
+	}
+}
+
+// verifyCAResult verifies CA certificate and key result
+func verifyCAResult(t *testing.T, certBytes, keyBytes []byte, err error, wantErr bool) {
+	if wantErr {
+		require.Error(t, err)
+		assert.Nil(t, certBytes)
+		assert.Nil(t, keyBytes)
+	} else {
+		require.NoError(t, err)
+		assert.NotNil(t, certBytes)
+		assert.NotNil(t, keyBytes)
+	}
+}
+
+// verifyManagementCAResult verifies management cluster CA result
+func verifyManagementCAResult(t *testing.T, result *managementClusterCA, expectedCert *x509.Certificate, expectedKey *rsa.PrivateKey, err error, wantErr bool) {
+	if wantErr {
+		require.Error(t, err)
+		assert.Nil(t, result)
+	} else {
+		require.NoError(t, err)
+		assert.NotNil(t, result)
+		assert.Equal(t, expectedCert, result.cert)
+		assert.Equal(t, expectedKey, result.key)
+	}
+}
+
+// verifyClusterRoleResult verifies ClusterRole result
+func verifyClusterRoleResult(t *testing.T, c client.Client, roleName string, expectedRulesCount int) {
+	var result rbacv1.ClusterRole
+	err := c.Get(context.Background(), client.ObjectKey{Name: roleName}, &result)
+	require.NoError(t, err)
+	assert.Equal(t, expectedRulesCount, len(result.Rules))
+}
+
+// verifyRoleBindingResult verifies RoleBinding result
+func verifyRoleBindingResult(t *testing.T, c client.Client, name, namespace string, expectedSubjectsCount int) {
+	var result rbacv1.RoleBinding
+	err := c.Get(context.Background(), client.ObjectKey{Name: name, Namespace: namespace}, &result)
+	require.NoError(t, err)
+	assert.Equal(t, expectedSubjectsCount, len(result.Subjects))
+}
+
+// verifyClusterRoleBindingResult verifies ClusterRoleBinding result
+func verifyClusterRoleBindingResult(t *testing.T, c client.Client, name string, expectedSubjectsCount int) {
+	var result rbacv1.ClusterRoleBinding
+	err := c.Get(context.Background(), client.ObjectKey{Name: name}, &result)
+	require.NoError(t, err)
+	assert.Equal(t, expectedSubjectsCount, len(result.Subjects))
+}
+
+// createTestSecretCases creates common test cases for secret-based tests
+func createTestSecretCases(secret *corev1.Secret) []struct {
+	name    string
+	secret  *corev1.Secret
+	wantErr bool
+} {
+	return []struct {
+		name    string
+		secret  *corev1.Secret
+		wantErr bool
+	}{
+		{
+			name:    "success",
+			secret:  secret,
+			wantErr: false,
+		},
+		{
+			name:    "secret not found",
+			secret:  nil,
+			wantErr: true,
+		},
+	}
+}
+
+// createCASecretTestCases creates test cases for CA secret tests
+func createCASecretTestCases(bkeCluster *bkev1beta1.BKECluster, caSecret *corev1.Secret, caData *testCAData) []struct {
+	name       string
+	bkeCluster *bkev1beta1.BKECluster
+	secret     *corev1.Secret
+	wantErr    bool
+} {
+	return []struct {
+		name       string
+		bkeCluster *bkev1beta1.BKECluster
+		secret     *corev1.Secret
+		wantErr    bool
+	}{
+		{
+			name:       "success",
+			bkeCluster: bkeCluster,
+			secret:     caSecret,
+			wantErr:    false,
+		},
+		{
+			name:       "secret not found",
+			bkeCluster: bkeCluster,
+			secret:     nil,
+			wantErr:    true,
+		},
+		{
+			name:       "missing tls.crt",
+			bkeCluster: bkeCluster,
+			secret: &corev1.Secret{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      fmt.Sprintf("%s-ca", testClusterName),
+					Namespace: testNamespace,
+				},
+				Data: map[string][]byte{
+					"tls.key": caData.keyPEM,
+				},
+			},
+			wantErr: true,
+		},
+		{
+			name:       "missing tls.key",
+			bkeCluster: bkeCluster,
+			secret: &corev1.Secret{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      fmt.Sprintf("%s-ca", testClusterName),
+					Namespace: testNamespace,
+				},
+				Data: map[string][]byte{
+					"tls.crt": caData.certPEM,
+				},
+			},
+			wantErr: true,
+		},
+	}
+}
+
 // createTestKubeConfig creates a valid kubeconfig for testing
 func createTestKubeConfig(serverURL string) []byte {
 	config := api.NewConfig()
@@ -206,39 +368,13 @@ func TestGetLocalKubeConfig(t *testing.T) {
 		kubeconfigData,
 	)
 
-	tests := []struct {
-		name    string
-		secret  *corev1.Secret
-		wantErr bool
-	}{
-		{
-			name:    "success",
-			secret:  secret,
-			wantErr: false,
-		},
-		{
-			name:    "secret not found",
-			secret:  nil,
-			wantErr: true,
-		},
-	}
-
+	tests := createTestSecretCases(secret)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var objs []client.Object
-			if tt.secret != nil {
-				objs = append(objs, tt.secret)
-			}
-			fakeClient := createFakeClientForKubeConfig(scheme, objs...)
-			result, err := GetLocalKubeConfig(context.Background(), fakeClient)
-
-			if tt.wantErr {
-				require.Error(t, err)
-				assert.Nil(t, result)
-			} else {
-				require.NoError(t, err)
-				assert.Equal(t, kubeconfigData, result)
-			}
+			runTestWithSecret(t, scheme, tt.secret, func(t *testing.T, c client.Client) {
+				result, err := GetLocalKubeConfig(context.Background(), c)
+				verifyKubeConfigResult(t, result, kubeconfigData, err, tt.wantErr)
+			})
 		})
 	}
 }
@@ -253,53 +389,31 @@ func TestGetLeastPrivilegeKubeConfig(t *testing.T) {
 		kubeconfigData,
 	)
 
-	tests := []struct {
-		name    string
-		secret  *corev1.Secret
-		wantErr bool
-	}{
-		{
-			name:    "success",
-			secret:  secret,
-			wantErr: false,
-		},
-		{
-			name:    "secret not found",
-			secret:  nil,
-			wantErr: true,
-		},
-	}
-
+	tests := createTestSecretCases(secret)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var objs []client.Object
-			if tt.secret != nil {
-				objs = append(objs, tt.secret)
-			}
-			fakeClient := createFakeClientForKubeConfig(scheme, objs...)
-			result, err := GetLeastPrivilegeKubeConfig(context.Background(), fakeClient)
-
-			if tt.wantErr {
-				require.Error(t, err)
-				assert.Nil(t, result)
-			} else {
-				require.NoError(t, err)
-				assert.Equal(t, kubeconfigData, result)
-			}
+			runTestWithSecret(t, scheme, tt.secret, func(t *testing.T, c client.Client) {
+				result, err := GetLeastPrivilegeKubeConfig(context.Background(), c)
+				verifyKubeConfigResult(t, result, kubeconfigData, err, tt.wantErr)
+			})
 		})
 	}
 }
 
-func TestGetRemoteLocalKubeConfig(t *testing.T) {
-	kubeconfigData := createTestKubeConfig(testServerURL)
+// createRemoteKubeConfigTestCases creates test cases for remote kubeconfig tests
+func createRemoteKubeConfigTestCases(kubeconfigData []byte) []struct {
+	name       string
+	secret     *corev1.Secret
+	wantErr    bool
+	errContain string
+} {
 	secret := createTestSecret(
 		constant.LocalKubeConfigName,
 		testKubeSystemNS,
 		"config",
 		kubeconfigData,
 	)
-
-	tests := []struct {
+	return []struct {
 		name       string
 		secret     *corev1.Secret
 		wantErr    bool
@@ -328,6 +442,11 @@ func TestGetRemoteLocalKubeConfig(t *testing.T) {
 			errContain: "empty",
 		},
 	}
+}
+
+func TestGetRemoteLocalKubeConfig(t *testing.T) {
+	kubeconfigData := createTestKubeConfig(testServerURL)
+	tests := createRemoteKubeConfigTestCases(kubeconfigData)
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -338,9 +457,6 @@ func TestGetRemoteLocalKubeConfig(t *testing.T) {
 				fakeClientset = k8sfake.NewSimpleClientset()
 			}
 
-			// Convert k8sfake.Clientset to kubernetes.Clientset for testing
-			// Note: This is a workaround for testing, as k8sfake.Clientset implements kubernetes.Interface
-			// but GetRemoteLocalKubeConfig requires *kubernetes.Clientset
 			result, err := testGetRemoteLocalKubeConfig(context.Background(), fakeClientset)
 
 			if tt.wantErr {
@@ -383,14 +499,7 @@ func TestExtractServerURLFromKubeConfig(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			result, err := extractServerURLFromKubeConfig(tt.kubeconfig)
-
-			if tt.wantErr {
-				require.Error(t, err)
-				assert.Empty(t, result)
-			} else {
-				require.NoError(t, err)
-				assert.Equal(t, testServerURL, result)
-			}
+			verifyServerURLResult(t, result, testServerURL, err, tt.wantErr)
 		})
 	}
 }
@@ -405,39 +514,13 @@ func TestExtractServerURLFromLocalKubeConfig(t *testing.T) {
 		kubeconfigData,
 	)
 
-	tests := []struct {
-		name    string
-		secret  *corev1.Secret
-		wantErr bool
-	}{
-		{
-			name:    "success",
-			secret:  secret,
-			wantErr: false,
-		},
-		{
-			name:    "secret not found",
-			secret:  nil,
-			wantErr: true,
-		},
-	}
-
+	tests := createTestSecretCases(secret)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var objs []client.Object
-			if tt.secret != nil {
-				objs = append(objs, tt.secret)
-			}
-			fakeClient := createFakeClientForKubeConfig(scheme, objs...)
-			result, err := extractServerURLFromLocalKubeConfig(context.Background(), fakeClient)
-
-			if tt.wantErr {
-				require.Error(t, err)
-				assert.Empty(t, result)
-			} else {
-				require.NoError(t, err)
-				assert.Equal(t, testServerURL, result)
-			}
+			runTestWithSecret(t, scheme, tt.secret, func(t *testing.T, c client.Client) {
+				result, err := extractServerURLFromLocalKubeConfig(context.Background(), c)
+				verifyServerURLResult(t, result, testServerURL, err, tt.wantErr)
+			})
 		})
 	}
 }
@@ -449,77 +532,18 @@ func TestGetManagementClusterCA(t *testing.T) {
 
 	bkeCluster := createTestBKECluster(testClusterName, testNamespace)
 	caSecret := createTestCASecret(testClusterName, testNamespace, caData.certPEM, caData.keyPEM)
-
-	tests := []struct {
-		name       string
-		bkeCluster *bkev1beta1.BKECluster
-		secret     *corev1.Secret
-		wantErr    bool
-	}{
-		{
-			name:       "success",
-			bkeCluster: bkeCluster,
-			secret:     caSecret,
-			wantErr:    false,
-		},
-		{
-			name:       "secret not found",
-			bkeCluster: bkeCluster,
-			secret:     nil,
-			wantErr:    true,
-		},
-		{
-			name:       "missing tls.crt",
-			bkeCluster: bkeCluster,
-			secret: &corev1.Secret{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      fmt.Sprintf("%s-ca", testClusterName),
-					Namespace: testNamespace,
-				},
-				Data: map[string][]byte{
-					"tls.key": caData.keyPEM,
-				},
-			},
-			wantErr: true,
-		},
-		{
-			name:       "missing tls.key",
-			bkeCluster: bkeCluster,
-			secret: &corev1.Secret{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      fmt.Sprintf("%s-ca", testClusterName),
-					Namespace: testNamespace,
-				},
-				Data: map[string][]byte{
-					"tls.crt": caData.certPEM,
-				},
-			},
-			wantErr: true,
-		},
-	}
+	tests := createCASecretTestCases(bkeCluster, caSecret, caData)
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var objs []client.Object
-			if tt.secret != nil {
-				objs = append(objs, tt.secret)
-			}
-			fakeClient := createFakeClientForKubeConfig(scheme, objs...)
-			certBytes, keyBytes, err := getManagementClusterCA(
-				context.Background(),
-				fakeClient,
-				tt.bkeCluster,
-			)
-
-			if tt.wantErr {
-				require.Error(t, err)
-				assert.Nil(t, certBytes)
-				assert.Nil(t, keyBytes)
-			} else {
-				require.NoError(t, err)
-				assert.NotNil(t, certBytes)
-				assert.NotNil(t, keyBytes)
-			}
+			runTestWithSecret(t, scheme, tt.secret, func(t *testing.T, c client.Client) {
+				certBytes, keyBytes, err := getManagementClusterCA(
+					context.Background(),
+					c,
+					tt.bkeCluster,
+				)
+				verifyCAResult(t, certBytes, keyBytes, err, tt.wantErr)
+			})
 		})
 	}
 }
@@ -531,49 +555,18 @@ func TestParseManagementClusterCA(t *testing.T) {
 
 	bkeCluster := createTestBKECluster(testClusterName, testNamespace)
 	caSecret := createTestCASecret(testClusterName, testNamespace, caData.certPEM, caData.keyPEM)
-
-	tests := []struct {
-		name       string
-		bkeCluster *bkev1beta1.BKECluster
-		secret     *corev1.Secret
-		wantErr    bool
-	}{
-		{
-			name:       "success",
-			bkeCluster: bkeCluster,
-			secret:     caSecret,
-			wantErr:    false,
-		},
-		{
-			name:       "secret not found",
-			bkeCluster: bkeCluster,
-			secret:     nil,
-			wantErr:    true,
-		},
-	}
+	tests := createCASecretTestCases(bkeCluster, caSecret, caData)
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var objs []client.Object
-			if tt.secret != nil {
-				objs = append(objs, tt.secret)
-			}
-			fakeClient := createFakeClientForKubeConfig(scheme, objs...)
-			result, err := parseManagementClusterCA(
-				context.Background(),
-				fakeClient,
-				tt.bkeCluster,
-			)
-
-			if tt.wantErr {
-				require.Error(t, err)
-				assert.Nil(t, result)
-			} else {
-				require.NoError(t, err)
-				assert.NotNil(t, result)
-				assert.Equal(t, caData.cert, result.cert)
-				assert.Equal(t, caData.key, result.key)
-			}
+			runTestWithSecret(t, scheme, tt.secret, func(t *testing.T, c client.Client) {
+				result, err := parseManagementClusterCA(
+					context.Background(),
+					c,
+					tt.bkeCluster,
+				)
+				verifyManagementCAResult(t, result, caData.cert, caData.key, err, tt.wantErr)
+			})
 		})
 	}
 }
@@ -618,10 +611,13 @@ func TestGetBKEAgentSubject(t *testing.T) {
 	assert.Equal(t, testUserCN, subjects[0].Name)
 }
 
-func TestEnsureNamespaceExists(t *testing.T) {
-	scheme := createTestScheme()
-
-	tests := []struct {
+// createNamespaceTestCases creates test cases for namespace tests
+func createNamespaceTestCases() []struct {
+	name      string
+	namespace *corev1.Namespace
+	wantErr   bool
+} {
+	return []struct {
 		name      string
 		namespace *corev1.Namespace
 		wantErr   bool
@@ -641,6 +637,11 @@ func TestEnsureNamespaceExists(t *testing.T) {
 			wantErr:   false,
 		},
 	}
+}
+
+func TestEnsureNamespaceExists(t *testing.T) {
+	scheme := createTestScheme()
+	tests := createNamespaceTestCases()
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -663,9 +664,9 @@ func TestEnsureNamespaceExists(t *testing.T) {
 	}
 }
 
-func TestCreateOrUpdateClusterRole(t *testing.T) {
-	scheme := createTestScheme()
-	role := &rbacv1.ClusterRole{
+// createTestClusterRole creates a test ClusterRole
+func createTestClusterRole() *rbacv1.ClusterRole {
+	return &rbacv1.ClusterRole{
 		ObjectMeta: metav1.ObjectMeta{
 			Name: testClusterRoleName,
 		},
@@ -677,8 +678,16 @@ func TestCreateOrUpdateClusterRole(t *testing.T) {
 			},
 		},
 	}
+}
 
-	tests := []struct {
+// createClusterRoleTestCases creates test cases for ClusterRole tests
+func createClusterRoleTestCases(role *rbacv1.ClusterRole) []struct {
+	name     string
+	role     *rbacv1.ClusterRole
+	existing *rbacv1.ClusterRole
+	wantErr  bool
+} {
+	return []struct {
 		name     string
 		role     *rbacv1.ClusterRole
 		existing *rbacv1.ClusterRole
@@ -702,6 +711,12 @@ func TestCreateOrUpdateClusterRole(t *testing.T) {
 			wantErr: false,
 		},
 	}
+}
+
+func TestCreateOrUpdateClusterRole(t *testing.T) {
+	scheme := createTestScheme()
+	role := createTestClusterRole()
+	tests := createClusterRoleTestCases(role)
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -716,22 +731,15 @@ func TestCreateOrUpdateClusterRole(t *testing.T) {
 				require.Error(t, err)
 			} else {
 				require.NoError(t, err)
-				var result rbacv1.ClusterRole
-				err = fakeClient.Get(
-					context.Background(),
-					client.ObjectKey{Name: tt.role.Name},
-					&result,
-				)
-				require.NoError(t, err)
-				assert.Equal(t, len(tt.role.Rules), len(result.Rules))
+				verifyClusterRoleResult(t, fakeClient, tt.role.Name, len(tt.role.Rules))
 			}
 		})
 	}
 }
 
-func TestCreateOrUpdateRoleBinding(t *testing.T) {
-	scheme := createTestScheme()
-	roleBinding := &rbacv1.RoleBinding{
+// createTestRoleBinding creates a test RoleBinding
+func createTestRoleBinding() *rbacv1.RoleBinding {
+	return &rbacv1.RoleBinding{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      testRoleBindingName,
 			Namespace: testNamespace,
@@ -743,8 +751,16 @@ func TestCreateOrUpdateRoleBinding(t *testing.T) {
 			APIGroup: "rbac.authorization.k8s.io",
 		},
 	}
+}
 
-	tests := []struct {
+// createRoleBindingTestCases creates test cases for RoleBinding tests
+func createRoleBindingTestCases(roleBinding *rbacv1.RoleBinding) []struct {
+	name        string
+	roleBinding *rbacv1.RoleBinding
+	existing    *rbacv1.RoleBinding
+	wantErr     bool
+} {
+	return []struct {
 		name        string
 		roleBinding *rbacv1.RoleBinding
 		existing    *rbacv1.RoleBinding
@@ -770,6 +786,12 @@ func TestCreateOrUpdateRoleBinding(t *testing.T) {
 			wantErr: false,
 		},
 	}
+}
+
+func TestCreateOrUpdateRoleBinding(t *testing.T) {
+	scheme := createTestScheme()
+	roleBinding := createTestRoleBinding()
+	tests := createRoleBindingTestCases(roleBinding)
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -784,22 +806,15 @@ func TestCreateOrUpdateRoleBinding(t *testing.T) {
 				require.Error(t, err)
 			} else {
 				require.NoError(t, err)
-				var result rbacv1.RoleBinding
-				err = fakeClient.Get(
-					context.Background(),
-					client.ObjectKey{Name: tt.roleBinding.Name, Namespace: tt.roleBinding.Namespace},
-					&result,
-				)
-				require.NoError(t, err)
-				assert.Equal(t, len(tt.roleBinding.Subjects), len(result.Subjects))
+				verifyRoleBindingResult(t, fakeClient, tt.roleBinding.Name, tt.roleBinding.Namespace, len(tt.roleBinding.Subjects))
 			}
 		})
 	}
 }
 
-func TestCreateOrUpdateClusterRoleBinding(t *testing.T) {
-	scheme := createTestScheme()
-	clusterRoleBinding := &rbacv1.ClusterRoleBinding{
+// createTestClusterRoleBinding creates a test ClusterRoleBinding
+func createTestClusterRoleBinding() *rbacv1.ClusterRoleBinding {
+	return &rbacv1.ClusterRoleBinding{
 		ObjectMeta: metav1.ObjectMeta{
 			Name: testClusterRoleName,
 		},
@@ -810,8 +825,16 @@ func TestCreateOrUpdateClusterRoleBinding(t *testing.T) {
 			APIGroup: "rbac.authorization.k8s.io",
 		},
 	}
+}
 
-	tests := []struct {
+// createClusterRoleBindingTestCases creates test cases for ClusterRoleBinding tests
+func createClusterRoleBindingTestCases(clusterRoleBinding *rbacv1.ClusterRoleBinding) []struct {
+	name               string
+	clusterRoleBinding *rbacv1.ClusterRoleBinding
+	existing           *rbacv1.ClusterRoleBinding
+	wantErr            bool
+} {
+	return []struct {
 		name               string
 		clusterRoleBinding *rbacv1.ClusterRoleBinding
 		existing           *rbacv1.ClusterRoleBinding
@@ -836,6 +859,12 @@ func TestCreateOrUpdateClusterRoleBinding(t *testing.T) {
 			wantErr: false,
 		},
 	}
+}
+
+func TestCreateOrUpdateClusterRoleBinding(t *testing.T) {
+	scheme := createTestScheme()
+	clusterRoleBinding := createTestClusterRoleBinding()
+	tests := createClusterRoleBindingTestCases(clusterRoleBinding)
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -850,28 +879,25 @@ func TestCreateOrUpdateClusterRoleBinding(t *testing.T) {
 				require.Error(t, err)
 			} else {
 				require.NoError(t, err)
-				var result rbacv1.ClusterRoleBinding
-				err = fakeClient.Get(
-					context.Background(),
-					client.ObjectKey{Name: tt.clusterRoleBinding.Name},
-					&result,
-				)
-				require.NoError(t, err)
-				assert.Equal(t, len(tt.clusterRoleBinding.Subjects), len(result.Subjects))
+				verifyClusterRoleBindingResult(t, fakeClient, tt.clusterRoleBinding.Name, len(tt.clusterRoleBinding.Subjects))
 			}
 		})
 	}
 }
 
-func TestCreateRoleBindingForNamespace(t *testing.T) {
-	scheme := createTestScheme()
+// createRoleBindingForNamespaceTestCases creates test cases for RoleBindingForNamespace tests
+func createRoleBindingForNamespaceTestCases() []struct {
+	name      string
+	namespace *corev1.Namespace
+	roleName  string
+	wantErr   bool
+} {
 	namespace := &corev1.Namespace{
 		ObjectMeta: metav1.ObjectMeta{
 			Name: testNamespace,
 		},
 	}
-
-	tests := []struct {
+	return []struct {
 		name      string
 		namespace *corev1.Namespace
 		roleName  string
@@ -890,6 +916,11 @@ func TestCreateRoleBindingForNamespace(t *testing.T) {
 			wantErr:   false,
 		},
 	}
+}
+
+func TestCreateRoleBindingForNamespace(t *testing.T) {
+	scheme := createTestScheme()
+	tests := createRoleBindingForNamespaceTestCases()
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
