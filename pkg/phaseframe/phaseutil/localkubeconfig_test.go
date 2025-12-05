@@ -186,17 +186,16 @@ func verifyClusterRoleBindingResult(t *testing.T, c client.Client, name string, 
 	assert.Equal(t, expectedSubjectsCount, len(result.Subjects))
 }
 
-// createTestSecretCases creates common test cases for secret-based tests
-func createTestSecretCases(secret *corev1.Secret) []struct {
+// baseSecretTestCase represents a base test case for secret tests
+type baseSecretTestCase struct {
 	name    string
 	secret  *corev1.Secret
 	wantErr bool
-} {
-	return []struct {
-		name    string
-		secret  *corev1.Secret
-		wantErr bool
-	}{
+}
+
+// createBaseSecretTestCases creates base test cases for secret tests
+func createBaseSecretTestCases(secret *corev1.Secret) []baseSecretTestCase {
+	return []baseSecretTestCase{
 		{
 			name:    "success",
 			secret:  secret,
@@ -210,31 +209,50 @@ func createTestSecretCases(secret *corev1.Secret) []struct {
 	}
 }
 
-// createCASecretTestCases creates test cases for CA secret tests
-func createCASecretTestCases(bkeCluster *bkev1beta1.BKECluster, caSecret *corev1.Secret, caData *testCAData) []struct {
+// createTestSecretCases creates common test cases for secret-based tests
+func createTestSecretCases(secret *corev1.Secret) []struct {
+	name    string
+	secret  *corev1.Secret
+	wantErr bool
+} {
+	baseCases := createBaseSecretTestCases(secret)
+	result := make([]struct {
+		name    string
+		secret  *corev1.Secret
+		wantErr bool
+	}, len(baseCases))
+	for i, bc := range baseCases {
+		result[i] = struct {
+			name    string
+			secret  *corev1.Secret
+			wantErr bool
+		}{
+			name:    bc.name,
+			secret:  bc.secret,
+			wantErr: bc.wantErr,
+		}
+	}
+	return result
+}
+
+// caSecretTestCase represents a test case for CA secret tests
+type caSecretTestCase struct {
 	name       string
 	bkeCluster *bkev1beta1.BKECluster
 	secret     *corev1.Secret
 	wantErr    bool
-} {
+}
+
+// createCASecretTestCases creates test cases for CA secret tests
+func createCASecretTestCases(bkeCluster *bkev1beta1.BKECluster, caSecret *corev1.Secret, caData *testCAData) []caSecretTestCase {
 	baseCases := createBaseCASecretTestCases(bkeCluster, caSecret)
 	invalidCases := createInvalidCASecretTestCases(bkeCluster, caData)
 	return append(baseCases, invalidCases...)
 }
 
 // createBaseCASecretTestCases creates base test cases for CA secret
-func createBaseCASecretTestCases(bkeCluster *bkev1beta1.BKECluster, caSecret *corev1.Secret) []struct {
-	name       string
-	bkeCluster *bkev1beta1.BKECluster
-	secret     *corev1.Secret
-	wantErr    bool
-} {
-	return []struct {
-		name       string
-		bkeCluster *bkev1beta1.BKECluster
-		secret     *corev1.Secret
-		wantErr    bool
-	}{
+func createBaseCASecretTestCases(bkeCluster *bkev1beta1.BKECluster, caSecret *corev1.Secret) []caSecretTestCase {
+	return []caSecretTestCase{
 		{
 			name:       "success",
 			bkeCluster: bkeCluster,
@@ -251,18 +269,8 @@ func createBaseCASecretTestCases(bkeCluster *bkev1beta1.BKECluster, caSecret *co
 }
 
 // createInvalidCASecretTestCases creates test cases for invalid CA secrets
-func createInvalidCASecretTestCases(bkeCluster *bkev1beta1.BKECluster, caData *testCAData) []struct {
-	name       string
-	bkeCluster *bkev1beta1.BKECluster
-	secret     *corev1.Secret
-	wantErr    bool
-} {
-	return []struct {
-		name       string
-		bkeCluster *bkev1beta1.BKECluster
-		secret     *corev1.Secret
-		wantErr    bool
-	}{
+func createInvalidCASecretTestCases(bkeCluster *bkev1beta1.BKECluster, caData *testCAData) []caSecretTestCase {
+	return []caSecretTestCase{
 		{
 			name:       "missing tls.crt",
 			bkeCluster: bkeCluster,
@@ -432,48 +440,47 @@ func TestGetLeastPrivilegeKubeConfig(t *testing.T) {
 	})
 }
 
-// createRemoteKubeConfigTestCases creates test cases for remote kubeconfig tests
-func createRemoteKubeConfigTestCases(kubeconfigData []byte) []struct {
+// remoteKubeConfigTestCase represents a test case for remote kubeconfig tests
+type remoteKubeConfigTestCase struct {
 	name       string
 	secret     *corev1.Secret
 	wantErr    bool
 	errContain string
-} {
+}
+
+// createRemoteKubeConfigTestCases creates test cases for remote kubeconfig tests
+func createRemoteKubeConfigTestCases(kubeconfigData []byte) []remoteKubeConfigTestCase {
 	secret := createTestSecret(
 		constant.LocalKubeConfigName,
 		testKubeSystemNS,
 		"config",
 		kubeconfigData,
 	)
-	return []struct {
-		name       string
-		secret     *corev1.Secret
-		wantErr    bool
-		errContain string
-	}{
-		{
-			name:    "success",
-			secret:  secret,
-			wantErr: false,
-		},
-		{
-			name:       "secret not found",
-			secret:     nil,
-			wantErr:    true,
-			errContain: "failed to get localkubeconfig",
-		},
-		{
-			name: "empty config",
-			secret: createTestSecret(
-				constant.LocalKubeConfigName,
-				testKubeSystemNS,
-				"config",
-				[]byte{},
-			),
-			wantErr:    true,
-			errContain: "empty",
-		},
+	baseCases := createBaseSecretTestCases(secret)
+	result := make([]remoteKubeConfigTestCase, 0, len(baseCases)+1)
+	for _, bc := range baseCases {
+		tc := remoteKubeConfigTestCase{
+			name:    bc.name,
+			secret:  bc.secret,
+			wantErr: bc.wantErr,
+		}
+		if bc.wantErr {
+			tc.errContain = "failed to get localkubeconfig"
+		}
+		result = append(result, tc)
 	}
+	result = append(result, remoteKubeConfigTestCase{
+		name: "empty config",
+		secret: createTestSecret(
+			constant.LocalKubeConfigName,
+			testKubeSystemNS,
+			"config",
+			[]byte{},
+		),
+		wantErr:    true,
+		errContain: "empty",
+	})
+	return result
 }
 
 func TestGetRemoteLocalKubeConfig(t *testing.T) {
