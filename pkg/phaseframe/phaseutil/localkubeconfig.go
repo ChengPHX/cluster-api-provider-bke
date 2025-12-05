@@ -305,6 +305,10 @@ func CreateBKEAgentRBACWithLocalKubeConfig(ctx context.Context, localKubeConfig 
 		return errors.Wrap(err, "failed to create RoleBinding for bke-system")
 	}
 
+	if err := createRoleBindingForNamespace(ctx, highPrivilegeClient, "cluster-system", "bkeagent-configmap-only"); err != nil {
+		return errors.Wrap(err, "failed to create RoleBinding for cluster-system")
+	}
+
 	if bkeCluster != nil {
 		clusterNamespace := bkeCluster.Namespace
 		if clusterNamespace != "" {
@@ -321,7 +325,7 @@ func CreateBKEAgentRBACWithLocalKubeConfig(ctx context.Context, localKubeConfig 
 	return nil
 }
 
-// createBKEAgentClusterRoles creates the three ClusterRoles needed for bkeagent
+// createBKEAgentClusterRoles creates the ClusterRoles needed for bkeagent
 func createBKEAgentClusterRoles(ctx context.Context, c client.Client) error {
 	if err := createReadonlyClusterRole(ctx, c); err != nil {
 		return errors.Wrap(err, "failed to create readonly ClusterRole")
@@ -329,6 +333,10 @@ func createBKEAgentClusterRoles(ctx context.Context, c client.Client) error {
 
 	if err := createReadwriteClusterRole(ctx, c); err != nil {
 		return errors.Wrap(err, "failed to create readwrite ClusterRole")
+	}
+
+	if err := createConfigMapOnlyClusterRole(ctx, c); err != nil {
+		return errors.Wrap(err, "failed to create configmap-only ClusterRole")
 	}
 
 	if err := createClusterAccessClusterRole(ctx, c); err != nil {
@@ -378,6 +386,25 @@ func createReadwriteClusterRole(ctx context.Context, c client.Client) error {
 				APIGroups: []string{""},
 				Resources: []string{"configmaps"},
 				Verbs:     []string{"get", "list", "watch", "create", "update"},
+			},
+		},
+	}
+
+	return createOrUpdateClusterRole(ctx, c, role)
+}
+
+// createConfigMapOnlyClusterRole creates the bkeagent-configmap-only ClusterRole
+// This role only provides configmap permissions, without secret permissions
+func createConfigMapOnlyClusterRole(ctx context.Context, c client.Client) error {
+	role := &rbacv1.ClusterRole{
+		ObjectMeta: metav1.ObjectMeta{
+			Name: "bkeagent-configmap-only",
+		},
+		Rules: []rbacv1.PolicyRule{
+			{
+				APIGroups: []string{""},
+				Resources: []string{"configmaps"},
+				Verbs:     []string{"get", "list", "watch"},
 			},
 		},
 	}
