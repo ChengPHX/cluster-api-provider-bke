@@ -143,16 +143,22 @@ func verifyCAResult(t *testing.T, certBytes, keyBytes []byte, err error, wantErr
 	}
 }
 
+// expectedCA contains expected CA certificate and key for verification
+type expectedCA struct {
+	cert *x509.Certificate
+	key  *rsa.PrivateKey
+}
+
 // verifyManagementCAResult verifies management cluster CA result
-func verifyManagementCAResult(t *testing.T, result *managementClusterCA, expectedCert *x509.Certificate, expectedKey *rsa.PrivateKey, err error, wantErr bool) {
+func verifyManagementCAResult(t *testing.T, result *managementClusterCA, expected *expectedCA, err error, wantErr bool) {
 	if wantErr {
 		require.Error(t, err)
 		assert.Nil(t, result)
 	} else {
 		require.NoError(t, err)
 		assert.NotNil(t, result)
-		assert.Equal(t, expectedCert, result.cert)
-		assert.Equal(t, expectedKey, result.key)
+		assert.Equal(t, expected.cert, result.cert)
+		assert.Equal(t, expected.key, result.key)
 	}
 }
 
@@ -211,6 +217,18 @@ func createCASecretTestCases(bkeCluster *bkev1beta1.BKECluster, caSecret *corev1
 	secret     *corev1.Secret
 	wantErr    bool
 } {
+	baseCases := createBaseCASecretTestCases(bkeCluster, caSecret)
+	invalidCases := createInvalidCASecretTestCases(bkeCluster, caData)
+	return append(baseCases, invalidCases...)
+}
+
+// createBaseCASecretTestCases creates base test cases for CA secret
+func createBaseCASecretTestCases(bkeCluster *bkev1beta1.BKECluster, caSecret *corev1.Secret) []struct {
+	name       string
+	bkeCluster *bkev1beta1.BKECluster
+	secret     *corev1.Secret
+	wantErr    bool
+} {
 	return []struct {
 		name       string
 		bkeCluster *bkev1beta1.BKECluster
@@ -229,33 +247,59 @@ func createCASecretTestCases(bkeCluster *bkev1beta1.BKECluster, caSecret *corev1
 			secret:     nil,
 			wantErr:    true,
 		},
+	}
+}
+
+// createInvalidCASecretTestCases creates test cases for invalid CA secrets
+func createInvalidCASecretTestCases(bkeCluster *bkev1beta1.BKECluster, caData *testCAData) []struct {
+	name       string
+	bkeCluster *bkev1beta1.BKECluster
+	secret     *corev1.Secret
+	wantErr    bool
+} {
+	return []struct {
+		name       string
+		bkeCluster *bkev1beta1.BKECluster
+		secret     *corev1.Secret
+		wantErr    bool
+	}{
 		{
 			name:       "missing tls.crt",
 			bkeCluster: bkeCluster,
-			secret: &corev1.Secret{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      fmt.Sprintf("%s-ca", testClusterName),
-					Namespace: testNamespace,
-				},
-				Data: map[string][]byte{
-					"tls.key": caData.keyPEM,
-				},
-			},
-			wantErr: true,
+			secret:     createSecretWithMissingCert(caData),
+			wantErr:    true,
 		},
 		{
 			name:       "missing tls.key",
 			bkeCluster: bkeCluster,
-			secret: &corev1.Secret{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      fmt.Sprintf("%s-ca", testClusterName),
-					Namespace: testNamespace,
-				},
-				Data: map[string][]byte{
-					"tls.crt": caData.certPEM,
-				},
-			},
-			wantErr: true,
+			secret:     createSecretWithMissingKey(caData),
+			wantErr:    true,
+		},
+	}
+}
+
+// createSecretWithMissingCert creates a secret missing tls.crt
+func createSecretWithMissingCert(caData *testCAData) *corev1.Secret {
+	return &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      fmt.Sprintf("%s-ca", testClusterName),
+			Namespace: testNamespace,
+		},
+		Data: map[string][]byte{
+			"tls.key": caData.keyPEM,
+		},
+	}
+}
+
+// createSecretWithMissingKey creates a secret missing tls.key
+func createSecretWithMissingKey(caData *testCAData) *corev1.Secret {
+	return &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      fmt.Sprintf("%s-ca", testClusterName),
+			Namespace: testNamespace,
+		},
+		Data: map[string][]byte{
+			"tls.crt": caData.certPEM,
 		},
 	}
 }
@@ -358,46 +402,34 @@ func generateTestCA() (*testCAData, error) {
 	}, nil
 }
 
-func TestGetLocalKubeConfig(t *testing.T) {
+// runKubeConfigTest runs a kubeconfig test with common setup
+func runKubeConfigTest(t *testing.T, secretName, namespace string, testFn func(*testing.T, client.Client, []byte, bool)) {
 	scheme := createTestScheme()
 	kubeconfigData := createTestKubeConfig(testServerURL)
-	secret := createTestSecret(
-		constant.LocalKubeConfigName,
-		constant.GetLocalKubeConfigObjectKey().Namespace,
-		"config",
-		kubeconfigData,
-	)
-
+	secret := createTestSecret(secretName, namespace, "config", kubeconfigData)
 	tests := createTestSecretCases(secret)
+
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			runTestWithSecret(t, scheme, tt.secret, func(t *testing.T, c client.Client) {
-				result, err := GetLocalKubeConfig(context.Background(), c)
-				verifyKubeConfigResult(t, result, kubeconfigData, err, tt.wantErr)
+				testFn(t, c, kubeconfigData, tt.wantErr)
 			})
 		})
 	}
 }
 
-func TestGetLeastPrivilegeKubeConfig(t *testing.T) {
-	scheme := createTestScheme()
-	kubeconfigData := createTestKubeConfig(testServerURL)
-	secret := createTestSecret(
-		constant.LeastPrivilegeKubeConfigName,
-		metav1.NamespaceSystem,
-		"config",
-		kubeconfigData,
-	)
+func TestGetLocalKubeConfig(t *testing.T) {
+	runKubeConfigTest(t, constant.LocalKubeConfigName, constant.GetLocalKubeConfigObjectKey().Namespace, func(t *testing.T, c client.Client, expected []byte, wantErr bool) {
+		result, err := GetLocalKubeConfig(context.Background(), c)
+		verifyKubeConfigResult(t, result, expected, err, wantErr)
+	})
+}
 
-	tests := createTestSecretCases(secret)
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runTestWithSecret(t, scheme, tt.secret, func(t *testing.T, c client.Client) {
-				result, err := GetLeastPrivilegeKubeConfig(context.Background(), c)
-				verifyKubeConfigResult(t, result, kubeconfigData, err, tt.wantErr)
-			})
-		})
-	}
+func TestGetLeastPrivilegeKubeConfig(t *testing.T) {
+	runKubeConfigTest(t, constant.LeastPrivilegeKubeConfigName, metav1.NamespaceSystem, func(t *testing.T, c client.Client, expected []byte, wantErr bool) {
+		result, err := GetLeastPrivilegeKubeConfig(context.Background(), c)
+		verifyKubeConfigResult(t, result, expected, err, wantErr)
+	})
 }
 
 // createRemoteKubeConfigTestCases creates test cases for remote kubeconfig tests
@@ -505,24 +537,10 @@ func TestExtractServerURLFromKubeConfig(t *testing.T) {
 }
 
 func TestExtractServerURLFromLocalKubeConfig(t *testing.T) {
-	scheme := createTestScheme()
-	kubeconfigData := createTestKubeConfig(testServerURL)
-	secret := createTestSecret(
-		constant.LocalKubeConfigName,
-		constant.GetLocalKubeConfigObjectKey().Namespace,
-		"config",
-		kubeconfigData,
-	)
-
-	tests := createTestSecretCases(secret)
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runTestWithSecret(t, scheme, tt.secret, func(t *testing.T, c client.Client) {
-				result, err := extractServerURLFromLocalKubeConfig(context.Background(), c)
-				verifyServerURLResult(t, result, testServerURL, err, tt.wantErr)
-			})
-		})
-	}
+	runKubeConfigTest(t, constant.LocalKubeConfigName, constant.GetLocalKubeConfigObjectKey().Namespace, func(t *testing.T, c client.Client, _ []byte, wantErr bool) {
+		result, err := extractServerURLFromLocalKubeConfig(context.Background(), c)
+		verifyServerURLResult(t, result, testServerURL, err, wantErr)
+	})
 }
 
 func TestGetManagementClusterCA(t *testing.T) {
@@ -565,7 +583,8 @@ func TestParseManagementClusterCA(t *testing.T) {
 					c,
 					tt.bkeCluster,
 				)
-				verifyManagementCAResult(t, result, caData.cert, caData.key, err, tt.wantErr)
+				expected := &expectedCA{cert: caData.cert, key: caData.key}
+				verifyManagementCAResult(t, result, expected, err, tt.wantErr)
 			})
 		})
 	}
