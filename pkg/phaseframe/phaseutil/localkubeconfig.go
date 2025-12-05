@@ -64,7 +64,6 @@ func GetLeastPrivilegeKubeConfig(ctx context.Context, c client.Client) ([]byte, 
 }
 
 // GetRemoteLocalKubeConfig gets the localkubeconfig from remote cluster (target cluster)
-// This function extracts the localkubeconfig secret from the remote cluster's kube-system namespace
 func GetRemoteLocalKubeConfig(ctx context.Context, remoteClient *kubernetes.Clientset) ([]byte, error) {
 	secret, err := remoteClient.CoreV1().Secrets("kube-system").Get(ctx, constant.LocalKubeConfigName, metav1.GetOptions{})
 	if err != nil {
@@ -80,7 +79,6 @@ func GetRemoteLocalKubeConfig(ctx context.Context, remoteClient *kubernetes.Clie
 }
 
 // GenerateLowPrivilegeKubeConfig generates a low-privilege kubeconfig for bkeagent
-// Note: RBAC resources should be created in ensureBKEAgent phase, not here
 func GenerateLowPrivilegeKubeConfig(ctx context.Context, c client.Client, bkeCluster *bkev1beta1.BKECluster, remoteLocalKubeConfig []byte) ([]byte, error) {
 	serverURL, err := extractServerURLFromKubeConfig(remoteLocalKubeConfig)
 	if err != nil {
@@ -184,8 +182,7 @@ func generateKubeConfigWithCert(serverURL string, ca *managementClusterCA) ([]by
 	return kubeconfig, nil
 }
 
-// getManagementClusterCA retrieves the management cluster CA certificate and key
-// from a secret named bkeCluster.Name + "ca" in bkeCluster.Namespace
+// getManagementClusterCA retrieves the management cluster CA certificate and key from a secret named bkeCluster.Name + "ca" in bkeCluster.Namespace
 func getManagementClusterCA(ctx context.Context, c client.Client, bkeCluster *bkev1beta1.BKECluster) ([]byte, []byte, error) {
 	secretName := fmt.Sprintf("%s-%s", bkeCluster.Name, "ca")
 	secretNamespace := bkeCluster.Namespace
@@ -280,17 +277,14 @@ func CreateBKEAgentRBACWithLocalKubeConfig(ctx context.Context, localKubeConfig 
 
 	restConfig, err := clientcmd.RESTConfigFromKubeConfig(localKubeConfig)
 	if err != nil {
-
 		return errors.Wrap(err, "failed to create rest config from kubeconfig")
 	}
 
 	scheme := runtime.NewScheme()
 	if err := rbacv1.AddToScheme(scheme); err != nil {
-
 		return errors.Wrap(err, "failed to add rbac API to scheme")
 	}
 	if err := corev1.AddToScheme(scheme); err != nil {
-
 		return errors.Wrap(err, "failed to add core API to scheme")
 	}
 

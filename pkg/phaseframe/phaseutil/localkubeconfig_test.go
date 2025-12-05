@@ -44,9 +44,7 @@ import (
 const (
 	testNamespace       = "test-namespace"
 	testClusterName     = "test-cluster"
-	testSecretName      = "test-secret"
 	testServerURL       = "https://test.example.com:6443"
-	testServerPort      = 6443
 	testKubeSystemNS    = "kube-system"
 	testBkeSystemNS     = "bke-system"
 	testRoleBindingName = "bkeagent"
