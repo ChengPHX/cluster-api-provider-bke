@@ -79,30 +79,6 @@ func GetRemoteLocalKubeConfig(ctx context.Context, remoteClient *kubernetes.Clie
 	return localKubeConfig, nil
 }
 
-// NewClientFromKubeConfig creates a controller-runtime client from kubeconfig bytes
-// It creates a scheme with corev1 API group added
-func NewClientFromKubeConfig(kubeConfig []byte) (client.Client, error) {
-	// Create rest.Config from kubeconfig
-	restConfig, err := clientcmd.RESTConfigFromKubeConfig(kubeConfig)
-	if err != nil {
-		return nil, errors.Wrap(err, "failed to create rest config from kubeconfig")
-	}
-
-	// Create scheme and add core API group
-	scheme := runtime.NewScheme()
-	if err := corev1.AddToScheme(scheme); err != nil {
-		return nil, errors.Wrap(err, "failed to add core API to scheme")
-	}
-
-	// Create client from rest.Config
-	kubeClient, err := client.New(restConfig, client.Options{Scheme: scheme})
-	if err != nil {
-		return nil, errors.Wrap(err, "failed to create client from kubeconfig")
-	}
-
-	return kubeClient, nil
-}
-
 // GenerateLowPrivilegeKubeConfig generates a low-privilege kubeconfig for bkeagent
 // Note: RBAC resources should be created in ensureBKEAgent phase, not here
 func GenerateLowPrivilegeKubeConfig(ctx context.Context, c client.Client, bkeCluster *bkev1beta1.BKECluster, remoteLocalKubeConfig []byte) ([]byte, error) {
