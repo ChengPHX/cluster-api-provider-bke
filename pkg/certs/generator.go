@@ -344,6 +344,9 @@ func (k *BKEKubernetesCertGenerator) createCertificateSecrets() error {
 	}
 
 	for certName, data := range k.certificatesContent {
+		if certName == GlobalCASecretName {
+			continue
+		}
 		secretName := NewCertSecretName(k.certClusterName, certName)
 		k.log.Infof("CREATE_SECRETS: creating secret %s/%s for cert %s", k.certNamespace, secretName, certName)
 
@@ -360,34 +363,24 @@ func (k *BKEKubernetesCertGenerator) createCertificateSecrets() error {
 
 		if err := k.client.Create(k.ctx, secret); err != nil {
 			if apierrors.IsAlreadyExists(err) {
-				k.log.Infof("CREATE_SECRETS: secret %s/%s already exists, deleting and recreating", k.certNamespace, secretName)
 				if err := k.client.Delete(k.ctx, secret); err != nil {
-					k.log.Errorf("CREATE_SECRETS: failed to delete existing secret %s/%s: %v", k.certNamespace, secretName, err)
 					return errors.Errorf("failed to delete secret %q: %v", utils.ClientObjNS(secret), err)
 				}
 				if err := k.client.Create(k.ctx, secret); err != nil {
-					k.log.Errorf("CREATE_SECRETS: failed to recreate secret %s/%s: %v", k.certNamespace, secretName, err)
 					return errors.Errorf("failed to create secret %q: %v", utils.ClientObjNS(secret), err)
 				}
 			}
-		} else {
-			k.log.Infof("CREATE_SECRETS: successfully created secret %s/%s", k.certNamespace, secretName)
 		}
 	}
 
 	//最后创建kubeconfig
 	if k.needCreateKubeConfig {
-		k.log.Infof("CREATE_SECRETS: need to create kubeconfig, calling GenerateKubeConfig")
 		if err := k.GenerateKubeConfig(k.kubeConfigEndpoint); err != nil {
 			k.log.Errorf("CREATE_SECRETS: failed to create kubeconfig: %v", err)
 			return errors.Errorf("failed to create kubeconfig secret: %v", err)
 		}
-		k.log.Infof("CREATE_SECRETS: kubeconfig created successfully")
-	} else {
-		k.log.Infof("CREATE_SECRETS: no need to create kubeconfig")
 	}
 
-	k.log.Infof("CREATE_SECRETS: all certificate secrets created successfully")
 	return nil
 }
 
@@ -825,7 +818,7 @@ func (k *BKEKubernetesCertGenerator) hasAnyConfig(cfg *CertConfigData) bool {
 
 // loadFromLocalAndPersist load from local files if ConfigMap not exist
 func (k *BKEKubernetesCertGenerator) loadFromLocalAndPersist(loader *CertConfigLoader) *CertConfigData {
-	k.log.Infof("No ConfigMap config found. Trying local files under /etc/kubernetes/certs/config ...")
+
 	localData, err := loader.LoadLocalConfigData()
 	if err != nil {
 		k.log.Warnf("Failed to load local certificate configuration: %v", err)
