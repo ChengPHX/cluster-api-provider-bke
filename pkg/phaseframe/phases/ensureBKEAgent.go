@@ -113,19 +113,25 @@ func (e *EnsureBKEAgent) loadLocalKubeConfig() error {
 	if !hasClusterAPI {
 		localKubeConfig, err = phaseutil.GetLeastPrivilegeKubeConfig(ctx, c)
 		if err != nil {
-			log.Error(constant.BKEAgentNotReadyReason, "Failed to get least privilege kubeconfig, err：%v", err)
-			return errors.Wrap(err, "failed to get least privilege kubeconfig")
-		}
+			log.Warn(constant.BKEAgentNotReadyReason, "Failed to get least privilege kubeconfig, fallback to local kubeconfig, err：%v", err)
+			// 回退到使用 localKubeConfig，不需要创建 RBAC
+			localKubeConfig, err = phaseutil.GetLocalKubeConfig(ctx, c)
+			if err != nil {
+				log.Error(constant.BKEAgentNotReadyReason, "Failed to get local kubeconfig after fallback, err：%v", err)
+				return errors.Wrap(err, "failed to get local kubeconfig after fallback")
+			}
+		} else {
+			// GetLeastPrivilegeKubeConfig 成功，需要创建 RBAC
+			localKubeConfigBytes, err := phaseutil.GetLocalKubeConfig(ctx, c)
+			if err != nil {
+				log.Error(constant.BKEAgentNotReadyReason, "Failed to get localkubeconfig for RBAC creation, err：%v", err)
+				return errors.Wrap(err, "failed to get localkubeconfig for RBAC creation")
+			}
 
-		localKubeConfigBytes, err := phaseutil.GetLocalKubeConfig(ctx, c)
-		if err != nil {
-			log.Error(constant.BKEAgentNotReadyReason, "Failed to get localkubeconfig for RBAC creation, err：%v", err)
-			return errors.Wrap(err, "failed to get localkubeconfig for RBAC creation")
-		}
-
-		if err := phaseutil.CreateBKEAgentRBACWithLocalKubeConfig(ctx, localKubeConfigBytes, bkeCluster); err != nil {
-			log.Warn(constant.BKEAgentNotReadyReason, "Failed to create RBAC resources, err：%v", err)
-			return errors.Wrap(err, "failed to create RBAC resources")
+			if err := phaseutil.CreateBKEAgentRBACWithLocalKubeConfig(ctx, localKubeConfigBytes, bkeCluster); err != nil {
+				log.Warn(constant.BKEAgentNotReadyReason, "Failed to create RBAC resources, err：%v", err)
+				return errors.Wrap(err, "failed to create RBAC resources")
+			}
 		}
 	} else {
 		localKubeConfig, err = phaseutil.GetLocalKubeConfig(ctx, c)
