@@ -11,7 +11,6 @@ import (
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	bkevalidate "gopkg.openfuyao.cn/bkecommon/cluster/validation"
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	ctrl "sigs.k8s.io/controller-runtime"
 
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
@@ -96,17 +95,52 @@ func (e *EnsureBKEAgent) NeedExecute(old *bkev1beta1.BKECluster, new *bkev1beta1
 }
 
 func (e *EnsureBKEAgent) loadLocalKubeConfig() error {
-	ctx, c, _, _, log := e.Ctx.Untie()
-	// getLocalClusterKubeconfig
-	localKubeConfig, err := phaseutil.GetLocalKubeConfig(ctx, c)
-	if err != nil {
-		if apierrors.IsNotFound(err) {
-			log.Error(constant.BKEAgentNotReadyReason, "Local kubeconfig secret not found")
-			return errors.New("Local kubeconfig secret not found")
+	ctx, c, bkeCluster, _, log := e.Ctx.Untie()
+
+	hasClusterAPI := false
+	if bkeCluster != nil && bkeCluster.Spec.ClusterConfig != nil && bkeCluster.Spec.ClusterConfig.Addons != nil {
+		for _, addon := range bkeCluster.Spec.ClusterConfig.Addons {
+			if addon.Name == "cluster-api" {
+				hasClusterAPI = true
+				break
+			}
 		}
-		log.Error(constant.BKEAgentNotReadyReason, "Failed to get local kubeconfig secret, err：%v", err)
-		return errors.Errorf("Failed to get local kubeconfig secret, err：%v", err)
 	}
+
+	var localKubeConfig []byte
+	var err error
+
+	if !hasClusterAPI {
+		localKubeConfig, err = phaseutil.GetLeastPrivilegeKubeConfig(ctx, c)
+		if err != nil {
+			log.Warn(constant.BKEAgentNotReadyReason, "Failed to get least privilege kubeconfig, fallback to local kubeconfig, err：%v", err)
+			// 回退到使用 localKubeConfig，不需要创建 RBAC
+			localKubeConfig, err = phaseutil.GetLocalKubeConfig(ctx, c)
+			if err != nil {
+				log.Error(constant.BKEAgentNotReadyReason, "Failed to get local kubeconfig after fallback, err：%v", err)
+				return errors.Wrap(err, "failed to get local kubeconfig after fallback")
+			}
+		} else {
+			// GetLeastPrivilegeKubeConfig 成功，需要创建 RBAC
+			localKubeConfigBytes, err := phaseutil.GetLocalKubeConfig(ctx, c)
+			if err != nil {
+				log.Error(constant.BKEAgentNotReadyReason, "Failed to get localkubeconfig for RBAC creation, err：%v", err)
+				return errors.Wrap(err, "failed to get localkubeconfig for RBAC creation")
+			}
+
+			if err := phaseutil.CreateBKEAgentRBACWithLocalKubeConfig(ctx, localKubeConfigBytes, bkeCluster); err != nil {
+				log.Warn(constant.BKEAgentNotReadyReason, "Failed to create RBAC resources, err：%v", err)
+				return errors.Wrap(err, "failed to create RBAC resources")
+			}
+		}
+	} else {
+		localKubeConfig, err = phaseutil.GetLocalKubeConfig(ctx, c)
+		if err != nil {
+			log.Error(constant.BKEAgentNotReadyReason, "Failed to get local kubeconfig, err：%v", err)
+			return errors.Wrap(err, "failed to get local kubeconfig")
+		}
+	}
+
 	e.localKubeConfig = localKubeConfig
 	return nil
 }
