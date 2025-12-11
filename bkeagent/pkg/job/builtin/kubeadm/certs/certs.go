@@ -5,6 +5,8 @@ import (
 	"crypto/rsa"
 	"crypto/x509"
 	"fmt"
+	"net"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -16,6 +18,7 @@ import (
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/client-go/tools/clientcmd"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"gopkg.openfuyao.cn/bkeagent/pkg/executor/exec"
@@ -301,6 +304,69 @@ func (cp *CertPlugin) handleLoadAdminKubeconfig(certParamMap map[string]string) 
 	return nil
 }
 
+// getAdminKubeConfigServer parses the admin kubeconfig file to extract server IP and port
+// Returns serverIP, serverPort, and error
+func (cp *CertPlugin) getAdminKubeConfigServer() (string, int, error) {
+	kubeConfigPath := pkiutil.GetDefaultKubeConfigPath()
+	if !utils.Exists(kubeConfigPath) {
+		return "", 0, errors.Errorf("admin kubeconfig not found at %s", kubeConfigPath)
+	}
+
+	config, err := clientcmd.LoadFromFile(kubeConfigPath)
+	if err != nil {
+		return "", 0, errors.Wrapf(err, "failed to load admin kubeconfig from %s", kubeConfigPath)
+	}
+
+	if config.CurrentContext == "" {
+		return "", 0, errors.New("no current context in admin kubeconfig")
+	}
+
+	context, ok := config.Contexts[config.CurrentContext]
+	if !ok {
+		return "", 0, errors.Errorf("current context %s not found in kubeconfig", config.CurrentContext)
+	}
+
+	cluster, ok := config.Clusters[context.Cluster]
+	if !ok {
+		return "", 0, errors.Errorf("cluster %s not found in kubeconfig", context.Cluster)
+	}
+
+	if cluster.Server == "" {
+		return "", 0, errors.New("server address not found in kubeconfig cluster")
+	}
+
+	// Parse server URL (format: https://IP:PORT or https://HOSTNAME:PORT)
+	serverURL, err := url.Parse(cluster.Server)
+	if err != nil {
+		return "", 0, errors.Wrapf(err, "failed to parse server URL: %s", cluster.Server)
+	}
+
+	// Extract host and port
+	host := serverURL.Hostname()
+	portStr := serverURL.Port()
+
+	// If no port in URL, use default HTTPS port
+	if portStr == "" {
+		portStr = "443"
+	}
+
+	port, err := strconv.Atoi(portStr)
+	if err != nil {
+		return "", 0, errors.Wrapf(err, "failed to parse port: %s", portStr)
+	}
+
+	// Check if host is an IP address or hostname
+	ip := net.ParseIP(host)
+	if ip != nil {
+		log.Debugf("parsed admin kubeconfig server: %s:%d", ip.String(), port)
+		return ip.String(), port, nil
+	}
+
+	// If it's a hostname, return it as-is
+	log.Debugf("parsed admin kubeconfig server: %s:%d", host, port)
+	return host, port, nil
+}
+
 // handleCertChainAndGlobalCert handles management cluster specific logic
 func (cp *CertPlugin) handleCertChainAndGlobalCert(certParamMap map[string]string) error {
 	if cp.currentNode.IsWorker() {
@@ -430,20 +496,6 @@ func (cp *CertPlugin) getKubeConfigServerConfig() kubeConfigServerConfig {
 	return config
 }
 
-// IsHACluster checks if the cluster is a HA cluster by checking if there are multiple master nodes
-// This matches the logic in generator.go where HA cluster is determined by ControlPlaneEndpoint.Host
-// not being in the nodes list. In bkeagent, we use master node count as the indicator.
-func (cp *CertPlugin) IsHACluster() bool {
-	if cp.bkeConfig == nil {
-		return false
-	}
-
-	nodes := bkenode.Nodes(cp.bkeConfig.Nodes)
-
-	// If there are multiple master nodes, it's a HA cluster
-	return len(nodes.Master()) > 1
-}
-
 // getNodeServerConfig gets the server configuration for nodes
 // isWorker: true for worker nodes, false for master nodes
 // Returns serverPort, nodeIP, and user (user is only meaningful for master nodes)
@@ -460,26 +512,27 @@ func (cp *CertPlugin) getNodeServerConfig(isWorker bool) (serverPort int, nodeIP
 	}
 
 	if isWorker {
-
-		// Use IsHACluster to determine if this is a HA cluster
-		if cp.IsHACluster() {
-			// HA cluster: use HA domain (master.bocloud.com) and load balancer port
-			// This matches the logic in generator.go where HA cluster kubeconfig uses the load balancer domain
-			nodeIP = pkiutil.MasterHADomain
-			serverPort = bkeinit.DefaultLoadBalancerBindPort
-			log.Infof("HA cluster detected: using HA domain %s with port %d", nodeIP, serverPort)
+		// For worker nodes, always use server IP and port from admin kubeconfig
+		adminServerIP, adminServerPort, err := cp.getAdminKubeConfigServer()
+		if err == nil && adminServerIP != "" && adminServerPort > 0 {
+			nodeIP = adminServerIP
+			serverPort = adminServerPort
+			log.Infof("worker node: using server %s with port %d from admin kubeconfig", nodeIP, serverPort)
 			return serverPort, nodeIP, user
 		}
+		// Fallback: if admin kubeconfig not available, use master node IP
+		log.Debugf("failed to get server from admin kubeconfig: %v", err)
 		nodes := bkenode.Nodes(cp.bkeConfig.Nodes)
 		masterNodes := nodes.Master()
-		// Single master cluster: use the master node IP
-		nodeIP = masterNodes[0].IP
-		log.Infof("single master cluster: using master node IP %s with port %d", nodeIP, serverPort)
+		if len(masterNodes) > 0 {
+			nodeIP = masterNodes[0].IP
+			log.Infof("worker node: using master node IP %s with port %d (fallback, admin kubeconfig not available)", nodeIP, serverPort)
+			return serverPort, nodeIP, user
+		}
+		log.Warnf("worker node: admin kubeconfig not available and no master nodes found, using default %s:%d", nodeIP, serverPort)
 		return serverPort, nodeIP, user
 	}
 
-	// Master node configuration
-	// Check if currentNode is not nil before accessing
 	if cp.currentNode != nil {
 		if cp.currentNode.APIServer != nil && cp.currentNode.APIServer.Port != 0 {
 			serverPort = int(cp.currentNode.APIServer.Port)
