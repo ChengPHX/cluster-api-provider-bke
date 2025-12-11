@@ -22,7 +22,7 @@ FROM --platform=linux/arm64 ${AGENT_IMAGE} AS agent_linux_arm64
 FROM alpine:3.18
 
 # 安装必要依赖
-RUN apk add --no-cache bash
+RUN apk add bash
 
 WORKDIR /artifacts
 
