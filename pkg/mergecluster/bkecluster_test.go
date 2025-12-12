@@ -1,7 +1,20 @@
+/******************************************************************
+ * Copyright (c) 2025 Bocloud Technologies Co., Ltd.
+ * installer is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain n copy of Mulan PSL v2 at:
+ *          http://license.coscl.org.cn/MulanPSL2
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
+ ******************************************************************/
+
 package mergecluster
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -252,6 +265,12 @@ func TestAddNodeToConfigMapReady(t *testing.T) {
 		return
 	}
 	assert.DeepEqual(t, combinedBKECluster.Spec.ClusterConfig.Nodes, bObjNodes.cClusterSpecNodes)
+	// Check if combinedBKECluster is nil before using it
+	if combinedBKECluster == nil {
+		t.Error("combinedBKECluster is nil")
+		return
+	}
+
 	statusNodes := phaseutil.GetBKENodesFromNodesStatus(combinedBKECluster.Status.NodesStatus)
 	assert.DeepEqual(t, statusNodes, bObjNodes.cClusterStatusNodes)
 
@@ -301,6 +320,12 @@ func TestAddNodeToBkeClusterReady(t *testing.T) {
 		return
 	}
 	assert.DeepEqual(t, combinedBKECluster.Spec.ClusterConfig.Nodes, bObjNodes.cClusterSpecNodes)
+	// Check if combinedBKECluster is nil before using it
+	if combinedBKECluster == nil {
+		t.Error("combinedBKECluster is nil")
+		return
+	}
+
 	statusNodes := phaseutil.GetBKENodesFromNodesStatus(combinedBKECluster.Status.NodesStatus)
 	assert.DeepEqual(t, statusNodes, bObjNodes.cClusterStatusNodes)
 
@@ -352,6 +377,12 @@ func TestDeleteNodeTOConfigMapReady(t *testing.T) {
 		return
 	}
 	assert.DeepEqual(t, combinedBKECluster.Spec.ClusterConfig.Nodes, bObjNodes.cClusterSpecNodes)
+	// Check if combinedBKECluster is nil before using it
+	if combinedBKECluster == nil {
+		t.Error("combinedBKECluster is nil")
+		return
+	}
+
 	statusNodes := phaseutil.GetBKENodesFromNodesStatus(combinedBKECluster.Status.NodesStatus)
 	assert.DeepEqual(t, statusNodes, bObjNodes.cClusterStatusNodes)
 
@@ -403,6 +434,12 @@ func TestDeleteNodeToBkeClusterReady(t *testing.T) {
 		return
 	}
 	assert.DeepEqual(t, combinedBKECluster.Spec.ClusterConfig.Nodes, bObjNodes.cClusterSpecNodes)
+	// Check if combinedBKECluster is nil before using it
+	if combinedBKECluster == nil {
+		t.Error("combinedBKECluster is nil")
+		return
+	}
+
 	statusNodes := phaseutil.GetBKENodesFromNodesStatus(combinedBKECluster.Status.NodesStatus)
 	assert.DeepEqual(t, statusNodes, bObjNodes.cClusterStatusNodes)
 
@@ -454,6 +491,12 @@ func TestAddNodeToConfigMapAndBkeClusterDeploy(t *testing.T) {
 		return
 	}
 	assert.DeepEqual(t, combinedBKECluster.Spec.ClusterConfig.Nodes, bObjNodes.cClusterSpecNodes)
+	// Check if combinedBKECluster is nil before using it
+	if combinedBKECluster == nil {
+		t.Error("combinedBKECluster is nil")
+		return
+	}
+
 	statusNodes := phaseutil.GetBKENodesFromNodesStatus(combinedBKECluster.Status.NodesStatus)
 	assert.DeepEqual(t, statusNodes, bObjNodes.cClusterStatusNodes)
 
@@ -504,6 +547,12 @@ func TestAddNodeToBkeClusterDeploy(t *testing.T) {
 		return
 	}
 	assert.DeepEqual(t, combinedBKECluster.Spec.ClusterConfig.Nodes, bObjNodes.cClusterSpecNodes)
+	// Check if combinedBKECluster is nil before using it
+	if combinedBKECluster == nil {
+		t.Error("combinedBKECluster is nil")
+		return
+	}
+
 	statusNodes := phaseutil.GetBKENodesFromNodesStatus(combinedBKECluster.Status.NodesStatus)
 	assert.DeepEqual(t, statusNodes, bObjNodes.cClusterStatusNodes)
 
@@ -556,6 +605,12 @@ func TestAddNodeToConfigMapAndBkeClusterDeployFailed(t *testing.T) {
 		return
 	}
 	assert.DeepEqual(t, combinedBKECluster.Spec.ClusterConfig.Nodes, bObjNodes.cClusterSpecNodes)
+	// Check if combinedBKECluster is nil before using it
+	if combinedBKECluster == nil {
+		t.Error("combinedBKECluster is nil")
+		return
+	}
+
 	statusNodes := phaseutil.GetBKENodesFromNodesStatus(combinedBKECluster.Status.NodesStatus)
 	assert.DeepEqual(t, statusNodes, bObjNodes.cClusterStatusNodes)
 
@@ -607,6 +662,12 @@ func TestDeleteNodeToConfigMapAndBkeClusterDeploy(t *testing.T) {
 		return
 	}
 	assert.DeepEqual(t, combinedBKECluster.Spec.ClusterConfig.Nodes, bObjNodes.cClusterSpecNodes)
+	// Check if combinedBKECluster is nil before using it
+	if combinedBKECluster == nil {
+		t.Error("combinedBKECluster is nil")
+		return
+	}
+
 	statusNodes := phaseutil.GetBKENodesFromNodesStatus(combinedBKECluster.Status.NodesStatus)
 	assert.DeepEqual(t, statusNodes, bObjNodes.cClusterStatusNodes)
 
@@ -674,6 +735,13 @@ func equal(t *testing.T, fClient client.Client, aObjNodes afterObjNodes) error {
 	}
 
 	assert.DeepEqual(t, afterBkeCluster.Spec.ClusterConfig.Nodes, aObjNodes.clusterSpecNodes)
+
+	// Check if combinedBKECluster is nil before using it
+	if combinedBKECluster == nil {
+		t.Error("combinedBKECluster is nil")
+		return
+	}
+
 	statusNodes := phaseutil.GetBKENodesFromNodesStatus(combinedBKECluster.Status.NodesStatus)
 	assert.DeepEqual(t, statusNodes, aObjNodes.clusterStatusNodes)
 
@@ -777,6 +845,18 @@ func TestUpdateAnyFields(t *testing.T) {
 		return
 	}
 
+	// Check if combinedBKECluster is nil before using it
+	if combinedBKECluster == nil {
+		t.Error("combinedBKECluster is nil")
+		return
+	}
+
+	// Check if combinedBKECluster is nil before using it
+	if combinedBKECluster == nil {
+		t.Error("combinedBKECluster is nil")
+		return
+	}
+
 	assert.DeepEqual(t, afterBkeCluster.GetAnnotations()["test"], combinedBKECluster.GetAnnotations()["test"])
 	assert.DeepEqual(t, afterBkeCluster.GetLabels(), combinedBKECluster.GetLabels())
 	assert.DeepEqual(t, afterBkeCluster.Spec.ClusterConfig, combinedBKECluster.Spec.ClusterConfig)
@@ -817,6 +897,12 @@ func TestUpdateSetAnnotaons(t *testing.T) {
 		return
 	}
 	assert.DeepEqual(t, combinedBKECluster.Spec.ClusterConfig.Nodes, bObjNodes.cClusterSpecNodes)
+	// Check if combinedBKECluster is nil before using it
+	if combinedBKECluster == nil {
+		t.Error("combinedBKECluster is nil")
+		return
+	}
+
 	statusNodes := phaseutil.GetBKENodesFromNodesStatus(combinedBKECluster.Status.NodesStatus)
 	assert.DeepEqual(t, statusNodes, bObjNodes.cClusterStatusNodes)
 

@@ -1,3 +1,15 @@
+/******************************************************************
+ * Copyright (c) 2025 Bocloud Technologies Co., Ltd.
+ * installer is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain n copy of Mulan PSL v2 at:
+ *          http://license.coscl.org.cn/MulanPSL2
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
+ ******************************************************************/
+
 package remote
 
 import (
@@ -31,15 +43,22 @@ func TestRemoteSSHExec(t *testing.T) {
 	stdErrChan := make(chan CombineOut)
 	stdOutChan := make(chan CombineOut)
 
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel() // 确保函数结束时取消 context
+
 	go func() {
 		for {
 			select {
+			case <-ctx.Done():
+				t.Log("goroutine exiting due to context cancellation")
+				return
 			case stdErr := <-stdErrChan:
 				t.Logf("stdErr: %s", stdErr)
 			case stdOut := <-stdOutChan:
 				t.Logf("stdOut: %s", stdOut)
-			default:
-				// do nothing
+			case <-time.After(10 * time.Second):
+				return
+
 			}
 		}
 	}()

@@ -1,3 +1,15 @@
+/******************************************************************
+ * Copyright (c) 2025 Bocloud Technologies Co., Ltd.
+ * installer is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain n copy of Mulan PSL v2 at:
+ *          http://license.coscl.org.cn/MulanPSL2
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
+ ******************************************************************/
+
 package phases
 
 import (
@@ -99,25 +111,19 @@ func (e *EnsureClusterAPIObj) reconcileCreateClusterAPIObj() error {
 
 	if clusterutil.IsBocloudCluster(bkeCluster) {
 		externalEtcd = bkeinit.NewExternalEtcdConfig()
-		//certGetter := certs.NewBKEKubernetesCertGetter(ctx, c, bkeCluster)
-		//etcdCaCertContent, err := certGetter.GetCertContent(pkiutil.BKECertEtcdCA())
-		//if err != nil {
-		//	return err
-		//}
-		//etcdClientCertContent, err := certGetter.GetCertContent(pkiutil.BKECertEtcdAPIClient())
-		//if err != nil {
-		//	return err
-		//}
-		externalEtcd["etcdCAFile"] = "fakeCaCert"
-		externalEtcd["etcdCertFile"] = "fakeCertFile"
-		externalEtcd["etcdKeyFile"] = "fakeKeyFile"
-		bkeNodes := bkenode.Nodes(bkeCluster.Spec.ClusterConfig.Nodes)
-		etcdEndpointsLi := []string{}
-		for _, node := range bkeNodes.Etcd() {
-			tmp := fmt.Sprintf("https://%s:2379", node.IP)
-			etcdEndpointsLi = append(etcdEndpointsLi, tmp)
+		// Check if externalEtcd is nil before using it
+		if externalEtcd != nil {
+			externalEtcd["etcdCAFile"] = "fakeCaCert"
+			externalEtcd["etcdCertFile"] = "fakeCertFile"
+			externalEtcd["etcdKeyFile"] = "fakeKeyFile"
+			bkeNodes := bkenode.Nodes(bkeCluster.Spec.ClusterConfig.Nodes)
+			etcdEndpointsLi := []string{}
+			for _, node := range bkeNodes.Etcd() {
+				tmp := fmt.Sprintf("https://%s:2379", node.IP)
+				etcdEndpointsLi = append(etcdEndpointsLi, tmp)
+			}
+			externalEtcd["etcdEndpoints"] = strings.Join(etcdEndpointsLi, ",")
 		}
-		externalEtcd["etcdEndpoints"] = strings.Join(etcdEndpointsLi, ",")
 	}
 
 	// generate cluster api obj yaml

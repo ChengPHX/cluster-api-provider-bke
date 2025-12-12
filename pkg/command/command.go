@@ -1,3 +1,15 @@
+/******************************************************************
+ * Copyright (c) 2025 Bocloud Technologies Co., Ltd.
+ * installer is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain n copy of Mulan PSL v2 at:
+ *          http://license.coscl.org.cn/MulanPSL2
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
+ ******************************************************************/
+
 package command
 
 import (
@@ -262,12 +274,16 @@ func (b *BaseCommand) waitCommandComplete() (error, bool, []string, []string) {
 
 		for key := range command.Spec.NodeSelector.MatchLabels {
 			found := false
-			for i, node := range successNodesCopy {
+			var newSuccessNodesCopy []string
+			for _, node := range successNodesCopy {
 				if strings.Contains(node, key) {
 					found = true
-					successNodesCopy = append(successNodesCopy[:i], successNodesCopy[i+1:]...)
+				} else {
+					newSuccessNodesCopy = append(newSuccessNodesCopy, node)
 				}
 			}
+			successNodesCopy = newSuccessNodesCopy
+
 			if !found {
 				failedNodes = append(failedNodes, key)
 			}

@@ -1,3 +1,15 @@
+/******************************************************************
+ * Copyright (c) 2025 Bocloud Technologies Co., Ltd.
+ * installer is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain n copy of Mulan PSL v2 at:
+ *          http://license.coscl.org.cn/MulanPSL2
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
+ ******************************************************************/
+
 package phases
 
 import (
@@ -397,13 +409,22 @@ func (e *EnsureNodesEnv) getNodesIpsByScript(script string) (string, error) {
 	etcdNodesIps := make([]string, etcdNodes.Length())
 	masterNodesIps := make([]string, masterNodes.Length())
 	for i, node := range e.nodes {
-		allNodesIps[i] = node.IP
+		// Check bounds before assigning to slice
+		if i >= 0 && i < len(allNodesIps) {
+			allNodesIps[i] = node.IP
+		}
 	}
 	for i, node := range etcdNodes {
-		etcdNodesIps[i] = node.IP
+		// Check bounds before assigning to slice
+		if i >= 0 && i < len(etcdNodesIps) {
+			etcdNodesIps[i] = node.IP
+		}
 	}
 	for i, node := range masterNodes {
-		masterNodesIps[i] = node.IP
+		// Check bounds before assigning to slice
+		if i >= 0 && i < len(masterNodesIps) {
+			masterNodesIps[i] = node.IP
+		}
 	}
 
 	switch script {

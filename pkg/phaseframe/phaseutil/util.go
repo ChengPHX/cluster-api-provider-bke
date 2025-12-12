@@ -1,3 +1,15 @@
+/******************************************************************
+ * Copyright (c) 2025 Bocloud Technologies Co., Ltd.
+ * installer is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain n copy of Mulan PSL v2 at:
+ *          http://license.coscl.org.cn/MulanPSL2
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
+ ******************************************************************/
+
 package phaseutil
 
 import (
@@ -330,12 +342,20 @@ func RemoveAppointmentDeletedNodes(bkeCluster *bkev1beta1.BKECluster, nodeIP str
 		return
 	}
 	nodesIP := strings.Split(v, ",")
+
+	// Find the index of the node to remove
+	indexToRemove := -1
 	for i, ip := range nodesIP {
 		if ip == nodeIP {
-			nodesIP = append(nodesIP[:i], nodesIP[i+1:]...)
+			indexToRemove = i
 			break
 		}
 	}
+
+	if indexToRemove != -1 {
+		nodesIP = append(nodesIP[:indexToRemove], nodesIP[indexToRemove+1:]...)
+	}
+
 	annotation.SetAnnotation(bkeCluster, annotation.AppointmentDeletedNodesAnnotationKey, strings.Join(nodesIP, ","))
 }
 
