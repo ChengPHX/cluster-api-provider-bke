@@ -1,3 +1,15 @@
+/******************************************************************
+ * Copyright (c) 2025 Bocloud Technologies Co., Ltd.
+ * installer is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain n copy of Mulan PSL v2 at:
+ *          http://license.coscl.org.cn/MulanPSL2
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
+ ******************************************************************/
+
 package condition
 
 import (
@@ -96,11 +108,18 @@ func HasConditionStatus(conditionType confv1beta1.ClusterConditionType, bkeClust
 
 func RemoveCondition(conditionType confv1beta1.ClusterConditionType, bkeCluster *bkev1beta1.BKECluster) {
 	conditions := bkeCluster.Status.Conditions
+	indexToRemove := -1
+
 	for i, condition := range conditions {
 		if condition.Type == conditionType {
 			conditions = append(conditions[:i], conditions[i+1:]...)
-			bkeCluster.Status.Conditions = conditions
+			indexToRemove = i
 			return
 		}
+	}
+
+	if indexToRemove != -1 {
+		conditions = append(conditions[:indexToRemove], conditions[indexToRemove+1:]...)
+		bkeCluster.Status.Conditions = conditions
 	}
 }

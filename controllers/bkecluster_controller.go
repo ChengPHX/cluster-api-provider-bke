@@ -407,7 +407,12 @@ func (r *BKEClusterReconciler) initNodeStatus(bkeCluster *bkev1beta1.BKECluster)
 		markBKEClusterHealthyStatus(bkeCluster, bkev1beta1.Deleting)
 	}
 
-	if retryFlag || nodeChangeFlag || deployFlag || deployFailedFlag || upgradeFlag || upgradeFailedFlag || manageFailedFlag {
+	managementAndOtherTriggers := manageFailedFlag || retryFlag || nodeChangeFlag
+
+	deploymentRelated := deployFlag || deployFailedFlag
+	upgradeRelated := upgradeFlag || upgradeFailedFlag
+
+	if deploymentRelated || upgradeRelated || managementAndOtherTriggers {
 		if err := mergecluster.SyncStatusUntilComplete(r.Client, bkeCluster, patchFunc); err != nil {
 			return err
 		}

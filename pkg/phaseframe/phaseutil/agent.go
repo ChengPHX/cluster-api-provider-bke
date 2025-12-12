@@ -1,3 +1,15 @@
+/******************************************************************
+ * Copyright (c) 2025 Bocloud Technologies Co., Ltd.
+ * installer is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain n copy of Mulan PSL v2 at:
+ *          http://license.coscl.org.cn/MulanPSL2
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
+ ******************************************************************/
+
 package phaseutil
 
 import (
@@ -68,6 +80,8 @@ func PingBKEAgent(ctx context.Context, c client.Client, scheme *runtime.Scheme, 
 		keys = append(keys, k)
 	}
 
+	indicesToRemove := []int{}
+
 	// get hostName from stdOut if node.HostName == ""
 	for index, node := range bkeCluster.Spec.ClusterConfig.Nodes {
 		// stdOut Key is nodeHostName with nodeHostIP
@@ -84,12 +98,17 @@ func PingBKEAgent(ctx context.Context, c client.Client, scheme *runtime.Scheme, 
 					}
 					bkeCluster.Spec.ClusterConfig.Nodes[index].Hostname = nodeHostName
 					//remove this key from keys
-					keys = append(keys[:i], keys[i+1:]...)
+					indicesToRemove = append(indicesToRemove, i)
 					break
 				}
 			}
 
 		}
+	}
+
+	for i := len(indicesToRemove) - 1; i >= 0; i-- {
+		idx := indicesToRemove[i]
+		keys = append(keys[:idx], keys[idx+1:]...)
 	}
 
 	if err != nil && !errors.Is(err, wait.ErrWaitTimeout) {

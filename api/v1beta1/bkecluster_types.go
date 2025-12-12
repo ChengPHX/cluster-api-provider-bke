@@ -83,11 +83,15 @@ func (bc *BKECluster) SetNodeStateMessage(nodeIP string, msg string) {
 
 func (bc *BKECluster) RemoveNodeState(nodeIP string) {
 	nodesStatus := bc.Status.NodesStatus.DeepCopy()
+	foundIndex := -1
 	for i, nodeState := range nodesStatus {
 		if nodeState.Node.IP == nodeIP {
-			nodesStatus = append(nodesStatus[:i], nodesStatus[i+1:]...)
+			foundIndex = i
 			break
 		}
+	}
+	if foundIndex != -1 {
+		nodesStatus = append(nodesStatus[:foundIndex], nodesStatus[foundIndex+1:]...)
 	}
 	bc.Status.NodesStatus = nodesStatus
 }

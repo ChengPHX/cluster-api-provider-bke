@@ -1,6 +1,19 @@
+/******************************************************************
+ * Copyright (c) 2025 Bocloud Technologies Co., Ltd.
+ * installer is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain n copy of Mulan PSL v2 at:
+ *          http://license.coscl.org.cn/MulanPSL2
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
+ ******************************************************************/
+
 package phases
 
 import (
+	"errors"
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	ctrl "sigs.k8s.io/controller-runtime"
 
@@ -63,8 +76,6 @@ func (e *XXX) NeedExecute(old *bkev1beta1.BKECluster, new *bkev1beta1.BKECluster
 }
 
 func (e *XXX) reconcileXXX() error {
-	// TODO: add reconcile logic here, and return error if any error occurs
-	// the ctx contains phase execution context, you can use it to get client, bkeCluster, scheme, log, etc.
-	//ctx, c, bkeCluster, scheme, log := e.Ctx.Untie()
-	panic("implement me")
+	// Return an error instead of panicking
+	return errors.New("reconcileXXX not implemented")
 }

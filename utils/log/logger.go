@@ -152,6 +152,3 @@ func With(key string, value interface{}) *zap.SugaredLogger {
 func Named(name string) *zap.SugaredLogger {
 	return SugareLogger.Named(name)
 }
-
-func WriteTo() {
-}
