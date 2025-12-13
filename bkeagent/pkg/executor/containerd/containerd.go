@@ -22,8 +22,8 @@ import (
 	"k8s.io/apimachinery/pkg/util/wait"
 	pb "k8s.io/cri-api/pkg/apis/runtime/v1"
 
-	"gopkg.openfuyao.cn/bkeagent/utils"
-	"gopkg.openfuyao.cn/bkeagent/utils/log"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/log"
 )
 
 type ContainerdClient interface {

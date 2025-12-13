@@ -31,7 +31,7 @@ import (
 	"syscall"
 	"time"
 
-	"gopkg.openfuyao.cn/bkeagent/utils/log"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/log"
 )
 
 // Executor is the main interface for all the exec commands

@@ -7,8 +7,8 @@ import (
 	"github.com/shirou/gopsutil/v3/host"
 	"github.com/shirou/gopsutil/v3/mem"
 
-	"gopkg.openfuyao.cn/bkeagent/utils/log"
-	"gopkg.openfuyao.cn/bkeagent/utils/option"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/log"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/option"
 )
 
 type Machine struct {

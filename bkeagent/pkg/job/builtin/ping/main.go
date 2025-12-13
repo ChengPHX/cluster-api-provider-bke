@@ -2,7 +2,7 @@ package ping
 
 import (
 	"gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/plugin"
-	"gopkg.openfuyao.cn/bkeagent/utils"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent"
 )
 
 const name = "Ping"

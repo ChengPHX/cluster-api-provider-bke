@@ -4,7 +4,7 @@ import (
 	"os"
 
 	"gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/plugin"
-	"gopkg.openfuyao.cn/bkeagent/utils/download"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/download"
 )
 
 const Name = "Downloader"

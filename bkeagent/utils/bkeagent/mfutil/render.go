@@ -22,11 +22,11 @@ import (
 	kubeadmapi "k8s.io/kubernetes/cmd/kubeadm/app/apis/kubeadm"
 	"k8s.io/kubernetes/cmd/kubeadm/app/util/etcd"
 
-	"gopkg.openfuyao.cn/bkeagent/utils"
-	"gopkg.openfuyao.cn/bkeagent/utils/clientutil"
-	bkeetcd "gopkg.openfuyao.cn/bkeagent/utils/etcd"
-	"gopkg.openfuyao.cn/bkeagent/utils/log"
-	"gopkg.openfuyao.cn/bkeagent/utils/pkiutil"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/clientutil"
+	bkeetcd "gopkg.openfuyao.cn/bkeagent/utils/bkeagent/etcd"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/log"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/pkiutil"
 )
 
 //

@@ -7,7 +7,7 @@ import (
 
 	certutil "k8s.io/client-go/util/cert"
 
-	"gopkg.openfuyao.cn/bkeagent/utils"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent"
 )
 
 var (

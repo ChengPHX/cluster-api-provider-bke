@@ -21,7 +21,7 @@ import (
 
 	"github.com/pkg/errors"
 
-	"gopkg.openfuyao.cn/bkeagent/utils/log"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/log"
 )
 
 // LeastFieldNums unmount路径时最少的字段数

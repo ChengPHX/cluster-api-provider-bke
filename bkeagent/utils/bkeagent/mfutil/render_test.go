@@ -8,7 +8,7 @@ import (
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	bkenet "gopkg.openfuyao.cn/bkecommon/utils/net"
 
-	"gopkg.openfuyao.cn/bkeagent/utils"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent"
 )
 
 var (

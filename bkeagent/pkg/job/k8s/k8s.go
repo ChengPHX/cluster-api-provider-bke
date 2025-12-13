@@ -15,7 +15,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"gopkg.openfuyao.cn/bkeagent/pkg/executor/exec"
-	"gopkg.openfuyao.cn/bkeagent/utils"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent"
 )
 
 type K8s interface {

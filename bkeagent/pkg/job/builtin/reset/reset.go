@@ -10,8 +10,8 @@ import (
 	bkenet "gopkg.openfuyao.cn/bkecommon/utils/net"
 
 	"gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/plugin"
-	"gopkg.openfuyao.cn/bkeagent/utils"
-	"gopkg.openfuyao.cn/bkeagent/utils/log"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/log"
 )
 
 const (

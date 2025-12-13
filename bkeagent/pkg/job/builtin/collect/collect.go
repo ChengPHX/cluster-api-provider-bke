@@ -11,9 +11,9 @@ import (
 	edocker "gopkg.openfuyao.cn/bkeagent/pkg/executor/docker"
 	"gopkg.openfuyao.cn/bkeagent/pkg/executor/exec"
 	"gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/plugin"
-	"gopkg.openfuyao.cn/bkeagent/utils/log"
-	"gopkg.openfuyao.cn/bkeagent/utils/pkiutil"
-	"gopkg.openfuyao.cn/bkeagent/utils/runtime"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/log"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/pkiutil"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/runtime"
 )
 
 const (

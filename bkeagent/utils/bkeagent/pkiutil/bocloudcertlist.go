@@ -5,7 +5,7 @@ import (
 
 	"github.com/pkg/errors"
 
-	"gopkg.openfuyao.cn/bkeagent/utils"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent"
 )
 
 type BocloudCert struct {

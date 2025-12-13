@@ -3,7 +3,7 @@ package version
 import (
 	"fmt"
 
-	"gopkg.openfuyao.cn/bkeagent/utils/log"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/log"
 )
 
 var (

@@ -7,8 +7,8 @@ import (
 	bkentp "gopkg.openfuyao.cn/bkecommon/ntp"
 
 	"gopkg.openfuyao.cn/bkeagent/pkg/crontab"
-	"gopkg.openfuyao.cn/bkeagent/utils"
-	"gopkg.openfuyao.cn/bkeagent/utils/log"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/log"
 )
 
 // syncTime sync time with ntp, and set a coron job.

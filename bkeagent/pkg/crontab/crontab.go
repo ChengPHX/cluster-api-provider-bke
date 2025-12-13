@@ -6,7 +6,7 @@ import (
 	"github.com/robfig/cron/v3"
 	bkentp "gopkg.openfuyao.cn/bkecommon/ntp"
 
-	"gopkg.openfuyao.cn/bkeagent/utils/log"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/log"
 )
 
 var (

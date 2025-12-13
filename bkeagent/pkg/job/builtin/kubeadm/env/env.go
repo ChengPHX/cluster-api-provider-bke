@@ -11,8 +11,8 @@ import (
 
 	"gopkg.openfuyao.cn/bkeagent/pkg/executor/exec"
 	"gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/plugin"
-	"gopkg.openfuyao.cn/bkeagent/utils/log"
-	netutil "gopkg.openfuyao.cn/bkeagent/utils/net"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/log"
+	netutil "gopkg.openfuyao.cn/bkeagent/utils/bkeagent/net"
 )
 
 const Name = "K8sEnvInit"

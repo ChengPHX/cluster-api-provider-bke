@@ -14,9 +14,9 @@ import (
 	kerrors "k8s.io/apimachinery/pkg/util/errors"
 
 	"gopkg.openfuyao.cn/bkeagent/pkg/crontab"
-	"gopkg.openfuyao.cn/bkeagent/utils"
-	"gopkg.openfuyao.cn/bkeagent/utils/log"
-	"gopkg.openfuyao.cn/bkeagent/utils/runtime"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/log"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/runtime"
 )
 
 // checkK8sEnv check k8s environment

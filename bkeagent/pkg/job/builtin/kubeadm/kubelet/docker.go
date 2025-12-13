@@ -14,9 +14,9 @@ import (
 	bkenet "gopkg.openfuyao.cn/bkecommon/utils/net"
 
 	"gopkg.openfuyao.cn/bkeagent/pkg/executor/docker"
-	"gopkg.openfuyao.cn/bkeagent/utils"
-	"gopkg.openfuyao.cn/bkeagent/utils/httprepo"
-	"gopkg.openfuyao.cn/bkeagent/utils/log"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/httprepo"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/log"
 )
 
 //go:embed tmpl/docker.tmpl

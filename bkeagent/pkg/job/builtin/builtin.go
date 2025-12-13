@@ -26,7 +26,7 @@ import (
 	"gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/selfupdate"
 	"gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/shutdown"
 	"gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/switchcluster"
-	"gopkg.openfuyao.cn/bkeagent/utils/log"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/log"
 )
 
 type BuiltIn interface {

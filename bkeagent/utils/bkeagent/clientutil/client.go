@@ -17,9 +17,9 @@ import (
 	"k8s.io/client-go/tools/clientcmd"
 	clientcmdapi "k8s.io/client-go/tools/clientcmd/api"
 	
-	"gopkg.openfuyao.cn/bkeagent/utils"
-	"gopkg.openfuyao.cn/bkeagent/utils/log"
-	"gopkg.openfuyao.cn/bkeagent/utils/pkiutil"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/log"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/pkiutil"
 )
 
 // ClientSetFromManagerClusterSecret returns a ready-to-use client from a kubeconfig secret

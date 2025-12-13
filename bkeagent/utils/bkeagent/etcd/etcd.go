@@ -22,7 +22,7 @@ import (
 	"google.golang.org/grpc"
 	k8setcd "k8s.io/kubernetes/cmd/kubeadm/app/util/etcd"
 
-	"gopkg.openfuyao.cn/bkeagent/utils/log"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/log"
 )
 
 const etcdTimeout = 2 * time.Second

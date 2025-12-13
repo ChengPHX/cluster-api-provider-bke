@@ -18,11 +18,11 @@ import (
 
 	"gopkg.openfuyao.cn/bkeagent/pkg/executor/exec"
 	"gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/plugin"
-	"gopkg.openfuyao.cn/bkeagent/utils"
-	"gopkg.openfuyao.cn/bkeagent/utils/clientutil"
-	"gopkg.openfuyao.cn/bkeagent/utils/log"
-	"gopkg.openfuyao.cn/bkeagent/utils/mfutil"
-	"gopkg.openfuyao.cn/bkeagent/utils/pkiutil"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/clientutil"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/log"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/mfutil"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/pkiutil"
 )
 
 const (

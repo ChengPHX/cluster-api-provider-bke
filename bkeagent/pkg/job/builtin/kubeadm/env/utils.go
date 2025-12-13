@@ -13,7 +13,7 @@ import (
 
 	"github.com/pkg/errors"
 
-	"gopkg.openfuyao.cn/bkeagent/utils"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent"
 )
 
 // catAndSearch returns whether the given string is found in the given file.

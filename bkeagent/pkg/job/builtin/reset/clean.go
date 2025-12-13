@@ -11,12 +11,12 @@ import (
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	"gopkg.openfuyao.cn/bkecommon/source"
 
-	"gopkg.openfuyao.cn/bkeagent/utils"
-	"gopkg.openfuyao.cn/bkeagent/utils/httprepo"
-	"gopkg.openfuyao.cn/bkeagent/utils/log"
-	"gopkg.openfuyao.cn/bkeagent/utils/mfutil"
-	"gopkg.openfuyao.cn/bkeagent/utils/resetutil"
-	"gopkg.openfuyao.cn/bkeagent/utils/runtime"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/httprepo"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/log"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/mfutil"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/resetutil"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/runtime"
 )
 
 const (

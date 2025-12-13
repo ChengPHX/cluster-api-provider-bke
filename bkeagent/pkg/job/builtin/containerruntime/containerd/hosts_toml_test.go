@@ -22,7 +22,7 @@ import (
 	"github.com/stretchr/testify/require"
 	bkev1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 
-	"gopkg.openfuyao.cn/bkeagent/utils"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent"
 )
 
 func TestNewHostsTOMLGenerator(t *testing.T) {

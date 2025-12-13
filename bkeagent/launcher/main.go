@@ -11,7 +11,7 @@ import (
 	"strings"
 	"text/template"
 
-	"gopkg.openfuyao.cn/bkeagent/utils/log"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/log"
 	"k8s.io/client-go/tools/clientcmd"
 )
 

@@ -11,9 +11,9 @@ import (
 	"gopkg.openfuyao.cn/bkeagent/pkg/executor/exec"
 	envPlugin "gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/kubeadm/env"
 	"gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/plugin"
-	"gopkg.openfuyao.cn/bkeagent/utils"
-	"gopkg.openfuyao.cn/bkeagent/utils/log"
-	"gopkg.openfuyao.cn/bkeagent/utils/mfutil"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/log"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/mfutil"
 )
 
 const (

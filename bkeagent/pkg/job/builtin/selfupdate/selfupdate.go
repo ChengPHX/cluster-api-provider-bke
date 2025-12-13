@@ -9,8 +9,8 @@ import (
 
 	"gopkg.openfuyao.cn/bkeagent/pkg/executor/exec"
 	"gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/plugin"
-	"gopkg.openfuyao.cn/bkeagent/utils"
-	"gopkg.openfuyao.cn/bkeagent/utils/log"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/log"
 	"gopkg.openfuyao.cn/bkeagent/version"
 )
 

@@ -29,11 +29,11 @@ import (
 	cridocker "gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/containerruntime/cri_docker"
 	dockerPlugin "gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/containerruntime/docker"
 	"gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/downloader"
-	"gopkg.openfuyao.cn/bkeagent/utils"
-	"gopkg.openfuyao.cn/bkeagent/utils/httprepo"
-	"gopkg.openfuyao.cn/bkeagent/utils/initsystem"
-	"gopkg.openfuyao.cn/bkeagent/utils/log"
-	"gopkg.openfuyao.cn/bkeagent/utils/runtime"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/httprepo"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/initsystem"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/log"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/runtime"
 )
 
 //go:embed tmpl/system.modules

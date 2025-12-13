@@ -30,11 +30,11 @@ import (
 	envPlugin "gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/kubeadm/env"
 	kubeletPlugin "gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/kubeadm/kubelet"
 	manifestsPlugin "gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/kubeadm/manifests"
-	"gopkg.openfuyao.cn/bkeagent/utils"
-	bkeetcd "gopkg.openfuyao.cn/bkeagent/utils/etcd"
-	"gopkg.openfuyao.cn/bkeagent/utils/log"
-	"gopkg.openfuyao.cn/bkeagent/utils/mfutil"
-	"gopkg.openfuyao.cn/bkeagent/utils/pkiutil"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent"
+	bkeetcd "gopkg.openfuyao.cn/bkeagent/utils/bkeagent/etcd"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/log"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/mfutil"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/pkiutil"
 )
 
 const (

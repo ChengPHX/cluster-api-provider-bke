@@ -41,7 +41,7 @@ import (
 
 	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/bkeagent/v1beta1"
 	"gopkg.openfuyao.cn/bkeagent/pkg/job"
-	"gopkg.openfuyao.cn/bkeagent/utils/log"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/log"
 )
 
 // CommandReconciler reconciles a Command object

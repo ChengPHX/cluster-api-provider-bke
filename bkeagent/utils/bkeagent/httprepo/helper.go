@@ -8,7 +8,7 @@ import (
 	"github.com/shirou/gopsutil/v3/host"
 
 	"gopkg.openfuyao.cn/bkeagent/pkg/executor/exec"
-	"gopkg.openfuyao.cn/bkeagent/utils/log"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/log"
 )
 
 var (

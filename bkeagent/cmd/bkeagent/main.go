@@ -33,9 +33,9 @@ import (
 	bkeagentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/bkeagent/v1beta1"
 	bkeagentctrl "gopkg.openfuyao.cn/bkeagent/controllers/bkeagent"
 	"gopkg.openfuyao.cn/bkeagent/pkg/job"
-	"gopkg.openfuyao.cn/bkeagent/utils"
-	"gopkg.openfuyao.cn/bkeagent/utils/log"
-	"gopkg.openfuyao.cn/bkeagent/utils/option"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/log"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/option"
 	v "gopkg.openfuyao.cn/bkeagent/version"
 	//+kubebuilder:scaffold:imports
 )

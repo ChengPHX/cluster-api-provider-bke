@@ -7,12 +7,12 @@ import (
 	bkenet "gopkg.openfuyao.cn/bkecommon/utils/net"
 
 	"gopkg.openfuyao.cn/bkeagent/pkg/executor/exec"
-	"gopkg.openfuyao.cn/bkeagent/utils"
-	"gopkg.openfuyao.cn/bkeagent/utils/log"
-	"gopkg.openfuyao.cn/bkeagent/utils/mfutil"
-	"gopkg.openfuyao.cn/bkeagent/utils/net"
-	"gopkg.openfuyao.cn/bkeagent/utils/pkiutil"
-	"gopkg.openfuyao.cn/bkeagent/utils/resetutil"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/log"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/mfutil"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/net"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/pkiutil"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/resetutil"
 )
 
 // CleanInterface is the interface for clean phase

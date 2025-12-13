@@ -11,8 +11,8 @@ import (
 	"gopkg.openfuyao.cn/bkeagent/pkg/executor/exec"
 	"gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/downloader"
 	"gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/plugin"
-	"gopkg.openfuyao.cn/bkeagent/utils/httprepo"
-	"gopkg.openfuyao.cn/bkeagent/utils/log"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/httprepo"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/log"
 )
 
 const Name = "InstallDocker"

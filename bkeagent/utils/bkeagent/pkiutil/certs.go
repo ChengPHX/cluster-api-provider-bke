@@ -19,9 +19,9 @@ import (
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	certutil "k8s.io/client-go/util/cert"
 
-	"gopkg.openfuyao.cn/bkeagent/utils"
-	"gopkg.openfuyao.cn/bkeagent/utils/log"
-	netutil "gopkg.openfuyao.cn/bkeagent/utils/net"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/log"
+	netutil "gopkg.openfuyao.cn/bkeagent/utils/bkeagent/net"
 )
 
 const oneMonthHour = 24 * 30

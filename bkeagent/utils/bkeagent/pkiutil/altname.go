@@ -11,7 +11,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/validation"
 	certutil "k8s.io/client-go/util/cert"
 
-	netutil "gopkg.openfuyao.cn/bkeagent/utils/net"
+	netutil "gopkg.openfuyao.cn/bkeagent/utils/bkeagent/net"
 )
 
 // GetAPIServerCertAltNamesFromBkeConfig returns the AltNames object for the API server certificate

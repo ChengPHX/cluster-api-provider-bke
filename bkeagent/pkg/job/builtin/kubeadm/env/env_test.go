@@ -10,7 +10,7 @@ import (
 
 	"gopkg.openfuyao.cn/bkeagent/pkg/crontab"
 	"gopkg.openfuyao.cn/bkeagent/pkg/executor/exec"
-	"gopkg.openfuyao.cn/bkeagent/utils/log"
+	"gopkg.openfuyao.cn/bkeagent/utils/bkeagent/log"
 )
 
 func TestExecute(t *testing.T) {
