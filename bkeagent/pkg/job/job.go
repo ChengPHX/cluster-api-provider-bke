@@ -3,7 +3,7 @@ package job
 import (
 	"sync"
 
-	"gopkg.openfuyao.cn/bkeagent/api/v1beta1"
+	"gopkg.openfuyao.cn/bkeagent/api/bkeagent/v1beta1"
 	"gopkg.openfuyao.cn/bkeagent/pkg/executor/exec"
 	"gopkg.openfuyao.cn/bkeagent/pkg/job/builtin"
 	"gopkg.openfuyao.cn/bkeagent/pkg/job/k8s"

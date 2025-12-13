@@ -35,7 +35,7 @@ build:
 	   			 -X ${PKG}/version.Architecture=${HOST_OS}/${HOST_ARCH} \
    				 -X ${PKG}/version.BuildTime=${BUILD_TIME} \
    				 -X ${PKG}/version.Version=${VERSION}" \
-   	   -o bin/bkeagent-${HOST_ARCH} .
+   	   -o bin/bkeagent-${HOST_ARCH} ./cmd/bkeagent
 	@sudo cp bin/bkeagent-amd64 /bkeagent && sudo cp bin/bkeagent-* / && sudo cp bin/bkeagent-* ../cluster-api-provider-bke/bin/
 
 release: bin release-binaries

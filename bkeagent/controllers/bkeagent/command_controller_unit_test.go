@@ -1,8 +1,9 @@
-package controllers
+package bkeagent
 
 import (
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"testing"
+
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 func TestNodeMatchNodeSelector(t *testing.T) {

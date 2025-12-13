@@ -14,7 +14,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-package controllers
+package bkeagent
 
 import (
 	"context"
@@ -39,7 +39,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
-	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
+	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/bkeagent/v1beta1"
 	"gopkg.openfuyao.cn/bkeagent/pkg/job"
 	"gopkg.openfuyao.cn/bkeagent/utils/log"
 )

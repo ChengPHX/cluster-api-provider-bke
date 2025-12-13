@@ -2,8 +2,6 @@ package main
 
 import (
 	"context"
-	"embed"
-	_ "embed"
 	"io"
 	"strings"
 
@@ -18,11 +16,9 @@ import (
 	"k8s.io/client-go/restmapper"
 	ctrl "sigs.k8s.io/controller-runtime"
 
-	"gopkg.openfuyao.cn/bkeagent/api/v1beta1"
+	crdembed "gopkg.openfuyao.cn/bkeagent"
+	"gopkg.openfuyao.cn/bkeagent/api/bkeagent/v1beta1"
 )
-
-//go:embed config/crd/bases
-var crds embed.FS
 
 func enableCrdHasInstalled() error {
 
@@ -72,7 +68,7 @@ func enableCrdHasInstalled() error {
 
 func installCrd(clientSet *kubernetes.Clientset, dynamicClient dynamic.Interface) error {
 
-	f, err := crds.Open("config/crd/bases/bkeagent.bocloud.com_commands.yaml")
+	f, err := crdembed.CRDs.Open("config/crd/bases/bkeagent.bocloud.com_commands.yaml")
 	if err != nil {
 		return err
 	}

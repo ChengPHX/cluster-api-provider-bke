@@ -30,8 +30,8 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 
-	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
-	"gopkg.openfuyao.cn/bkeagent/controllers"
+	bkeagentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/bkeagent/v1beta1"
+	bkeagentctrl "gopkg.openfuyao.cn/bkeagent/controllers/bkeagent"
 	"gopkg.openfuyao.cn/bkeagent/pkg/job"
 	"gopkg.openfuyao.cn/bkeagent/utils"
 	"gopkg.openfuyao.cn/bkeagent/utils/log"
@@ -47,7 +47,7 @@ var (
 
 func init() {
 	utilruntime.Must(clientgoscheme.AddToScheme(scheme))
-	utilruntime.Must(agentv1beta1.AddToScheme(scheme))
+	utilruntime.Must(bkeagentv1beta1.AddToScheme(scheme))
 	//+kubebuilder:scaffold:scheme
 }
 
@@ -106,7 +106,7 @@ func main() {
 	log.Infof("BKEAgent node hostName: %s", hostName)
 	log.Infof("BKEAgent listening cluster: %s", mgr.GetConfig().Host)
 
-	if err = (&controllers.CommandReconciler{
+	if err = (&bkeagentctrl.CommandReconciler{
 		Client:    mgr.GetClient(),
 		APIReader: mgr.GetAPIReader(),
 		Scheme:    mgr.GetScheme(),

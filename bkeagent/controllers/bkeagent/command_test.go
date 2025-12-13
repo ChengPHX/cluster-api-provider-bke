@@ -1,4 +1,4 @@
-package controllers
+package bkeagent
 
 import (
 	"fmt"
@@ -16,7 +16,7 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
+	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/bkeagent/v1beta1"
 )
 
 var (
