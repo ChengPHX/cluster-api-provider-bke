@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"gopkg.openfuyao.cn/bkeagent/utils"
 	"gopkg.openfuyao.cn/bkecommon"
+	utils "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/bkeagent"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/annotation"

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"gopkg.openfuyao.cn/bkeagent/utils/pkiutil"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/bkeagent/pkiutil"
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"

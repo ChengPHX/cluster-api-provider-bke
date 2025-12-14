@@ -38,3 +38,13 @@ Copyright notice: Copyright The Helm authors.
 
 License: Apache License-2.0（http://www.apache.org/licenses/LICENSE-2.0）
 ------------------------------------------------------------------------------------
+Software: golib
+Copyright notice: Copyright 2016 The Kubernetes Authors.
+
+License: Apache License-2.0（http://www.apache.org/licenses/LICENSE-2.0）
+------------------------------------------------------------------------------------
+Software: Kubernetes
+Copyright notice: Copyright 2016-2019 The Kubernetes Authors.
+
+License: Apache License-2.0（http://www.apache.org/licenses/LICENSE-2.0）
+------------------------------------------------------------------------------------

@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/pkg/errors"
-	"gopkg.openfuyao.cn/bkeagent/utils/mfutil"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/bkeagent/mfutil"
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkeinit "gopkg.openfuyao.cn/bkecommon/cluster/initialize"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"

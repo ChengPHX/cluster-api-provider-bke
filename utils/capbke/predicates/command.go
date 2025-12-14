@@ -1,7 +1,7 @@
 package predicates
 
 import (
-	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
+	agentv1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/bkeagent/v1beta1"
 	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 )

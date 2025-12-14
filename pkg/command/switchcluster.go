@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
+	agentv1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/bkeagent/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 )
 

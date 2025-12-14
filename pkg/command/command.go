@@ -6,9 +6,9 @@ import (
 	"time"
 
 	"github.com/pkg/errors"
-	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
-	agentutils "gopkg.openfuyao.cn/bkeagent/utils"
-	"gopkg.openfuyao.cn/bkeagent/utils/log"
+	agentv1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/bkeagent/v1beta1"
+	agentutils "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/bkeagent"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/bkeagent/log"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"

@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"github.com/pkg/errors"
-	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
-	backupPlugin "gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/backup"
-	certPlugin "gopkg.openfuyao.cn/bkeagent/pkg/job/builtin/kubeadm/certs"
+	agentv1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/bkeagent/v1beta1"
+	backupPlugin "gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/job/builtin/backup"
+	certPlugin "gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/job/builtin/kubeadm/certs"
 	"gopkg.openfuyao.cn/bkecommon"
 	bkeaddon "gopkg.openfuyao.cn/bkecommon/cluster/addon"
 	"gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
