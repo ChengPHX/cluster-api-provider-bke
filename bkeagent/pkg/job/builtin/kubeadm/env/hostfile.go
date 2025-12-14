@@ -1,0 +1,58 @@
+package env
+
+import (
+	"net"
+	"os"
+
+	hostsfile "github.com/kevinburke/hostsfile/lib"
+)
+
+// HostsFile is a wrapper around the hostsfile.Hostsfile type.
+// It provides convenient methods for reading, modifying, and writing host entries.
+type HostsFile struct {
+	inner hostsfile.Hostsfile
+}
+
+// NewHostsFile opens and parses the hosts file located at the given path.
+// It returns a new HostsFile instance or an error if the file cannot be opened or decoded.
+func NewHostsFile(path string) (*HostsFile, error) {
+	f, err := os.OpenFile(path, os.O_RDONLY|os.O_CREATE, 0664)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	h, err := hostsfile.Decode(f)
+	if err != nil {
+		return nil, err
+	}
+	return &HostsFile{inner: h}, nil
+}
+
+// Set adds or updates the given hostname with the specified IP address
+// in the hosts file. If the hostname already exists, its IP address will be updated.
+func (h *HostsFile) Set(ipa *net.IPAddr, hostname string) error {
+	return h.inner.Set(*ipa, hostname)
+}
+
+// Remove deletes the specified hostname entry from the hosts file.
+// It returns true if the hostname was found and removed, otherwise false.
+func (h *HostsFile) Remove(hostname string) bool {
+	return h.inner.Remove(hostname)
+}
+
+// WriteHostsFileTo writes the current hosts data to the specified file path.
+// If the file does not exist, it will be created.
+func (h *HostsFile) WriteHostsFileTo(path string) error {
+	f, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	return hostsfile.Encode(f, h.inner)
+}
+
+// MatchProtocols returns true if both IP addresses a and b belong to the same protocol family.
+// It returns true when both are IPv4 or both are IPv6 addresses.
+func MatchProtocols(a, b net.IP) bool {
+	return (a.To4() == nil && b.To4() == nil) || (a.To4() != nil && b.To4() != nil)
+}
