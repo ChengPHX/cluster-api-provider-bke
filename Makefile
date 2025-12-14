@@ -182,7 +182,7 @@ build: ## Build manager binary.
                   -X ${PKG}/version.Architecture=${HOST_OS}/${HOST_ARCH} \
                   -X ${PKG}/version.BuildTime=${BUILD_TIME} \
                   -X ${PKG}/version.Version=${VERSION}" \
-        -o bin/manager-${HOST_ARCH} .
+        -o bin/manager-${HOST_ARCH} ./cmd/capbke
 
 
 .PHONY: release-binaries

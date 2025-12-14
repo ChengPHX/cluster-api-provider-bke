@@ -22,7 +22,7 @@ import (
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/capbke/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/command"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
 )

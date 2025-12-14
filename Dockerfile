@@ -25,6 +25,7 @@ ARG PLATFORMS
 ARG TARGETPLATFORM
 ARG SOURCE_DATE_EPOCH
 ARG GOLDFLAGS="-X gopkg.openfuyao.cn/cluster-api-provider-bke/version.GitCommitID=$COMMIT -X gopkg.openfuyao.cn/cluster-api-provider-bke/version.Version=$VERSION -X gopkg.openfuyao.cn/cluster-api-provider-bke/version.Architecture=$TARGETPLATFORM -X gopkg.openfuyao.cn/cluster-api-provider-bke/version.BuildTime=$SOURCE_DATE_EPOCH"
+ARG PKG=./cmd/capbke
 
 FROM $BUILDER_IMAGE AS build
 

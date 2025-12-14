@@ -18,23 +18,27 @@ import (
 	"net/http"
 	"net/http/pprof"
 	"os"
-	"sigs.k8s.io/cluster-api/controllers/remote"
 	"strings"
 	"time"
 
+	"sigs.k8s.io/cluster-api/controllers/remote"
+
 	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
 	commonutils "gopkg.openfuyao.cn/bkecommon/utils"
+
 	// cluster-api
 	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
 	bootstrapv1 "sigs.k8s.io/cluster-api/bootstrap/kubeadm/api/v1beta1"
 	controlv1beta1 "sigs.k8s.io/cluster-api/controlplane/kubeadm/api/v1beta1"
 	clusterexpv1 "sigs.k8s.io/cluster-api/exp/api/v1beta1"
+
 	// k8s
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	"k8s.io/client-go/util/workqueue"
+
 	// Import all Kubernetes client auth plugins (e.g. Azure, GCP, OIDC, etc.)
 	// to ensure that exec-entrypoint and run can make use of them.
 	_ "k8s.io/client-go/plugin/pkg/client/auth"
@@ -43,16 +47,17 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller"
 	"sigs.k8s.io/controller-runtime/pkg/healthz"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
+
 	//+kubebuilder:scaffold:imports
 
-	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/controllers"
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/capbke/v1beta1"
+	capbkecontrollers "gopkg.openfuyao.cn/cluster-api-provider-bke/controllers/capbke"
 	bkemetrics "gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/metrics"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/config"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
 	scriptshelper "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/scriptshelper"
 	v "gopkg.openfuyao.cn/cluster-api-provider-bke/version"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/webhooks"
+	capbkewebhooks "gopkg.openfuyao.cn/cluster-api-provider-bke/webhooks/capbke"
 )
 
 var (
@@ -144,7 +149,7 @@ func main() {
 	}
 
 	ctx := ctrl.SetupSignalHandler()
-	if err = (&controllers.BKEClusterReconciler{
+	if err = (&capbkecontrollers.BKEClusterReconciler{
 		Client:     mgr.GetClient(),
 		Scheme:     mgr.GetScheme(),
 		Recorder:   mgr.GetEventRecorderFor("bke-cluster"),
@@ -154,7 +159,7 @@ func main() {
 		setupLog.Error(err, "unable to create controller", "controller", "BKECluster")
 		os.Exit(1)
 	}
-	if err = (&controllers.BKEMachineReconciler{
+	if err = (&capbkecontrollers.BKEMachineReconciler{
 		Client:   mgr.GetClient(),
 		Scheme:   mgr.GetScheme(),
 		Recorder: mgr.GetEventRecorderFor("bke-machine"),
@@ -163,7 +168,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	if err = (&webhooks.BKECluster{Client: mgr.GetClient()}).SetupWebhookWithManager(mgr); err != nil {
+	if err = (&capbkewebhooks.BKECluster{Client: mgr.GetClient()}).SetupWebhookWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create webhook", "webhook", "BKECluster")
 		os.Exit(1)
 	}
