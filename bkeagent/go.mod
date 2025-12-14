@@ -65,14 +65,14 @@ replace (
 	k8s.io/kube-scheduler => k8s.io/kube-scheduler v0.28.0
 	k8s.io/kubectl => k8s.io/kubectl v0.28.0
 	k8s.io/kubelet => k8s.io/kubelet v0.28.0
-	k8s.io/kubernetes => k8s.io/kubernetes v1.28.0
+	k8s.io/kubernetes => k8s.io/kubernetes v1.27.0
 	k8s.io/legacy-cloud-providers => k8s.io/legacy-cloud-providers v0.28.0
 	k8s.io/metrics => k8s.io/metrics v0.28.0
 	k8s.io/mount-utils => k8s.io/mount-utils v0.28.0
 	k8s.io/pod-security-admission => k8s.io/pod-security-admission v0.28.0
 	k8s.io/sample-apiserver => k8s.io/sample-apiserver v0.28.0
 	sigs.k8s.io/apiserver-network-proxy/konnectivity-client => sigs.k8s.io/apiserver-network-proxy/konnectivity-client v0.1.2
-	sigs.k8s.io/controller-runtime => sigs.k8s.io/controller-runtime v0.16.0
+	sigs.k8s.io/controller-runtime => sigs.k8s.io/controller-runtime v0.15.3
 )
 
 require (
@@ -195,7 +195,6 @@ require (
 	go.opentelemetry.io/otel/trace v1.37.0 // indirect
 	go.uber.org/multierr v1.11.0 // indirect
 	golang.org/x/crypto v0.40.0 // indirect
-	golang.org/x/exp v0.0.0-20240719175910-8a7402abbf56 // indirect
 	golang.org/x/net v0.42.0 // indirect
 	golang.org/x/oauth2 v0.30.0 // indirect
 	golang.org/x/sync v0.16.0 // indirect
