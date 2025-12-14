@@ -22,6 +22,7 @@ ARG VERSION
 ARG TARGETPLATFORM
 ARG SOURCE_DATE_EPOCH
 ARG GOLDFLAGS="-X gopkg.openfuyao.cn/bkeagent/version.GitCommitID=$COMMIT -X gopkg.openfuyao.cn/bkeagent/version.Version=$VERSION -X gopkg.openfuyao.cn/bkeagent/version.Architecture=$TARGETPLATFORM -X gopkg.openfuyao.cn/bkeagent/version.BuildTime=$SOURCE_DATE_EPOCH"
+ARG PKG=./cmd/bkeagent
 
 FROM $BUILDER_IMAGE AS build
 
