@@ -11,8 +11,8 @@ import (
 	"k8s.io/client-go/tools/record"
 	"sigs.k8s.io/cluster-api/util/version"
 
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/annotation"
-	log "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/annotation"
+	log "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/log"
 )
 
 const (

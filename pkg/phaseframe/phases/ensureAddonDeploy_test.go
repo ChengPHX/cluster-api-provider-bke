@@ -37,8 +37,8 @@ import (
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/command"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/phaseframe"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/constant"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/label"
 )
 
 var initCxt = context.Background()

@@ -14,8 +14,8 @@ import (
 
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/capbke/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/mergecluster"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/annotation"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/annotation"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/constant"
 )
 
 type PhaseContext struct {

@@ -12,7 +12,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/capbke/v1beta1"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke"
 )
 
 func NewK8sTokenSecret(ctx context.Context, token string, c client.Client, bkeCluster *bkev1beta1.BKECluster) error {

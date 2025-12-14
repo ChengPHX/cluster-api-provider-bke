@@ -14,10 +14,10 @@ import (
 	kerrors "k8s.io/apimachinery/pkg/util/errors"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
-	labelhelper "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/constant"
+	labelhelper "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/label"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/log"
 )
 
 func CreateScriptsConfigMaps(c client.Client) error {

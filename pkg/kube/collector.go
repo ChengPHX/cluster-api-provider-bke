@@ -17,9 +17,9 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
-	labelhelper "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/constant"
+	labelhelper "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/label"
 )
 
 const (

@@ -19,11 +19,11 @@ import (
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/phaseframe"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
 	bkessh "gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/remote"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/clusterutil"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/condition"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/clusterutil"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/condition"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/constant"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/log"
 )
 
 const (

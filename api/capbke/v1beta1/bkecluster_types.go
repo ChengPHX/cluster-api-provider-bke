@@ -17,7 +17,7 @@ import (
 	"gopkg.openfuyao.cn/bkecommon/cluster/node"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke"
 )
 
 func (bc *BKECluster) GetNodeState(nodeIP string) confv1beta1.NodeStates {

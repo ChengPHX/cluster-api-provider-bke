@@ -33,12 +33,12 @@ import (
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/mergecluster"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/phaseframe"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/annotation"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/clusterutil"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/condition"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
-	labelhelper "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/annotation"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/clusterutil"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/condition"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/constant"
+	labelhelper "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/label"
 )
 
 const (

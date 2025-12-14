@@ -8,7 +8,7 @@ import (
 	"gopkg.openfuyao.cn/bkecommon"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/annotation"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/annotation"
 )
 
 // FullyControlled returns true if the cluster is a full control by BKE, only for cluster from "Bocloud"

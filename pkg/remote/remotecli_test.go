@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/log"
 )
 
 func TestRemoteSSHExec(t *testing.T) {

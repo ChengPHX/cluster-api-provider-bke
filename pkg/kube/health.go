@@ -12,7 +12,7 @@ import (
 	kerrors "k8s.io/apimachinery/pkg/util/errors"
 
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/capbke/v1beta1"
-	labelhelper "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
+	labelhelper "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/label"
 )
 
 func (c *Client) CheckClusterHealth(cluster *bkev1beta1.BKECluster, currentVersion string) error {

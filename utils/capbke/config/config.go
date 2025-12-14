@@ -3,7 +3,7 @@ package config
 import (
 	"flag"
 
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/constant"
 )
 
 var (

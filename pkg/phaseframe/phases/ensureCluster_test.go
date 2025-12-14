@@ -26,8 +26,8 @@ import (
 
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/api/capbke/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/testutils"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/config"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/label"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/config"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/label"
 )
 
 const (
