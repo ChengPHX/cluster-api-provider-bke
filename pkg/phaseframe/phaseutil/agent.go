@@ -141,22 +141,54 @@ type NodeHostnameUpdateParams struct {
 // processNodeHostnameUpdate processes hostname update for a single node
 func processNodeHostnameUpdate(params NodeHostnameUpdateParams) []int {
 	for i, key := range params.Keys {
-		v := strings.Split(key, "/")
-		if len(v) == expectedSplitParts {
-			nodeHostName := v[0]
-			nodeHostIp := v[1]
-
-			if nodeHostIp != "" && params.Node.IP == nodeHostIp {
-				if params.BKECluster.Spec.ClusterConfig.Nodes[params.NodeIndex].Hostname != "" {
-					continue
-				}
-				params.BKECluster.Spec.ClusterConfig.Nodes[params.NodeIndex].Hostname = nodeHostName
-				params.IndicesToRemove = append(params.IndicesToRemove, i)
-				break
-			}
+		if shouldUpdateHostname(params, key, i) {
+			params.IndicesToRemove = append(params.IndicesToRemove, i)
+			break
 		}
 	}
 	return params.IndicesToRemove
+}
+
+// shouldUpdateHostname determines if a node's hostname should be updated
+func shouldUpdateHostname(params NodeHostnameUpdateParams, key string, index int) bool {
+	v := strings.Split(key, "/")
+	if !isValidSplitResult(v) {
+		return false
+	}
+
+	nodeHostName := v[0]
+	nodeHostIp := v[1]
+
+	if !isMatchingNode(params.Node, nodeHostIp) {
+		return false
+	}
+
+	if isHostnameAlreadySet(params.BKECluster, params.NodeIndex) {
+		return false
+	}
+
+	updateNodeHostname(params.BKECluster, params.NodeIndex, nodeHostName)
+	return true
+}
+
+// isValidSplitResult checks if the split result is valid
+func isValidSplitResult(parts []string) bool {
+	return len(parts) == expectedSplitParts
+}
+
+// isMatchingNode checks if the node IP matches the host IP
+func isMatchingNode(node bkenode.Node, hostIp string) bool {
+	return hostIp != "" && node.IP == hostIp
+}
+
+// isHostnameAlreadySet checks if the node already has a hostname set
+func isHostnameAlreadySet(bkeCluster *bkev1beta1.BKECluster, nodeIndex int) bool {
+	return bkeCluster.Spec.ClusterConfig.Nodes[nodeIndex].Hostname != ""
+}
+
+// updateNodeHostname updates the node's hostname
+func updateNodeHostname(bkeCluster *bkev1beta1.BKECluster, nodeIndex int, hostname string) {
+	bkeCluster.Spec.ClusterConfig.Nodes[nodeIndex].Hostname = hostname
 }
 
 // cleanupKeys removes processed keys from the keys slice
