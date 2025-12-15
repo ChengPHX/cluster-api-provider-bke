@@ -32,6 +32,8 @@ import (
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils"
 )
 
+const expectedSplitParts = 2
+
 // PingBKEAgent ping bkeagent(send ping command) to check if it's ready
 func PingBKEAgent(ctx context.Context, c client.Client, scheme *runtime.Scheme, bkeCluster *bkev1beta1.BKECluster) (error, []string, []string) {
 	pingNodes := bkenode.Nodes{}
@@ -81,44 +83,68 @@ func processCommandOutput(cmd *agentv1beta1.Command, bkeCluster *bkev1beta1.BKEC
 	// get hostName from stdOut if node.HostName == ""
 
 	// remove already has hostname nodes
+	removeNodesWithHostname(bkeCluster, stdOut)
+
+	// get All Keys
+	keys := getStdOutKeys(stdOut)
+
+	var indicesToRemove []int
+
+	// get hostName from stdOut if node.HostName == ""
+	indicesToRemove = updateNodeHostnames(bkeCluster, keys, indicesToRemove)
+
+	cleanupKeys(keys, indicesToRemove)
+}
+
+// removeNodesWithHostname removes nodes that already have hostnames from stdOut map
+func removeNodesWithHostname(bkeCluster *bkev1beta1.BKECluster, stdOut map[string]map[string][]string) {
 	for _, node := range bkeCluster.Spec.ClusterConfig.Nodes {
 		if node.Hostname != "" {
 			delete(stdOut, node.Hostname+"/"+node.IP)
 		}
 	}
+}
 
-	// get All Keys
-	keys := []string{}
-	for k, _ := range stdOut {
+// getStdOutKeys extracts all keys from the stdOut map
+func getStdOutKeys(stdOut map[string]map[string][]string) []string {
+	var keys []string
+	for k := range stdOut {
 		keys = append(keys, k)
 	}
+	return keys
+}
 
-	var indicesToRemove []int
-
-	// get hostName from stdOut if node.HostName == ""
+// updateNodeHostnames updates node hostnames based on stdOut data
+func updateNodeHostnames(bkeCluster *bkev1beta1.BKECluster, keys []string, indicesToRemove []int) []int {
 	for index, node := range bkeCluster.Spec.ClusterConfig.Nodes {
-		// stdOut Key is nodeHostName with nodeHostIP
-		for i, key := range keys {
-			v := strings.Split(key, "/")
-			if len(v) == 2 {
-				nodeHostName := v[0]
-				nodeHostIp := v[1]
+		indicesToRemove = processNodeHostnameUpdate(bkeCluster, keys, indicesToRemove, index, bkenode.Node(node))
+	}
+	return indicesToRemove
+}
 
-				// 通过IP比对
-				if nodeHostIp != "" && node.IP == nodeHostIp {
-					if bkeCluster.Spec.ClusterConfig.Nodes[index].Hostname != "" {
-						continue
-					}
-					bkeCluster.Spec.ClusterConfig.Nodes[index].Hostname = nodeHostName
-					//remove this key from keys
-					indicesToRemove = append(indicesToRemove, i)
-					break
+// processNodeHostnameUpdate processes hostname update for a single node
+func processNodeHostnameUpdate(bkeCluster *bkev1beta1.BKECluster, keys []string, indicesToRemove []int, index int, node bkenode.Node) []int {
+	for i, key := range keys {
+		v := strings.Split(key, "/")
+		if len(v) == expectedSplitParts {
+			nodeHostName := v[0]
+			nodeHostIp := v[1]
+
+			if nodeHostIp != "" && node.IP == nodeHostIp {
+				if bkeCluster.Spec.ClusterConfig.Nodes[index].Hostname != "" {
+					continue
 				}
+				bkeCluster.Spec.ClusterConfig.Nodes[index].Hostname = nodeHostName
+				indicesToRemove = append(indicesToRemove, i)
+				break
 			}
-
 		}
 	}
+	return indicesToRemove
+}
 
+// cleanupKeys removes processed keys from the keys slice
+func cleanupKeys(keys []string, indicesToRemove []int) {
 	for i := len(indicesToRemove) - 1; i >= 0; i-- {
 		idx := indicesToRemove[i]
 		keys = append(keys[:idx], keys[idx+1:]...)
