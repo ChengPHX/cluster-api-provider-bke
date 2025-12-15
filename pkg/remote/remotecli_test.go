@@ -20,6 +20,8 @@ import (
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
 )
 
+const defaultTimeout = 10 * time.Second
+
 func TestRemoteSSHExec(t *testing.T) {
 
 	host := &Host{
@@ -47,7 +49,20 @@ func TestRemoteSSHExec(t *testing.T) {
 	defer cancel() // 确保函数结束时取消 context
 
 	go func() {
+		// 创建一个可复用的定时器
+		timer := time.NewTimer(defaultTimeout)
+		defer timer.Stop() // 确保定时器被正确停止
+
 		for {
+			// 重置定时器
+			if !timer.Stop() {
+				select {
+				case <-timer.C:
+				default:
+				}
+			}
+			timer.Reset(defaultTimeout)
+
 			select {
 			case <-ctx.Done():
 				t.Log("goroutine exiting due to context cancellation")
@@ -56,9 +71,8 @@ func TestRemoteSSHExec(t *testing.T) {
 				t.Logf("stdErr: %s", stdErr)
 			case stdOut := <-stdOutChan:
 				t.Logf("stdOut: %s", stdOut)
-			case <-time.After(10 * time.Second):
+			case <-timer.C:
 				return
-
 			}
 		}
 	}()

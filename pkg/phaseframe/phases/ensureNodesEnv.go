@@ -391,17 +391,8 @@ func (e *EnsureNodesEnv) initClusterExtra() {
 	}
 }
 
+// getNodesIpsByScript returns the node IPs based on the script name
 func (e *EnsureNodesEnv) getNodesIpsByScript(script string) (string, error) {
-	//"install-lxcfs.sh",
-	//"install-nfsutils.sh",
-	//"install-etcdctl.sh",
-	//"install-helm.sh",
-	//"install-calicoctl.sh",
-	//"update-runc.sh",
-	//"clean-docker-images.py",
-	//"file-downloader.sh",
-	//"package-downloader.sh",
-
 	masterNodes := e.nodes.Master()
 	etcdNodes := e.nodes.Etcd()
 
@@ -427,53 +418,102 @@ func (e *EnsureNodesEnv) getNodesIpsByScript(script string) (string, error) {
 		}
 	}
 
+	// Handle different scripts with dedicated functions to reduce cyclomatic complexity
 	switch script {
 	case "file-downloader.sh":
-		return strings.Join(allNodesIps, ","), nil
+		return e.handleFileDownloaderScript(allNodesIps)
 	case "package-downloader.sh":
-		return strings.Join(allNodesIps, ","), nil
-
+		return e.handlePackageDownloaderScript(allNodesIps)
 	case "install-lxcfs.sh":
-		return strings.Join(allNodesIps, ","), nil
+		return e.handleInstallLxcfsScript(allNodesIps)
 	case "install-nfsutils.sh":
-		if v, ok := e.Ctx.BKECluster.Spec.ClusterConfig.CustomExtra["pipelineServer"]; ok {
-			return v, nil
-		}
-		return "", errors.Errorf("没有在 Spec.ClusterConfig.CustomExtra 中配置 pipelineServer")
+		return e.handleInstallNfsutilsScript()
 	case "install-etcdctl.sh":
-		return strings.Join(etcdNodesIps, ","), nil
+		return e.handleInstallEtcdctlScript(etcdNodesIps)
 	case "install-helm.sh":
-		return strings.Join(masterNodesIps, ","), nil
+		return e.handleInstallHelmScript(masterNodesIps)
 	case "install-calicoctl.sh":
-		return strings.Join(masterNodesIps, ","), nil
+		return e.handleInstallCalicoctlScript(masterNodesIps)
 	case "update-runc.sh":
-		if v, ok := e.Ctx.BKECluster.Spec.ClusterConfig.CustomExtra["host"]; ok && v != "" {
-			updateRuncNodesIps := make([]string, 0)
-			for _, node := range allNodesIps {
-				if node == v {
-					continue
-				}
-				updateRuncNodesIps = append(updateRuncNodesIps, node)
-			}
-			return strings.Join(updateRuncNodesIps, ","), nil
-		}
-
-		return strings.Join(allNodesIps, ","), nil
-
+		return e.handleUpdateRuncScript(allNodesIps)
 	case "clean-docker-images.py":
-		nodes := ""
-		if v, ok := e.Ctx.BKECluster.Spec.ClusterConfig.CustomExtra["pipelineServer"]; ok {
-			nodes = v
-		} else {
-			return "", errors.Errorf("没有在 Spec.ClusterConfig.CustomExtra 中配置 pipelineServer")
-		}
-
-		if v, ok := e.Ctx.BKECluster.Spec.ClusterConfig.CustomExtra["pipelineServerEnableCleanImages"]; ok && v == "true" {
-			return nodes, nil
-		}
-
-		return "", errors.Errorf("没有在 Spec.ClusterConfig.CustomExtra 中配置 pipelineServerEnableCleanImages")
+		return e.handleCleanDockerImagesScript()
 	default:
-		return strings.Join(allNodesIps, ","), nil
+		return e.handleDefaultScript(allNodesIps)
 	}
+}
+
+// handleFileDownloaderScript handles the file-downloader.sh script
+func (e *EnsureNodesEnv) handleFileDownloaderScript(allNodesIps []string) (string, error) {
+	return strings.Join(allNodesIps, ","), nil
+}
+
+// handlePackageDownloaderScript handles the package-downloader.sh script
+func (e *EnsureNodesEnv) handlePackageDownloaderScript(allNodesIps []string) (string, error) {
+	return strings.Join(allNodesIps, ","), nil
+}
+
+// handleInstallLxcfsScript handles the install-lxcfs.sh script
+func (e *EnsureNodesEnv) handleInstallLxcfsScript(allNodesIps []string) (string, error) {
+	return strings.Join(allNodesIps, ","), nil
+}
+
+// handleInstallNfsutilsScript handles the install-nfsutils.sh script
+func (e *EnsureNodesEnv) handleInstallNfsutilsScript() (string, error) {
+	if v, ok := e.Ctx.BKECluster.Spec.ClusterConfig.CustomExtra["pipelineServer"]; ok {
+		return v, nil
+	}
+	return "", errors.Errorf("没有在 Spec.ClusterConfig.CustomExtra 中配置 pipelineServer")
+}
+
+// handleInstallEtcdctlScript handles the install-etcdctl.sh script
+func (e *EnsureNodesEnv) handleInstallEtcdctlScript(etcdNodesIps []string) (string, error) {
+	return strings.Join(etcdNodesIps, ","), nil
+}
+
+// handleInstallHelmScript handles the install-helm.sh script
+func (e *EnsureNodesEnv) handleInstallHelmScript(masterNodesIps []string) (string, error) {
+	return strings.Join(masterNodesIps, ","), nil
+}
+
+// handleInstallCalicoctlScript handles the install-calicoctl.sh script
+func (e *EnsureNodesEnv) handleInstallCalicoctlScript(masterNodesIps []string) (string, error) {
+	return strings.Join(masterNodesIps, ","), nil
+}
+
+// handleUpdateRuncScript handles the update-runc.sh script
+func (e *EnsureNodesEnv) handleUpdateRuncScript(allNodesIps []string) (string, error) {
+	if v, ok := e.Ctx.BKECluster.Spec.ClusterConfig.CustomExtra["host"]; ok && v != "" {
+		updateRuncNodesIps := make([]string, 0)
+		for _, node := range allNodesIps {
+			if node == v {
+				continue
+			}
+			updateRuncNodesIps = append(updateRuncNodesIps, node)
+		}
+		return strings.Join(updateRuncNodesIps, ","), nil
+	}
+
+	return strings.Join(allNodesIps, ","), nil
+}
+
+// handleCleanDockerImagesScript handles the clean-docker-images.py script
+func (e *EnsureNodesEnv) handleCleanDockerImagesScript() (string, error) {
+	nodes := ""
+	if v, ok := e.Ctx.BKECluster.Spec.ClusterConfig.CustomExtra["pipelineServer"]; ok {
+		nodes = v
+	} else {
+		return "", errors.Errorf("没有在 Spec.ClusterConfig.CustomExtra 中配置 pipelineServer")
+	}
+
+	if v, ok := e.Ctx.BKECluster.Spec.ClusterConfig.CustomExtra["pipelineServerEnableCleanImages"]; ok && v == "true" {
+		return nodes, nil
+	}
+
+	return "", errors.Errorf("没有在 Spec.ClusterConfig.CustomExtra 中配置 pipelineServerEnableCleanImages")
+}
+
+// handleDefaultScript handles any other scripts not specifically defined
+func (e *EnsureNodesEnv) handleDefaultScript(allNodesIps []string) (string, error) {
+	return strings.Join(allNodesIps, ","), nil
 }

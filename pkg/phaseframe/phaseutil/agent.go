@@ -41,6 +41,8 @@ func PingBKEAgent(ctx context.Context, c client.Client, scheme *runtime.Scheme, 
 		}
 	}
 	const nodePerTime = 5
+	waitInterval := 1 * time.Second
+
 	var allTime = pingNodes.Length() * nodePerTime
 	pingCommand := command.Ping{
 		BaseCommand: command.BaseCommand{
@@ -52,7 +54,7 @@ func PingBKEAgent(ctx context.Context, c client.Client, scheme *runtime.Scheme, 
 			OwnerObj:        bkeCluster,
 			RemoveAfterWait: true,
 			Unique:          false,
-			WaitInterval:    1 * time.Second,
+			WaitInterval:    waitInterval,
 			WaitTimeout:     time.Duration(allTime) * time.Second,
 		},
 		Nodes: pingNodes,
@@ -64,7 +66,18 @@ func PingBKEAgent(ctx context.Context, c client.Client, scheme *runtime.Scheme, 
 	err, successNodes, failedNodes := pingCommand.Wait()
 	GenerateBKEAgentStatus(successNodes, bkeCluster)
 
-	stdOut := GetCommandStdOut(pingCommand.Command, "ping")
+	// 处理命令输出和主机名设置
+	processCommandOutput(pingCommand.Command, bkeCluster)
+
+	if err != nil && !errors.Is(err, wait.ErrWaitTimeout) {
+		return err, successNodes, failedNodes
+	}
+	return nil, successNodes, failedNodes
+}
+
+// processCommandOutput handles the command output and sets hostnames
+func processCommandOutput(cmd *agentv1beta1.Command, bkeCluster *bkev1beta1.BKECluster) {
+	stdOut := GetCommandStdOut(cmd, "ping")
 	// get hostName from stdOut if node.HostName == ""
 
 	// remove already has hostname nodes
@@ -80,7 +93,7 @@ func PingBKEAgent(ctx context.Context, c client.Client, scheme *runtime.Scheme, 
 		keys = append(keys, k)
 	}
 
-	indicesToRemove := []int{}
+	var indicesToRemove []int
 
 	// get hostName from stdOut if node.HostName == ""
 	for index, node := range bkeCluster.Spec.ClusterConfig.Nodes {
@@ -110,11 +123,6 @@ func PingBKEAgent(ctx context.Context, c client.Client, scheme *runtime.Scheme, 
 		idx := indicesToRemove[i]
 		keys = append(keys[:idx], keys[idx+1:]...)
 	}
-
-	if err != nil && !errors.Is(err, wait.ErrWaitTimeout) {
-		return err, successNodes, failedNodes
-	}
-	return nil, successNodes, failedNodes
 }
 
 // PushAgent push bkeagent to all Nodes,and it's the only SshClient connection

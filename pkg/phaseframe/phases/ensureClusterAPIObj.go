@@ -117,7 +117,7 @@ func (e *EnsureClusterAPIObj) reconcileCreateClusterAPIObj() error {
 			externalEtcd["etcdCertFile"] = "fakeCertFile"
 			externalEtcd["etcdKeyFile"] = "fakeKeyFile"
 			bkeNodes := bkenode.Nodes(bkeCluster.Spec.ClusterConfig.Nodes)
-			etcdEndpointsLi := []string{}
+			var etcdEndpointsLi []string
 			for _, node := range bkeNodes.Etcd() {
 				tmp := fmt.Sprintf("https://%s:2379", node.IP)
 				etcdEndpointsLi = append(etcdEndpointsLi, tmp)
