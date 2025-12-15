@@ -117,38 +117,55 @@ func getStdOutKeys(stdOut map[string]map[string][]string) []string {
 // updateNodeHostnames updates node hostnames based on stdOut data
 func updateNodeHostnames(bkeCluster *bkev1beta1.BKECluster, keys []string, indicesToRemove []int) []int {
 	for index, node := range bkeCluster.Spec.ClusterConfig.Nodes {
-		indicesToRemove = processNodeHostnameUpdate(bkeCluster, keys, indicesToRemove, index, bkenode.Node(node))
+		params := NodeHostnameUpdateParams{
+			BKECluster:      bkeCluster,
+			Keys:            keys,
+			IndicesToRemove: indicesToRemove,
+			NodeIndex:       index,
+			Node:            bkenode.Node(node),
+		}
+		indicesToRemove = processNodeHostnameUpdate(params)
 	}
 	return indicesToRemove
 }
 
+// NodeHostnameUpdateParams holds parameters for processNodeHostnameUpdate function
+type NodeHostnameUpdateParams struct {
+	BKECluster      *bkev1beta1.BKECluster
+	Keys            []string
+	IndicesToRemove []int
+	NodeIndex       int
+	Node            bkenode.Node
+}
+
 // processNodeHostnameUpdate processes hostname update for a single node
-func processNodeHostnameUpdate(bkeCluster *bkev1beta1.BKECluster, keys []string, indicesToRemove []int, index int, node bkenode.Node) []int {
-	for i, key := range keys {
+func processNodeHostnameUpdate(params NodeHostnameUpdateParams) []int {
+	for i, key := range params.Keys {
 		v := strings.Split(key, "/")
 		if len(v) == expectedSplitParts {
 			nodeHostName := v[0]
 			nodeHostIp := v[1]
 
-			if nodeHostIp != "" && node.IP == nodeHostIp {
-				if bkeCluster.Spec.ClusterConfig.Nodes[index].Hostname != "" {
+			if nodeHostIp != "" && params.Node.IP == nodeHostIp {
+				if params.BKECluster.Spec.ClusterConfig.Nodes[params.NodeIndex].Hostname != "" {
 					continue
 				}
-				bkeCluster.Spec.ClusterConfig.Nodes[index].Hostname = nodeHostName
-				indicesToRemove = append(indicesToRemove, i)
+				params.BKECluster.Spec.ClusterConfig.Nodes[params.NodeIndex].Hostname = nodeHostName
+				params.IndicesToRemove = append(params.IndicesToRemove, i)
 				break
 			}
 		}
 	}
-	return indicesToRemove
+	return params.IndicesToRemove
 }
 
 // cleanupKeys removes processed keys from the keys slice
-func cleanupKeys(keys []string, indicesToRemove []int) {
+func cleanupKeys(keys []string, indicesToRemove []int) []string {
 	for i := len(indicesToRemove) - 1; i >= 0; i-- {
 		idx := indicesToRemove[i]
 		keys = append(keys[:idx], keys[idx+1:]...)
 	}
+	return keys
 }
 
 // PushAgent push bkeagent to all Nodes,and it's the only SshClient connection
