@@ -156,6 +156,10 @@ func shouldUpdateHostname(params NodeHostnameUpdateParams, key string, index int
 		return false
 	}
 
+	if len(v) < expectedSplitParts {
+		return false
+	}
+
 	nodeHostName := v[0]
 	nodeHostIp := v[1]
 
