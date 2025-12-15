@@ -84,7 +84,7 @@ func (c *Client) getRestMapper() (meta.RESTMapper, error) {
 }
 
 func (c *Client) processUnstructuredList(unstructList []*unstructured.Unstructured) []unstructured.Unstructured {
-	finalUnstructuredList := []unstructured.Unstructured{}
+	var finalUnstructuredList []unstructured.Unstructured
 	for _, unstruct := range unstructList {
 		if addonutil.IsListKind(unstruct.GetKind()) {
 			list, err := addonutil.UnwrapList(*unstruct)
@@ -204,6 +204,9 @@ func (c *Client) handleOperation(
 		obj, err = c.handleUpgradeOperation(dr, unstruct, task)
 	case bkeaddon.RemoveAddon:
 		err = c.handleRemoveOperation(dr, unstruct, task)
+	default:
+		c.Log.Warnf("Unknown operation type: %s", task.Operate)
+		err = errors.Errorf("Unknown operation type: %s", task.Operate)
 	}
 
 	return obj, err
