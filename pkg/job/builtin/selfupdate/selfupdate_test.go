@@ -1,8 +1,9 @@
 package selfupdate
 
 import (
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/executor/exec"
 	"testing"
+
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/executor/exec"
 )
 
 func TestUpdatePlugin_Execute(t *testing.T) {

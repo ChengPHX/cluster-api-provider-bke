@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/pkg/errors"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/bkeagent/mfutil"
+
 	confv1beta1 "gopkg.openfuyao.cn/bkecommon/cluster/api/v1beta1"
 	bkeinit "gopkg.openfuyao.cn/bkecommon/cluster/initialize"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
@@ -23,7 +23,8 @@ import (
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/mergecluster"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/phaseframe"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/bkeagent/mfutil"
+	utils "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/annotation"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/constant"
 	l "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/log"

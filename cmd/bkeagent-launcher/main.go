@@ -11,8 +11,9 @@ import (
 	"strings"
 	"text/template"
 
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/bkeagent/log"
 	"k8s.io/client-go/tools/clientcmd"
+
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/bkeagent/log"
 )
 
 const (

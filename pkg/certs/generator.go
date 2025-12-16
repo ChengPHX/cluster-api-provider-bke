@@ -13,8 +13,7 @@ import (
 	"github.com/pkg/errors"
 	"github.com/wsva/lib_go/crypto"
 	"go.uber.org/zap"
-	agentutils "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/bkeagent"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/bkeagent/pkiutil"
+
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -27,7 +26,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/capbke/v1beta1"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke"
+	agentutils "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/bkeagent"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/bkeagent/pkiutil"
+	utils "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/constant"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/log"
 )
