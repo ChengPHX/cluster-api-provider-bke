@@ -1,9 +1,10 @@
 package shutdown
 
 import (
+	"os"
+
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/job/builtin/plugin"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/bkeagent/log"
-	"os"
 )
 
 const Name = "Shutdown"

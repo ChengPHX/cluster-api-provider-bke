@@ -3,12 +3,13 @@ package job
 import (
 	"sync"
 
+	"sigs.k8s.io/controller-runtime/pkg/client"
+
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/api/bkeagent/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/executor/exec"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/job/builtin"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/job/k8s"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/job/shell"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 // Task Global tasks
