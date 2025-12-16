@@ -1,8 +1,6 @@
 module gopkg.openfuyao.cn/cluster-api-provider-bke
 
-go 1.24.3
-
-toolchain go1.24.5
+go 1.24.0
 
 require (
 	github.com/agiledragon/gomonkey/v2 v2.13.0
@@ -195,7 +193,7 @@ require (
 	github.com/mitchellh/copystructure v1.2.0 // indirect
 	github.com/mitchellh/go-wordwrap v1.0.1 // indirect
 	github.com/mitchellh/reflectwalk v1.0.2 // indirect
-	github.com/moby/buildkit v0.26.2 // indirect
+	github.com/moby/buildkit v0.25.2 // indirect
 	github.com/moby/docker-image-spec v1.3.1 // indirect
 	github.com/moby/locker v1.0.1 // indirect
 	github.com/moby/spdystream v0.5.0 // indirect
