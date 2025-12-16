@@ -1,9 +1,10 @@
 package predicates
 
 import (
-	agentv1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/bkeagent/v1beta1"
 	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
+
+	agentv1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/bkeagent/v1beta1"
 )
 
 // CommandUpdateCompleted is a predicate that returns true if the command changes from other phase to completed phase

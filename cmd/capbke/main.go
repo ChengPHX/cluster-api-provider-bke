@@ -23,7 +23,6 @@ import (
 
 	"sigs.k8s.io/cluster-api/controllers/remote"
 
-	agentv1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/bkeagent/v1beta1"
 	commonutils "gopkg.openfuyao.cn/bkecommon/utils"
 
 	// cluster-api
@@ -50,6 +49,7 @@ import (
 
 	//+kubebuilder:scaffold:imports
 
+	agentv1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/bkeagent/v1beta1"
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/capbke/v1beta1"
 	capbkecontrollers "gopkg.openfuyao.cn/cluster-api-provider-bke/controllers/capbke"
 	bkemetrics "gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/metrics"
