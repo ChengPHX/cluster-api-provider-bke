@@ -22,7 +22,7 @@ ARG VERSION
 ARG TARGETPLATFORM
 ARG SOURCE_DATE_EPOCH
 # 注意：合并后 module 路径已更新为主项目路径
-ARG GOLDFLAGS="-X gopkg.openfuyao.cn/cluster-api-provider-bke/bkeagent/version.GitCommitID=$COMMIT -X gopkg.openfuyao.cn/cluster-api-provider-bke/bkeagent/version.Version=$VERSION -X gopkg.openfuyao.cn/cluster-api-provider-bke/bkeagent/version.Architecture=$TARGETPLATFORM -X gopkg.openfuyao.cn/cluster-api-provider-bke/bkeagent/version.BuildTime=$SOURCE_DATE_EPOCH"
+ARG GOLDFLAGS="-X gopkg.openfuyao.cn/cluster-api-provider-bke/version.GitCommitID=$COMMIT -X gopkg.openfuyao.cn/cluster-api-provider-bke/version.Version=$VERSION -X gopkg.openfuyao.cn/cluster-api-provider-bke/version.Architecture=$TARGETPLATFORM -X gopkg.openfuyao.cn/cluster-api-provider-bke/version.BuildTime=$SOURCE_DATE_EPOCH"
 ARG PKG=./cmd/bkeagent
 
 FROM $BUILDER_IMAGE AS build
