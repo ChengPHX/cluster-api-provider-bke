@@ -86,12 +86,12 @@ type ImageUpdate struct {
 }
 
 type PatchConfig struct {
-	Registry          Registry       `json:"registry" yaml:"registry"`
-	OpenFuyaoVersion  string         `json:"openfuyaoVersion" yaml:"openfuyaoVersion"`
-	ContainerdVersion string         `json:"containerdVersion" yaml:"containerdVersion"`
-	KubernetesVersion string         `json:"kubernetesVersion" yaml:"kubernetesVersion"`
-	Repos             []Repo         `json:"repos" yaml:"repos"`
-	Files             []FileDownload `json:"files" yaml:"files"`
+	Registry          Registry `json:"registry" yaml:"registry"`
+	OpenFuyaoVersion  string   `json:"openfuyaoVersion" yaml:"openfuyaoVersion"`
+	ContainerdVersion string   `json:"containerdVersion" yaml:"containerdVersion"`
+	KubernetesVersion string   `json:"kubernetesVersion" yaml:"kubernetesVersion"`
+	Repos             []Repo   `json:"repos" yaml:"repos"`
+	Files             []File   `json:"files" yaml:"files"`
 }
 
 type Registry struct {
@@ -122,9 +122,14 @@ type PodInfo struct {
 	NameSpace string `json:"namespace" yaml:"namespace"`
 }
 
-type FileDownload struct {
-	Address string   `json:"address" yaml:"address"`
-	Files   []string `json:"files" yaml:"files"`
+type File struct {
+	Address string     `json:"address" yaml:"address"`
+	Files   []FileInfo `json:"files" yaml:"files"`
+}
+
+type FileInfo struct {
+	FileName  string `json:"fileName" yaml:"fileName"`
+	FileAlias string `json:"fileAlias" yaml:"fileAlias"`
 }
 
 func GetPatchConfig(data string) (*PatchConfig, error) {
