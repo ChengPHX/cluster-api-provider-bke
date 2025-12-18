@@ -20,13 +20,13 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/api/capbke/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/statusmanage"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/annotation"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/condition"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/config"
-	l "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/annotation"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/condition"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/config"
+	l "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/log"
 )
 
 type bkeNodes struct {

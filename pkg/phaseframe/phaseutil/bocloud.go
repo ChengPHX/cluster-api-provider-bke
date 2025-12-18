@@ -18,13 +18,14 @@ import (
 	"time"
 
 	"github.com/pkg/errors"
-	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
+
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	agentv1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/bkeagent/v1beta1"
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/capbke/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/command"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/constant"
 )
 
 // DistributeKubeProxyKubeConfig distribute kube-proxy kubeconfig to node

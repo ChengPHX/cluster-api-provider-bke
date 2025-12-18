@@ -2,10 +2,10 @@ package command
 
 import (
 	"github.com/pkg/errors"
-	agentv1beta1 "gopkg.openfuyao.cn/bkeagent/api/v1beta1"
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils"
+	agentv1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/bkeagent/v1beta1"
+	utils "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke"
 )
 
 type Custom struct {

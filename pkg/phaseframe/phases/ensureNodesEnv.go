@@ -12,18 +12,18 @@ import (
 	bkesource "gopkg.openfuyao.cn/bkecommon/source"
 	ctrl "sigs.k8s.io/controller-runtime"
 
-	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/capbke/v1beta1"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/command"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/kube"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/mergecluster"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/phaseframe"
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/phaseframe/phaseutil"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/annotation"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/clusterutil"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/condition"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/constant"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/scriptshelper"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/annotation"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/clusterutil"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/condition"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/constant"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/scriptshelper"
 )
 
 const (

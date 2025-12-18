@@ -3,12 +3,12 @@ package record
 import (
 	"time"
 
-	bkemetrics "gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/metrics"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/config"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/log"
-
 	"sigs.k8s.io/controller-runtime/pkg/client"
+
+	bkemetrics "gopkg.openfuyao.cn/cluster-api-provider-bke/pkg/metrics"
+	utils "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/config"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/log"
 )
 
 // PhaseDurationRecord record the phase run duration

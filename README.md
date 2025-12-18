@@ -1,6 +1,7 @@
 # cluster-api-provider-bke
 
 - bke部署核心组件，为基础设施provider。
+- bkeagent组件，运⾏在各个节点的⼆进制⽂件，托管于systemd，负责监听kube-apiserver crd资源从⽽操作宿主机。
 
 > bkeagent二进制存放于cluster-api-provider-bke镜像中，存放路径为/bkeagent_linux_${ARCH}。cluster-api-provider-bke镜像中有双架构的bkeagent
 

@@ -10,8 +10,8 @@ import (
 	bkenode "gopkg.openfuyao.cn/bkecommon/cluster/node"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/v1beta1"
-	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/config"
+	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/capbke/v1beta1"
+	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/config"
 )
 
 const (

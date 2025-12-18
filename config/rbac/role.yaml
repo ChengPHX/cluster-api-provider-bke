@@ -45,6 +45,20 @@ rules:
   - update
   - watch
 - apiGroups:
+  - bkeagent.bocloud.com
+  resources:
+  - commands/finalizers
+  verbs:
+  - update
+- apiGroups:
+  - bkeagent.bocloud.com
+  resources:
+  - commands/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
   - bootstrap.cluster.x-k8s.io
   - cluster.x-k8s.io
   - controlplane.cluster.x-k8s.io
