@@ -1,7 +1,0 @@
-# More info: https://docs.docker.com/engine/reference/builder/#dockerignore-file
-# Ignore build and test binaries.
-testbin/
-#排除bin目录下不以bkeagent开头的文件
-bin/*
-!bin/bkeagent*
-!bin/manager*

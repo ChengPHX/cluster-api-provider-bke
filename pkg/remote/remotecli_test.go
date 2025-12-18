@@ -1,3 +1,15 @@
+/******************************************************************
+ * Copyright (c) 2025 Bocloud Technologies Co., Ltd.
+ * installer is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain n copy of Mulan PSL v2 at:
+ *          http://license.coscl.org.cn/MulanPSL2
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
+ ******************************************************************/
+
 package remote
 
 import (
@@ -7,6 +19,8 @@ import (
 
 	"gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke/log"
 )
+
+const defaultTimeout = 10 * time.Second
 
 func TestRemoteSSHExec(t *testing.T) {
 
@@ -31,15 +45,34 @@ func TestRemoteSSHExec(t *testing.T) {
 	stdErrChan := make(chan CombineOut)
 	stdOutChan := make(chan CombineOut)
 
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel() // 确保函数结束时取消 context
+
 	go func() {
+		// 创建一个可复用的定时器
+		timer := time.NewTimer(defaultTimeout)
+		defer timer.Stop() // 确保定时器被正确停止
+
 		for {
+			// 重置定时器
+			if !timer.Stop() {
+				select {
+				case <-timer.C:
+				default:
+				}
+			}
+			timer.Reset(defaultTimeout)
+
 			select {
+			case <-ctx.Done():
+				t.Log("goroutine exiting due to context cancellation")
+				return
 			case stdErr := <-stdErrChan:
 				t.Logf("stdErr: %s", stdErr)
 			case stdOut := <-stdOutChan:
 				t.Logf("stdOut: %s", stdOut)
-			default:
-				// do nothing
+			case <-timer.C:
+				return
 			}
 		}
 	}()

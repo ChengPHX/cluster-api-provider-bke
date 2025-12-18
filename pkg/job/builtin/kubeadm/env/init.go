@@ -718,8 +718,8 @@ func exportImageList(cfg *bkev1beta1.BKEConfig) []string {
 	var images []string
 	conf := bkeinit.BkeConfig(*cfg)
 	repo := fmt.Sprintf("%s/", strings.TrimRight(conf.ImageRepo(), "/"))
-	k8sVersion := cfg.Cluster.KubernetesVersion
-	etcdVersion := cfg.Cluster.EtcdVersion
+	k8sVersion := strings.TrimPrefix(cfg.Cluster.KubernetesVersion, "v")
+	etcdVersion := strings.TrimPrefix(cfg.Cluster.EtcdVersion, "v")
 
 	exporter := imagehelper.NewImageExporter(repo, k8sVersion, etcdVersion)
 	images, _ = exporter.ExportImageList()

@@ -1,3 +1,15 @@
+/******************************************************************
+ * Copyright (c) 2025 Bocloud Technologies Co., Ltd.
+ * installer is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain n copy of Mulan PSL v2 at:
+ *          http://license.coscl.org.cn/MulanPSL2
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
+ ******************************************************************/
+
 package utils
 
 import (
@@ -66,8 +78,18 @@ func SliceContainsSlice(src []string, dst []string) bool {
 
 // TrimSpaceSlice returns a new slice with all the string in the given slice trimmed.
 func TrimSpaceSlice(slice []string) (result []string) {
+	// Define a set of empty or whitespace-only strings
+	emptyStrings := map[string]bool{
+		"":     true,
+		"\n":   true,
+		"\r\n": true,
+		"\t":   true,
+		" ":    true,
+	}
+
 	for _, item := range slice {
-		if item == "" || item == "\n" || item == "\r\n" || item == "\t" || item == " " {
+		// Check if item is in the set of empty strings
+		if emptyStrings[item] {
 			continue
 		}
 		result = append(result, strings.TrimSpace(item))

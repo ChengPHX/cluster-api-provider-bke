@@ -1,3 +1,15 @@
+/******************************************************************
+ * Copyright (c) 2025 Bocloud Technologies Co., Ltd.
+ * installer is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain n copy of Mulan PSL v2 at:
+ *          http://license.coscl.org.cn/MulanPSL2
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
+ ******************************************************************/
+
 package phaseutil
 
 import (
@@ -21,6 +33,8 @@ import (
 	utils "gopkg.openfuyao.cn/cluster-api-provider-bke/utils/capbke"
 )
 
+const expectedSplitParts = 2
+
 // PingBKEAgent ping bkeagent(send ping command) to check if it's ready
 func PingBKEAgent(ctx context.Context, c client.Client, scheme *runtime.Scheme, bkeCluster *bkev1beta1.BKECluster) (error, []string, []string) {
 	pingNodes := bkenode.Nodes{}
@@ -30,6 +44,8 @@ func PingBKEAgent(ctx context.Context, c client.Client, scheme *runtime.Scheme, 
 		}
 	}
 	const nodePerTime = 5
+	waitInterval := 1 * time.Second
+
 	var allTime = pingNodes.Length() * nodePerTime
 	pingCommand := command.Ping{
 		BaseCommand: command.BaseCommand{
@@ -41,7 +57,7 @@ func PingBKEAgent(ctx context.Context, c client.Client, scheme *runtime.Scheme, 
 			OwnerObj:        bkeCluster,
 			RemoveAfterWait: true,
 			Unique:          false,
-			WaitInterval:    1 * time.Second,
+			WaitInterval:    waitInterval,
 			WaitTimeout:     time.Duration(allTime) * time.Second,
 		},
 		Nodes: pingNodes,
@@ -53,50 +69,140 @@ func PingBKEAgent(ctx context.Context, c client.Client, scheme *runtime.Scheme, 
 	err, successNodes, failedNodes := pingCommand.Wait()
 	GenerateBKEAgentStatus(successNodes, bkeCluster)
 
-	stdOut := GetCommandStdOut(pingCommand.Command, "ping")
-	// get hostName from stdOut if node.HostName == ""
-
-	// remove already has hostname nodes
-	for _, node := range bkeCluster.Spec.ClusterConfig.Nodes {
-		if node.Hostname != "" {
-			delete(stdOut, node.Hostname+"/"+node.IP)
-		}
-	}
-
-	// get All Keys
-	keys := []string{}
-	for k, _ := range stdOut {
-		keys = append(keys, k)
-	}
-
-	// get hostName from stdOut if node.HostName == ""
-	for index, node := range bkeCluster.Spec.ClusterConfig.Nodes {
-		// stdOut Key is nodeHostName with nodeHostIP
-		for i, key := range keys {
-			v := strings.Split(key, "/")
-			if len(v) == 2 {
-				nodeHostName := v[0]
-				nodeHostIp := v[1]
-
-				// 通过IP比对
-				if nodeHostIp != "" && node.IP == nodeHostIp {
-					if bkeCluster.Spec.ClusterConfig.Nodes[index].Hostname != "" {
-						continue
-					}
-					bkeCluster.Spec.ClusterConfig.Nodes[index].Hostname = nodeHostName
-					//remove this key from keys
-					keys = append(keys[:i], keys[i+1:]...)
-					break
-				}
-			}
-
-		}
-	}
+	// 处理命令输出和主机名设置
+	processCommandOutput(pingCommand.Command, bkeCluster)
 
 	if err != nil && !errors.Is(err, wait.ErrWaitTimeout) {
 		return err, successNodes, failedNodes
 	}
 	return nil, successNodes, failedNodes
+}
+
+// processCommandOutput handles the command output and sets hostnames
+func processCommandOutput(cmd *agentv1beta1.Command, bkeCluster *bkev1beta1.BKECluster) {
+	stdOut := GetCommandStdOut(cmd, "ping")
+	// get hostName from stdOut if node.HostName == ""
+
+	// remove already has hostname nodes
+	removeNodesWithHostname(bkeCluster, stdOut)
+
+	// get All Keys
+	keys := getStdOutKeys(stdOut)
+
+	var indicesToRemove []int
+
+	// get hostName from stdOut if node.HostName == ""
+	indicesToRemove = updateNodeHostnames(bkeCluster, keys, indicesToRemove)
+
+	cleanupKeys(keys, indicesToRemove)
+}
+
+// removeNodesWithHostname removes nodes that already have hostnames from stdOut map
+func removeNodesWithHostname(bkeCluster *bkev1beta1.BKECluster, stdOut map[string]map[string][]string) {
+	for _, node := range bkeCluster.Spec.ClusterConfig.Nodes {
+		if node.Hostname != "" {
+			delete(stdOut, node.Hostname+"/"+node.IP)
+		}
+	}
+}
+
+// getStdOutKeys extracts all keys from the stdOut map
+func getStdOutKeys(stdOut map[string]map[string][]string) []string {
+	var keys []string
+	for k := range stdOut {
+		keys = append(keys, k)
+	}
+	return keys
+}
+
+// updateNodeHostnames updates node hostnames based on stdOut data
+func updateNodeHostnames(bkeCluster *bkev1beta1.BKECluster, keys []string, indicesToRemove []int) []int {
+	for index, node := range bkeCluster.Spec.ClusterConfig.Nodes {
+		params := NodeHostnameUpdateParams{
+			BKECluster:      bkeCluster,
+			Keys:            keys,
+			IndicesToRemove: indicesToRemove,
+			NodeIndex:       index,
+			Node:            bkenode.Node(node),
+		}
+		indicesToRemove = processNodeHostnameUpdate(params)
+	}
+	return indicesToRemove
+}
+
+// NodeHostnameUpdateParams holds parameters for processNodeHostnameUpdate function
+type NodeHostnameUpdateParams struct {
+	BKECluster      *bkev1beta1.BKECluster
+	Keys            []string
+	IndicesToRemove []int
+	NodeIndex       int
+	Node            bkenode.Node
+}
+
+// processNodeHostnameUpdate processes hostname update for a single node
+func processNodeHostnameUpdate(params NodeHostnameUpdateParams) []int {
+	for i, key := range params.Keys {
+		if shouldUpdateHostname(params, key, i) {
+			params.IndicesToRemove = append(params.IndicesToRemove, i)
+			break
+		}
+	}
+	return params.IndicesToRemove
+}
+
+// shouldUpdateHostname determines if a node's hostname should be updated
+func shouldUpdateHostname(params NodeHostnameUpdateParams, key string, index int) bool {
+	v := strings.Split(key, "/")
+	if !isValidSplitResult(v) {
+		return false
+	}
+
+	if len(v) < expectedSplitParts {
+		return false
+	}
+
+	nodeHostName := v[0]
+	nodeHostIp := v[1]
+
+	if !isMatchingNode(params.Node, nodeHostIp) {
+		return false
+	}
+
+	if isHostnameAlreadySet(params.BKECluster, params.NodeIndex) {
+		return false
+	}
+
+	updateNodeHostname(params.BKECluster, params.NodeIndex, nodeHostName)
+	return true
+}
+
+// isValidSplitResult checks if the split result is valid
+func isValidSplitResult(parts []string) bool {
+	return len(parts) == expectedSplitParts
+}
+
+// isMatchingNode checks if the node IP matches the host IP
+func isMatchingNode(node bkenode.Node, hostIp string) bool {
+	return hostIp != "" && node.IP == hostIp
+}
+
+// isHostnameAlreadySet checks if the node already has a hostname set
+func isHostnameAlreadySet(bkeCluster *bkev1beta1.BKECluster, nodeIndex int) bool {
+	return bkeCluster.Spec.ClusterConfig.Nodes[nodeIndex].Hostname != ""
+}
+
+// updateNodeHostname updates the node's hostname
+func updateNodeHostname(bkeCluster *bkev1beta1.BKECluster, nodeIndex int, hostname string) {
+	bkeCluster.Spec.ClusterConfig.Nodes[nodeIndex].Hostname = hostname
+}
+
+// cleanupKeys removes processed keys from the keys slice
+func cleanupKeys(keys []string, indicesToRemove []int) []string {
+	for i := len(indicesToRemove) - 1; i >= 0; i-- {
+		idx := indicesToRemove[i]
+		keys = append(keys[:idx], keys[idx+1:]...)
+	}
+	return keys
 }
 
 // PushAgent push bkeagent to all Nodes,and it's the only SshClient connection
