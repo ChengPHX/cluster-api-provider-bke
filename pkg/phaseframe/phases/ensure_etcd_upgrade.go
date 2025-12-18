@@ -318,7 +318,7 @@ func (e *EnsureEtcdUpgrade) shouldSkipNode(
 		return false, errors.Errorf("get remote cluster pod resource failed, err: %v", err)
 	}
 
-	if version == bkeCluster.Spec.ClusterConfig.Cluster.EtcdVersion {
+	if strings.Contains(bkeCluster.Spec.ClusterConfig.Cluster.EtcdVersion, version) {
 		log.Info(constant.EtcdUpgradeSuccess, "etcd %q is already the expected version %q,skip upgrade",
 			phaseutil.NodeInfo(node), bkeCluster.Spec.ClusterConfig.Cluster.EtcdVersion)
 		return true, nil
@@ -478,7 +478,7 @@ func (e *EnsureEtcdUpgrade) waitForEtcdHealthCheck(params HealthCheckParams) err
 			if err != nil {
 				return false, nil
 			}
-			if currentVersion != params.Version {
+			if !strings.Contains(params.Version, currentVersion) {
 				return false, nil
 			}
 			return true, nil
@@ -546,16 +546,6 @@ func (e *EnsureEtcdUpgrade) getEtcdImageVersion(node confv1beta1.Node) (string, 
 func extractVersionFromImage(image string) string {
 	var version string
 	parts := strings.Split(image, ":")
-	if len(parts) > 1 {
-		version = parts[len(parts)-1]
-	}
-
-	if strings.Contains(version, "-") {
-		parts = strings.Split(version, "-")
-	} else {
-		return version
-	}
-
 	if len(parts) > 1 {
 		version = parts[len(parts)-1]
 		return version
