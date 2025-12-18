@@ -163,6 +163,14 @@ func TestNeedUpgrade(t *testing.T) {
 		{"v25.10-rc.2 to v25.10", "v25.10-rc.2", "v25.10", true},
 		{"v25.10-rc.2 to v25.12", "v25.10-rc.2", "v25.12", true},
 		{"v25.10-rc.2 to v25.12-rc.1", "v25.10-rc.2", "v25.12-rc.1", true},
+		{"v25.10-rc.2 to v25.10-rc.3", "v25.10-rc.2", "v25.10-rc.3", true},
+		{"v25.10-rc.2 to v25.10.1", "v25.10-rc.2", "v25.10.1", true},
+
+		// --- Case 4: from v25.10.1 ---
+		{"v25.10.1 to v25.10.2", "v25.10.1", "v25.10.2", true},
+		{"v25.10.1 to v25.12-rc.1", "v25.10.1", "v25.12-rc.1", true},
+		{"v25.10.1 to v25.12", "v25.10.1", "v25.12", true},
+		{"v25.10.1 to v25.12.1", "v25.10.1", "v25.12.1", true},
 
 		// --- Edge: no upgrade needed ---
 		{"same version", "v25.10", "v25.10", false},
@@ -187,5 +195,30 @@ func TestNeedUpgrade(t *testing.T) {
 				t.Errorf("NeedUpgrade(%q, %q) = %v, want %v", tt.oldV, tt.newV, got, tt.expected)
 			}
 		})
+	}
+}
+
+func TestNeedUpgradeWithOF(t *testing.T) {
+	tests := []struct {
+		old  string
+		new  string
+		want bool
+	}{
+		{"v1.2.1-of.1", "v1.2.1-of.2", true}, // of 编号不同
+		{"v1.2-of.1", "v1.2.1-of.1", true},   // 修订号不同
+		{"v1.2.1-of.2", "v1.2.2-of.1", true}, // 修订号更大
+
+		{"v1.2.0", "v1.2.1-of.1", true},        // 没有 of 后缀
+		{"v1.2.1-of.2", "v1.2.1-of.1", false},  // of 编号更小
+		{"v2.0.0-of.1", "v1.9.9-of.99", false}, // 主版本更小
+		{"v1.2.1-of.1", "v1.2.1-of.1", false},  // 完全相同
+		{"v1.2-of.2", "v1.2.0-of.1", false},    // 修订号相等，of 更大但整体更小
+	}
+
+	for _, tt := range tests {
+		got := NeedUpgrade(tt.old, tt.new)
+		if got != tt.want {
+			t.Errorf("NeedUpgrade(%q, %q) = %v, want %v", tt.old, tt.new, got, tt.want)
+		}
 	}
 }

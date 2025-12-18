@@ -16,7 +16,6 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
-	"sigs.k8s.io/cluster-api/util/version"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	bkev1beta1 "gopkg.openfuyao.cn/cluster-api-provider-bke/api/capbke/v1beta1"
@@ -381,18 +380,6 @@ func NormalizeVersion(version string) (string, error) {
 	return "v" + strings.Join(parts, "."), nil
 }
 
-func NeedUpgrade(oldV, newV string) bool {
-	oldVer, err := hashversion.NewVersion(oldV)
-	if err != nil {
-		return false
-	}
-	newVer, err := hashversion.NewVersion(newV)
-	if err != nil {
-		return false
-	}
-	return newVer.GreaterThan(oldVer)
-}
-
 func GetNeedUpgradeComponentNodes(bkeCluster *bkev1beta1.BKECluster) bkenode.Nodes {
 	if bkeCluster.Status.OpenFuyaoVersion == "" {
 		return nil
@@ -426,14 +413,22 @@ func GetNeedUpgradeNodes(bkeCluster *bkev1beta1.BKECluster) bkenode.Nodes {
 	)
 }
 
+func GetNeedUpgradeK8sNodes(bkeCluster *bkev1beta1.BKECluster) bkenode.Nodes {
+	return compareVersionAndGetNodes(
+		bkeCluster,
+		bkeCluster.Status.KubernetesVersion,
+		bkeCluster.Spec.ClusterConfig.Cluster.KubernetesVersion,
+	)
+}
+
 // GetNeedUpgradeMasterNodes returns master nodes that need to be upgraded.
 func GetNeedUpgradeMasterNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes) {
-	return GetNeedUpgradeNodes(bkeCluster).Master()
+	return GetNeedUpgradeK8sNodes(bkeCluster).Master()
 }
 
 // GetNeedUpgradeWorkerNodes returns worker nodes that need to be upgraded.
 func GetNeedUpgradeWorkerNodes(bkeCluster *bkev1beta1.BKECluster) (nodes bkenode.Nodes) {
-	return GetNeedUpgradeNodes(bkeCluster).Worker()
+	return GetNeedUpgradeK8sNodes(bkeCluster).Worker()
 }
 
 // ----------loadbalance--------------------
@@ -594,6 +589,48 @@ func GetClientURLByIP(ip string) string {
 	return fmt.Sprintf("https://%s:2379", ip)
 }
 
+// NeedUpgrade could compare version with of.x
+func NeedUpgrade(oldV, newV string) bool {
+	oldBase, oldOf := splitVersion(oldV)
+	newBase, newOf := splitVersion(newV)
+
+	oldVer, err1 := hashversion.NewVersion(oldBase)
+	newVer, err2 := hashversion.NewVersion(newBase)
+	if err1 != nil || err2 != nil {
+		return false
+	}
+
+	cmp := newVer.Compare(oldVer)
+	if cmp > 0 {
+		return true
+	} else if cmp < 0 {
+		return false
+	}
+
+	return newOf > oldOf
+}
+
+func splitVersion(v string) (string, int) {
+	if strings.HasPrefix(v, "v") {
+		v = v[1:]
+	}
+
+	ofIndex := strings.Index(v, "-of.")
+	if ofIndex == -1 {
+		return "v" + v, 0
+	}
+
+	baseVersion := "v" + v[:ofIndex]
+	ofStr := v[ofIndex+len("-of."):]
+
+	ofNum := 0
+	if num, err := strconv.Atoi(ofStr); err == nil {
+		ofNum = num
+	}
+
+	return baseVersion, ofNum
+}
+
 // GetNeedUpgradeEtcds returns etcds that need to be upgraded.
 func GetNeedUpgradeEtcds(bkeCluster *bkev1beta1.BKECluster) bkenode.Nodes {
 	return compareVersionAndGetNodes(
@@ -604,31 +641,13 @@ func GetNeedUpgradeEtcds(bkeCluster *bkev1beta1.BKECluster) bkenode.Nodes {
 }
 
 // compareVersionAndGetNodes is a helper function to compare versions and return nodes that need upgrading.
+// this func is used to compare version like vx.y.z // vx.y // vx.y-rc.z // vx.y.z-of.a
 func compareVersionAndGetNodes(
 	bkeCluster *bkev1beta1.BKECluster,
 	oldVersionStr, newVersionStr string,
-) (nodes bkenode.Nodes) {
-	oldVersion, err := NormalizeVersion(oldVersionStr)
-	if err != nil {
-		return nil
-	}
-	oldv, err := version.ParseMajorMinorPatch(oldVersion)
-	if err != nil {
-		return nil
-	}
-
-	newVersion, err := NormalizeVersion(newVersionStr)
-	if err != nil {
-		return nil
-	}
-	newv, err := version.ParseMajorMinorPatch(newVersion)
-	if err != nil {
-		return nil
-	}
-
-	// compare cluster version upgrade
-	switch version.Compare(newv, oldv) {
-	case 1:
+) bkenode.Nodes {
+	var nodes bkenode.Nodes
+	if compare := NeedUpgrade(oldVersionStr, newVersionStr); compare {
 		statusNodes := GetBKENodesFromNodesStatus(bkeCluster.Status.NodesStatus)
 		for _, node := range statusNodes {
 			if bkeCluster.GetNodeStateFlag(node.IP, bkev1beta1.NodeFailedFlag) {
@@ -637,8 +656,7 @@ func compareVersionAndGetNodes(
 			nodes = append(nodes, node)
 		}
 		return nodes
-	default:
-		// case -1 or 0: do nothing
-		return nil
 	}
+
+	return nil
 }
